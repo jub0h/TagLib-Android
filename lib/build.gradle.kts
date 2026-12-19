@@ -1,5 +1,5 @@
 plugins {
-    id("com.android.library") version "9.6.0"
+    id("com.android.library") version "9.6.0-rc01"
 }
 
 android {
