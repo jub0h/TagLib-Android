@@ -87,6 +87,7 @@ private:
     int descriptor_;
     bool readOnly_;
     TagLib::offset_t position_;
+    TagLib::offset_t knownLength_;
     int errorNumber_;
     bool eof_;
     bool resourceLimitExceeded_;

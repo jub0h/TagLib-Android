@@ -25,6 +25,7 @@ CheckedFdIOStream::CheckedFdIOStream(
         : descriptor_(ownedDescriptor),
           readOnly_(readOnly),
           position_(0),
+          knownLength_(0),
           errorNumber_(0),
           eof_(false),
           resourceLimitExceeded_(false),
@@ -47,6 +48,15 @@ CheckedFdIOStream::CheckedFdIOStream(
         setError(errno);
         return;
     }
+
+    if (status.st_size < 0
+            || static_cast<uintmax_t>(status.st_size)
+                    > static_cast<uintmax_t>(
+                            std::numeric_limits<TagLib::offset_t>::max())) {
+        setError(EOVERFLOW);
+        return;
+    }
+    knownLength_ = static_cast<TagLib::offset_t>(status.st_size);
 
     off_t currentOffset;
     do {
@@ -97,21 +107,43 @@ TagLib::ByteVector CheckedFdIOStream::readBlock(size_t requestedLength) {
         return {};
     }
 
+    if (position_ < 0) {
+        setError(EINVAL);
+        return {};
+    }
+
+    if (position_ >= knownLength_) {
+        eof_ = true;
+        return {};
+    }
+
+    const uint64_t availableBytes = static_cast<uint64_t>(
+            knownLength_ - position_
+    );
+    const size_t boundedLength = static_cast<size_t>(std::min<uint64_t>(
+            static_cast<uint64_t>(requestedLength),
+            availableBytes
+    ));
+    if (boundedLength == 0U) {
+        eof_ = true;
+        return {};
+    }
+
     TagLib::offset_t endPosition = 0;
     if (!checkedAdd(
             position_,
-            static_cast<TagLib::offset_t>(requestedLength),
+            static_cast<TagLib::offset_t>(boundedLength),
             &endPosition
     ) || endPosition < position_) {
         return {};
     }
 
     try {
-        std::vector<char> buffer(requestedLength);
+        TagLib::ByteVector buffer(static_cast<unsigned int>(boundedLength));
         size_t totalRead = 0U;
 
-        while (totalRead < requestedLength) {
-            const size_t remaining = requestedLength - totalRead;
+        while (totalRead < boundedLength) {
+            const size_t remaining = boundedLength - totalRead;
             const size_t chunk = std::min(
                     remaining,
                     static_cast<size_t>(SSIZE_MAX)
@@ -145,14 +177,11 @@ TagLib::ByteVector CheckedFdIOStream::readBlock(size_t requestedLength) {
             break;
         }
 
-        if (totalRead == 0U) {
-            return {};
+        if (totalRead < requestedLength) {
+            eof_ = true;
         }
-
-        return TagLib::ByteVector(
-                buffer.data(),
-                static_cast<unsigned int>(totalRead)
-        );
+        buffer.resize(static_cast<unsigned int>(totalRead));
+        return buffer;
     } catch (const std::bad_alloc &) {
         setError(ENOMEM);
         return {};
@@ -194,6 +223,9 @@ void CheckedFdIOStream::writeBlock(const TagLib::ByteVector &data) {
 
     if (!hasError()) {
         position_ = nextPosition;
+        if (position_ > knownLength_) {
+            knownLength_ = position_;
+        }
         eof_ = false;
     }
 }
@@ -388,7 +420,10 @@ TagLib::offset_t CheckedFdIOStream::length() {
         return 0;
     }
 
-    if (status.st_size < 0) {
+    if (status.st_size < 0
+            || static_cast<uintmax_t>(status.st_size)
+                    > static_cast<uintmax_t>(
+                            std::numeric_limits<TagLib::offset_t>::max())) {
         setError(EOVERFLOW);
         return 0;
     }
@@ -421,6 +456,7 @@ void CheckedFdIOStream::truncate(TagLib::offset_t newLength) {
         return;
     }
 
+    knownLength_ = newLength;
     eof_ = false;
     if (position_ > newLength) {
         position_ = newLength;

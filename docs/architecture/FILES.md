@@ -41,7 +41,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Defines immutable open options, resource profiles, and centralized provisional resource-limit defaults. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the public exception hierarchy for source, parser, resource-limit, source-change, and cleanup failures. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioProperties.kt` | Defines the public immutable snapshot of common technical audio properties, including duration, bitrate, sample rate, and channel count. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, capability, and tag-family identifiers, together with an immutable format information snapshot. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, capability, and tag-family identifiers, together with an immutable format information snapshot. The format identifiers include the currently admitted DSF, Musepack, Ogg Speex, Shorten, TrueAudio, and WavPack families. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Defines the common metadata read/write contract. Mutation methods remain unconnected until safe working-copy support is implemented. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteResult.kt` | Defines the immutable result intended for common metadata write operations. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/FileSourceResolver.kt` | Resolves `File`, filesystem paths represented as files, `file://`, and `content://` sources into parcel descriptors. |
@@ -67,9 +67,9 @@ It must be updated whenever the project structure or file responsibilities chang
 | File | Responsibility |
 |---|---|
 | `lib/src/main/cpp/CMakeLists.txt` | Configures the Android native library, retrieves the exact TagLib `v2.3.2` source revision, exposes the upstream header directories, and builds TagLib as a static dependency with C++ exceptions enabled. |
-| `lib/src/main/cpp/checked_fd_io_stream.h` | Declares the checked POSIX descriptor-backed implementation of TagLib's `IOStream` interface, including resource-limit status and per-session I/O counters. |
-| `lib/src/main/cpp/checked_fd_io_stream.cpp` | Implements positional reads/writes, checked seeking and truncation, block insertion/removal, EOF tracking, sticky I/O errors, single-read allocation limits, and I/O counters. |
-| `lib/src/main/cpp/native_bridge.cpp` | Implements JNI error translation, UTF-8/UTF-16 conversion, descriptor duplication, controlled concrete-parser detection, parser admission, native session registration, metadata snapshots, source-change checks, and idempotent handle removal. |
+| `lib/src/main/cpp/checked_fd_io_stream.h` | Declares the checked POSIX descriptor-backed implementation of TagLib's `IOStream` interface, including the known source-length bound, resource-limit status, and per-session I/O counters. |
+| `lib/src/main/cpp/checked_fd_io_stream.cpp` | Implements positional reads/writes, checked seeking and truncation, block insertion/removal, EOF tracking, sticky I/O errors, single-read allocation limits, source-length-bounded read allocation, direct reads into `TagLib::ByteVector`, and I/O counters. |
+| `lib/src/main/cpp/native_bridge.cpp` | Implements JNI error translation, UTF-8/UTF-16 conversion, descriptor duplication, controlled concrete-parser detection, audio-stream parser admission, native session registration, metadata snapshots, source-change checks, and idempotent handle removal. Admitted parsers include MPEG, FLAC, Ogg Opus/Vorbis/FLAC/Speex, MP4, APE, MPC, ASF, WAV, AIFF, DSF, Shorten, TrueAudio, and WavPack. |
 
 ## Architecture Documentation
 
@@ -86,13 +86,21 @@ The native read path currently supports parser admission for these concrete TagL
 - Ogg Opus.
 - Ogg Vorbis.
 - Ogg FLAC.
+- Ogg Speex.
 - MP4/M4A.
 - APE.
+- Musepack (MPC).
 - ASF.
 - RIFF/WAV.
 - AIFF.
+- DSF.
+- Shorten.
+- TrueAudio (TTA).
+- WavPack.
 
-Detection uses the concrete parsers' `isSupported(IOStream*)` checks and constructs the matching parser directly. It does not use `FileRef` as the sole format or validity check. Tracker module formats and other TagLib formats are not yet admitted by the Android bridge.
+Detection uses the concrete parsers' `isSupported(IOStream*)` checks and constructs the matching parser directly. The admission sequence resets the stream before each detector, checks sticky stream errors after detection, validates `isOpen()` and `isValid()`, and requires a non-null audio-properties object before publishing a session. It does not use `FileRef` as the sole format or validity check.
+
+Matroska, DSDIFF, and tracker module formats (MOD, IT, S3M, XM) are deliberately not admitted yet. TagLib 2.3.2's Matroska reader can load a complete segment into memory under the default read style; DSDIFF maintains an input-derived chunk collection without a TagLib-Android item-count budget; tracker parser classes do not expose a common `isSupported(IOStream*)` detector. These formats need dedicated bounded-admission work rather than speculative parser construction or extension-based detection.
 
 A native session owns a duplicated descriptor through `CheckedFdIOStream`; TagLib's `File` object borrows that stream and is destroyed first. Opaque handles are resolved through a mutex-protected registry into `shared_ptr` session state. A per-session mutex serializes parser access and close. The registry removes handles before physical destruction, while outstanding operations retain safe shared ownership.
 
@@ -104,6 +112,8 @@ The public Kotlin session currently exposes read-only technical properties, dete
 
 - Source file size, checked with `fstat()` before parser construction.
 - Maximum individual `CheckedFdIOStream` read request, checked before allocation.
+- Read allocation is additionally capped to the bytes remaining in the regular-file length bound; the stream reads directly into `TagLib::ByteVector` to avoid a second full-size temporary copy.
+- A native stream allocation failure is translated to the structured `RESOURCE_LIMIT` error with resource name `nativeAllocation`.
 - Maximum textual metadata snapshot size, text-field size, and text-field count, checked before data is copied through JNI.
 
 The metadata/text budgets currently validate the detached textual snapshot after TagLib has parsed the source. They do not prevent allocations already performed internally by TagLib. Artwork, compressed-output, container-depth/item, and scan budgets require format-specific enforcement and are not exposed as active consumer-configurable limits in this phase. All provisional numeric defaults require validation against a representative real and adversarial corpus before the 1.0 compatibility contract is frozen.
@@ -117,7 +127,7 @@ The following areas remain planned or incomplete:
 - Native working-copy creation in `noBackupFilesDir`, orphan cleanup, and safe publication.
 - Functional common metadata setters, unsupported-data removal, and `save()`; the JNI declarations are reserved but are not implemented or called.
 - Full `OpenOptions` / `ResourceLimits` coverage for artwork, compressed output, complex containers, and scan budgets.
-- Format-specific parser admission for tracker modules and remaining enabled TagLib format families.
+- Format-specific parser admission for Matroska, DSDIFF, and tracker modules (MOD, IT, S3M, XM), after bounded container/item handling and reliable signature detection are designed.
 - A stable diagnostic API for exposing resource-policy snapshots, if required by the public contract.
 - Automated native regression fixtures for malformed files, source mutation, and every supported format.
 - Fuzzing and sanitizer CI for the complete `CheckedFdIOStream → parser` path.

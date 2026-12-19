@@ -34,6 +34,12 @@
 #include "asf/asffile.h"
 #include "riff/wav/wavfile.h"
 #include "riff/aiff/aifffile.h"
+#include "dsf/dsffile.h"
+#include "mpc/mpcfile.h"
+#include "ogg/speex/speexfile.h"
+#include "shorten/shortenfile.h"
+#include "trueaudio/trueaudiofile.h"
+#include "wavpack/wavpackfile.h"
 
 #include "checked_fd_io_stream.h"
 
@@ -121,6 +127,15 @@ struct NativeFailure final : std::runtime_error {
                 operation,
                 "Access to the audio source was denied.",
                 error
+        );
+    }
+    if (error == ENOMEM) {
+        throw NativeFailure(
+                kResourceLimit,
+                operation,
+                "A native stream allocation could not be satisfied.",
+                error,
+                "nativeAllocation"
         );
     }
     if (error == EINVAL || error == EOVERFLOW) {
@@ -461,7 +476,13 @@ enum class Format {
     APE,
     ASF,
     WAV,
-    AIFF
+    AIFF,
+    DSF,
+    MPC,
+    OGG_SPEEX,
+    SHORTEN,
+    TRUEAUDIO,
+    WAVPACK
 };
 
 struct FormatDescription {
@@ -482,6 +503,12 @@ FormatDescription describeFormat(Format format) {
         case Format::ASF: return {format, "ASF", "audio/x-ms-wma"};
         case Format::WAV: return {format, "WAV", "audio/wav"};
         case Format::AIFF: return {format, "AIFF", "audio/aiff"};
+        case Format::DSF: return {format, "DSF", "audio/x-dsf"};
+        case Format::MPC: return {format, "MPC", "audio/x-musepack"};
+        case Format::OGG_SPEEX: return {format, "OGG_SPEEX", "audio/speex"};
+        case Format::SHORTEN: return {format, "SHORTEN", "audio/x-shorten"};
+        case Format::TRUEAUDIO: return {format, "TRUEAUDIO", "audio/x-tta"};
+        case Format::WAVPACK: return {format, "WAVPACK", "audio/x-wavpack"};
     }
     throw NativeFailure(kNativeUnknown, "format", "Unknown native format.");
 }
@@ -627,6 +654,23 @@ public:
             if (wav->hasInfoTag()) result.emplace_back("RIFF_INFO");
         } else if (auto *aiff = dynamic_cast<TagLib::RIFF::AIFF::File *>(file_.get())) {
             if (aiff->hasID3v2Tag()) result.emplace_back("AIFF_TAG");
+        } else if (auto *dsf = dynamic_cast<TagLib::DSF::File *>(file_.get())) {
+            if (dsf->tag() != nullptr && !dsf->tag()->isEmpty()) {
+                result.emplace_back("ID3V2");
+            }
+        } else if (auto *trueAudio = dynamic_cast<TagLib::TrueAudio::File *>(file_.get())) {
+            if (trueAudio->hasID3v1Tag()) result.emplace_back("ID3V1");
+            if (trueAudio->hasID3v2Tag()) result.emplace_back("ID3V2");
+        } else if (auto *wavPack = dynamic_cast<TagLib::WavPack::File *>(file_.get())) {
+            if (wavPack->hasID3v1Tag()) result.emplace_back("ID3V1");
+            if (wavPack->hasAPETag()) result.emplace_back("APE_V2");
+        } else if (auto *mpc = dynamic_cast<TagLib::MPC::File *>(file_.get())) {
+            if (mpc->hasID3v1Tag()) result.emplace_back("ID3V1");
+            if (mpc->hasAPETag()) result.emplace_back("APE_V2");
+        } else if (format_ == Format::OGG_SPEEX) {
+            if (file_->tag() != nullptr && !file_->tag()->isEmpty()) {
+                result.emplace_back("XIPH_COMMENT");
+            }
         }
 
         return result;
@@ -794,26 +838,35 @@ std::unique_ptr<TagLib::File> createParser(
 #define TRY_PARSER(formatValue, parserType) \
     do { \
         stream->seek(0, TagLib::IOStream::Beginning); \
-        if (parserType::isSupported(stream)) { \
-            if (stream->hasError()) break; \
+        if (stream->hasError()) break; \
+        const bool supported = parserType::isSupported(stream); \
+        if (stream->hasError()) break; \
+        if (supported) { \
             stream->seek(0, TagLib::IOStream::Beginning); \
             if (stream->hasError()) break; \
             *detectedFormat = formatValue; \
             return std::make_unique<parserType>(stream, true); \
         } \
-        if (stream->hasError()) break; \
     } while (false)
 
+    // Check formats with leading ID3v2 headers and specific container markers
+    // before MPEG's broader frame-sync scan.
+    TRY_PARSER(Format::DSF, TagLib::DSF::File);
+    TRY_PARSER(Format::MPC, TagLib::MPC::File);
+    TRY_PARSER(Format::TRUEAUDIO, TagLib::TrueAudio::File);
+    TRY_PARSER(Format::OGG_SPEEX, TagLib::Ogg::Speex::File);
     TRY_PARSER(Format::OGG_OPUS, TagLib::Ogg::Opus::File);
     TRY_PARSER(Format::OGG_VORBIS, TagLib::Ogg::Vorbis::File);
     TRY_PARSER(Format::OGG_FLAC, TagLib::Ogg::FLAC::File);
+    TRY_PARSER(Format::SHORTEN, TagLib::Shorten::File);
+    TRY_PARSER(Format::WAVPACK, TagLib::WavPack::File);
     TRY_PARSER(Format::FLAC, TagLib::FLAC::File);
-    TRY_PARSER(Format::MPEG, TagLib::MPEG::File);
     TRY_PARSER(Format::MP4, TagLib::MP4::File);
     TRY_PARSER(Format::APE, TagLib::APE::File);
     TRY_PARSER(Format::ASF, TagLib::ASF::File);
     TRY_PARSER(Format::WAV, TagLib::RIFF::WAV::File);
     TRY_PARSER(Format::AIFF, TagLib::RIFF::AIFF::File);
+    TRY_PARSER(Format::MPEG, TagLib::MPEG::File);
 
 #undef TRY_PARSER
 
@@ -1134,8 +1187,16 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
             );
         }
 
+        TagLib::AudioProperties *audioProperties = parser->audioProperties();
         if (stream->hasError()) {
             throwStreamFailure("open", *stream);
+        }
+        if (audioProperties == nullptr) {
+            throw NativeFailure(
+                    kInvalidFile,
+                    "open",
+                    "The recognized container does not expose an audio stream."
+            );
         }
 
         auto session = std::make_shared<NativeSession>(
