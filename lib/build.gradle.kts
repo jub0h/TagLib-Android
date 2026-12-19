@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "io.github.jub0h.taglibandroid"
+    namespace = "io.github.jub0h.taglib.android"
     compileSdk = 37
 
     defaultConfig {
