@@ -1,0 +1,26 @@
+# Preserve JNI entry points and native method names.
+-keep class io.github.jub0h.taglib.android.internal.NativeBridge {
+    *;
+}
+
+# Preserve the exception constructor and fields accessed by JNI.
+-keep class io.github.jub0h.taglib.android.internal.NativeTagLibException {
+    *;
+}
+
+# Preserve JNI transport DTO constructors and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeAudioProperties {
+    *;
+}
+
+-keep class io.github.jub0h.taglib.android.internal.NativeFormatInfo {
+    *;
+}
+
+-keep class io.github.jub0h.taglib.android.internal.NativeTagSnapshot {
+    *;
+}
+
+-keep class io.github.jub0h.taglib.android.internal.NativeWriteResult {
+    *;
+}
