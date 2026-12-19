@@ -1,4 +1,4 @@
-package io.github.jub0h.taglibandroid
+package io.github.jub0h.taglib.android
 
 import android.content.Context
 

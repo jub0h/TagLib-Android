@@ -1,10 +1,15 @@
 plugins {
-    id("com.android.library") version "9.5.3"
+    id("com.android.library") version "9.4.1"
 }
 
 android {
     namespace = "io.github.jub0h.taglib.android"
-    compileSdk = 37
+
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         minSdk = 24

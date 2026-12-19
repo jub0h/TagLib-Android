@@ -56,9 +56,9 @@ TagLib.open(file).use { audio ->
 | `minSdk` | **24** |
 | `compileSdk` / `targetSdk` | **37.2** |
 | JDK | **17** |
-| Kotlin | **2.4.21** |
-| Android Gradle Plugin (AGP) | **9.5.3** |
-| Gradle | **9.9.4** |
+| Kotlin | **2.5.0** |
+| Android Gradle Plugin (AGP) | **9.4.1** |
+| Gradle | **9.8.1** |
 | NDK | **28.2.13676358 (r28)** |
 | CMake | **3.22.1** |
 
