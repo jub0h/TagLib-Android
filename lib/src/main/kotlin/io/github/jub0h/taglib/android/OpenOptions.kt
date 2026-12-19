@@ -17,16 +17,20 @@ enum class ResourceProfile {
  * A null [maxFileSizeBytes] disables only the source-size ceiling. Structural
  * validation and the per-read allocation ceiling remain mandatory.
  *
- * Metadata budgets currently constrain the detached textual snapshot returned
- * by TagLib-Android. They do not provide a hard limit for allocations already
- * performed internally by TagLib while parsing.
+ * Text and artwork budgets constrain the detached snapshots returned through
+ * the public API. They do not provide a hard limit for every allocation already
+ * performed internally by TagLib while parsing. The stream's per-read ceiling
+ * and source-size ceiling remain separate defenses.
  */
-data class ResourceLimits(
+data class ResourceLimits @JvmOverloads constructor(
     val maxFileSizeBytes: Long?,
     val maxSingleReadBytes: Int,
     val maxMetadataBytes: Long,
     val maxTextFieldBytes: Int,
-    val maxTextFields: Int
+    val maxTextFields: Int,
+    val maxArtworkBytes: Long = DEFAULT_MAX_ARTWORK_BYTES,
+    val maxArtworkCount: Int = DEFAULT_MAX_ARTWORK_COUNT,
+    val maxTotalArtworkBytes: Long = DEFAULT_MAX_TOTAL_ARTWORK_BYTES
 ) {
     init {
         require(
@@ -47,9 +51,24 @@ data class ResourceLimits(
         require(maxTextFields in 1..MAX_TEXT_FIELDS) {
             "maxTextFields must be within the supported absolute range."
         }
+        require(maxArtworkBytes in 1L..MAX_ARTWORK_BYTES) {
+            "maxArtworkBytes must be within the supported absolute range."
+        }
+        require(maxArtworkCount in 1..MAX_ARTWORK_COUNT) {
+            "maxArtworkCount must be within the supported absolute range."
+        }
+        require(maxTotalArtworkBytes in 1L..MAX_TOTAL_ARTWORK_BYTES) {
+            "maxTotalArtworkBytes must be within the supported absolute range."
+        }
     }
 
     companion object {
+        private const val DEFAULT_MAX_ARTWORK_BYTES = 8L * 1024L * 1024L
+        private const val DEFAULT_MAX_ARTWORK_COUNT = 16
+        private const val DEFAULT_MAX_TOTAL_ARTWORK_BYTES = 24L * 1024L * 1024L
+        private const val MAX_ARTWORK_BYTES = 32L * 1024L * 1024L
+        private const val MAX_ARTWORK_COUNT = 256
+        private const val MAX_TOTAL_ARTWORK_BYTES = 64L * 1024L * 1024L
         private const val MAX_FILE_SIZE_BYTES = 64L * 1024L * 1024L * 1024L
         private const val MAX_SINGLE_READ_BYTES = 256 * 1024 * 1024
         private const val MAX_METADATA_BYTES = 512L * 1024L * 1024L
@@ -91,7 +110,10 @@ private object ResourceLimitProfiles {
                 maxSingleReadBytes = 16 * 1024 * 1024,
                 maxMetadataBytes = 64L * 1024L * 1024L,
                 maxTextFieldBytes = 1 * 1024 * 1024,
-                maxTextFields = 10_000
+                maxTextFields = 10_000,
+                maxArtworkBytes = 8L * 1024L * 1024L,
+                maxArtworkCount = 16,
+                maxTotalArtworkBytes = 24L * 1024L * 1024L
             )
 
             ResourceProfile.RELAXED -> ResourceLimits(
@@ -99,7 +121,10 @@ private object ResourceLimitProfiles {
                 maxSingleReadBytes = 64 * 1024 * 1024,
                 maxMetadataBytes = 256L * 1024L * 1024L,
                 maxTextFieldBytes = 4 * 1024 * 1024,
-                maxTextFields = 50_000
+                maxTextFields = 50_000,
+                maxArtworkBytes = 32L * 1024L * 1024L,
+                maxArtworkCount = 64,
+                maxTotalArtworkBytes = 64L * 1024L * 1024L
             )
         }
     }

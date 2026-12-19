@@ -5,6 +5,9 @@ import io.github.jub0h.taglib.android.AudioFormat
 import io.github.jub0h.taglib.android.AudioFormatInfo
 import io.github.jub0h.taglib.android.AudioProperties
 import io.github.jub0h.taglib.android.AudioTagType
+import io.github.jub0h.taglib.android.ArtworkInfo
+import io.github.jub0h.taglib.android.EmbeddedPicture
+import io.github.jub0h.taglib.android.PictureType
 import io.github.jub0h.taglib.android.OpenOptions
 import java.util.Collections
 import java.util.LinkedHashMap
@@ -26,7 +29,10 @@ internal object NativeSessionAdapter {
                 limits.maxSingleReadBytes,
                 limits.maxMetadataBytes,
                 limits.maxTextFieldBytes,
-                limits.maxTextFields
+                limits.maxTextFields,
+                limits.maxArtworkBytes,
+                limits.maxArtworkCount,
+                limits.maxTotalArtworkBytes
             )
         }
     }
@@ -76,6 +82,47 @@ internal object NativeSessionAdapter {
                     native.unsupportedData.toList()
                 )
             )
+        }
+    }
+
+    fun artworkInfo(handle: Long): List<ArtworkInfo> {
+        return translate {
+            val nativeItems = NativeBridge.nativeGetArtworkInfo(handle)
+            Collections.unmodifiableList(nativeItems.map { native ->
+                ArtworkInfo(
+                    index = native.index,
+                    sizeBytes = native.sizeBytes,
+                    mimeType = native.mimeType,
+                    description = native.description,
+                    type = PictureType.fromNative(native.pictureType),
+                    nativeType = native.pictureType,
+                    width = native.width.takeIf { it > 0 },
+                    height = native.height.takeIf { it > 0 },
+                    colorDepth = native.colorDepth.takeIf { it > 0 },
+                    numberOfColors = native.numberOfColors.takeIf { it > 0 }
+                )
+            })
+        }
+    }
+
+    fun artwork(handle: Long, index: Int): EmbeddedPicture {
+        require(index >= 0) { "Artwork index must not be negative." }
+        return translate {
+            val native = NativeBridge.nativeGetArtwork(handle, index)
+                ?: throw IndexOutOfBoundsException("No embedded picture exists at index $index.")
+            val info = ArtworkInfo(
+                index = native.index,
+                sizeBytes = native.data.size.toLong(),
+                mimeType = native.mimeType,
+                description = native.description,
+                type = PictureType.fromNative(native.pictureType),
+                nativeType = native.pictureType,
+                width = native.width.takeIf { it > 0 },
+                height = native.height.takeIf { it > 0 },
+                colorDepth = native.colorDepth.takeIf { it > 0 },
+                numberOfColors = native.numberOfColors.takeIf { it > 0 }
+            )
+            EmbeddedPicture(info, native.data)
         }
     }
 

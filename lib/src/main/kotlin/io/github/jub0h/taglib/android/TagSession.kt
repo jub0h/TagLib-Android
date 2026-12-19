@@ -75,6 +75,34 @@ class TagSession internal constructor(
     }
 
     /**
+     * Returns metadata for all embedded pictures without exposing their bytes.
+     *
+     * The native backend validates the configured per-image, count, and
+     * aggregate artwork budgets before returning this snapshot. No image is
+     * decoded by TagLib-Android.
+     */
+    @Throws(TagLibException::class)
+    fun artwork(): List<ArtworkInfo> {
+        return withNativeSession(NativeSessionAdapter::artworkInfo)
+    }
+
+    /**
+     * Returns a detached copy of one embedded picture's original bytes.
+     *
+     * The index is the position in [artwork]'s ordered snapshot. The session
+     * lock serializes extraction with other operations and [close].
+     *
+     * @throws IndexOutOfBoundsException If no picture exists at [index].
+     */
+    @Throws(TagLibException::class)
+    fun getArtwork(index: Int): EmbeddedPicture {
+        require(index >= 0) { "Artwork index must not be negative." }
+        return withNativeSession { handle ->
+            NativeSessionAdapter.artwork(handle, index)
+        }
+    }
+
+    /**
      * Returns identifiers for metadata that TagLib could not map to common
      * textual properties.
      */

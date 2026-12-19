@@ -41,7 +41,10 @@ final class NativeBridge {
             int maxSingleReadBytes,
             long maxMetadataBytes,
             int maxTextFieldBytes,
-            int maxTextFields
+            int maxTextFields,
+            long maxArtworkBytes,
+            int maxArtworkCount,
+            long maxTotalArtworkBytes
     ) throws NativeTagLibException;
 
     static native NativeAudioProperties nativeGetAudioProperties(
@@ -58,6 +61,15 @@ final class NativeBridge {
 
     static native NativeIoMetrics nativeGetIoMetrics(
             long handle
+    ) throws NativeTagLibException;
+
+    static native NativeArtworkInfo[] nativeGetArtworkInfo(
+            long handle
+    ) throws NativeTagLibException;
+
+    static native NativeArtwork nativeGetArtwork(
+            long handle,
+            int index
     ) throws NativeTagLibException;
 
     // Mutation entry points remain reserved until the safe working-copy

@@ -11,6 +11,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `settings.gradle.kts` | Defines plugin and dependency repositories, the root project name, and included modules. |
 | `gradle.properties` | Defines global Gradle, AndroidX, and Kotlin build properties. |
 | `README.md` | Documents the library's purpose, intended architecture, usage examples, compatibility, and licensing. |
+| `STEP4.4.1-MIGRATION.txt` | Records the public embedded-artwork API, new resource budgets, provisional profile values, compatibility notes, and the limits of the parser-side guarantees introduced in phase 4.4.1. |
 | `LICENSE` | Contains the project's Apache License 2.0 terms for TagLib-Android code. |
 | `THIRD_PARTY.md` | Records third-party components, versions, licenses, and distribution notices. |
 
@@ -37,16 +38,17 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/consumer-rules.pro` | Preserves JNI bridge methods, native exception metadata, and transport DTO members accessed from C++. |
 | `lib/src/main/assets/third_party/taglib-notice.txt` | Packages the TagLib 2.3.2 MPL-1.1 attribution and source-availability notice with the Android library. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLib.kt` | Provides the public entry point for opening local files, filesystem paths, and supported Android URIs with immutable open options. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android descriptor and opaque native handle; serializes metadata reads and closure; exposes detached audio-property, format, and common-tag snapshots. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Defines immutable open options, resource profiles, and centralized provisional resource-limit defaults. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android descriptor and opaque native handle; serializes metadata reads, artwork enumeration/extraction, and closure; exposes detached audio-property, format, common-tag, and embedded-picture snapshots. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Defines immutable open options, resource profiles, and centralized provisional source, read, text, and artwork budgets. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the public exception hierarchy for source, parser, resource-limit, source-change, and cleanup failures. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioProperties.kt` | Defines the public immutable snapshot of common technical audio properties, including duration, bitrate, sample rate, and channel count. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Artwork.kt` | Defines public embedded-picture metadata, standardized picture categories, and a detached picture-byte snapshot with defensive array copies. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, capability, and tag-family identifiers, together with an immutable format information snapshot. The format identifiers include the currently admitted DSF, Musepack, Ogg Speex, Shorten, TrueAudio, and WavPack families. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Defines the common metadata read/write contract. Mutation methods remain unconnected until safe working-copy support is implemented. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteResult.kt` | Defines the immutable result intended for common metadata write operations. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/FileSourceResolver.kt` | Resolves `File`, filesystem paths represented as files, `file://`, and `content://` sources into parcel descriptors. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeExceptionMapper.kt` | Maps stable internal JNI error codes into the public Kotlin exception hierarchy. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter and converts native transport snapshots into public Kotlin models. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter and converts native audio, artwork, and metadata transport snapshots into public Kotlin models. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/IoMetricsSnapshot.kt` | Defines the internal detached snapshot of native stream read and seek counters for tests and diagnostics. |
 
 ## Internal Java JNI Contract
@@ -60,6 +62,8 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeFormatInfo.java` | Transports detected format, MIME type, capabilities, and present tag types from JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagSnapshot.java` | Transports common textual property keys, multivalue rows, and unsupported metadata as a detached snapshot. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeIoMetrics.java` | Transports per-session native stream read and seek counters for internal diagnostics and regression tests. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeArtworkInfo.java` | Transports detached embedded-picture metadata and byte counts from JNI without exposing native TagLib objects. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeArtwork.java` | Transports one embedded picture's detached byte array and normalized metadata from JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeWriteResult.java` | Transports properties that the future native TagLib mutation implementation cannot apply. |
 
 ## Native C++ Layer
@@ -104,7 +108,7 @@ Matroska, DSDIFF, and tracker module formats (MOD, IT, S3M, XM) are deliberately
 
 A native session owns a duplicated descriptor through `CheckedFdIOStream`; TagLib's `File` object borrows that stream and is destroyed first. Opaque handles are resolved through a mutex-protected registry into `shared_ptr` session state. A per-session mutex serializes parser access and close. The registry removes handles before physical destruction, while outstanding operations retain safe shared ownership.
 
-The public Kotlin session currently exposes read-only technical properties, detected format/capabilities, common textual property snapshots, and unsupported-data identifiers. Returned collections are detached immutable snapshots. Native I/O counters are available internally for regression tests and diagnostics.
+The public Kotlin session exposes read-only technical properties, detected format/capabilities, common textual property snapshots, unsupported-data identifiers, ordered embedded-picture metadata, and indexed detached picture-byte snapshots. Returned collections are detached immutable snapshots. Native I/O counters are available internally for regression tests and diagnostics.
 
 ## Resource Policy Status
 
@@ -115,8 +119,9 @@ The public Kotlin session currently exposes read-only technical properties, dete
 - Read allocation is additionally capped to the bytes remaining in the regular-file length bound; the stream reads directly into `TagLib::ByteVector` to avoid a second full-size temporary copy.
 - A native stream allocation failure is translated to the structured `RESOURCE_LIMIT` error with resource name `nativeAllocation`.
 - Maximum textual metadata snapshot size, text-field size, and text-field count, checked before data is copied through JNI.
+- Maximum embedded-picture count, maximum bytes per picture, and aggregate artwork bytes, checked against TagLib's normalized `PICTURE` complex-property result before picture bytes cross JNI.
 
-The metadata/text budgets currently validate the detached textual snapshot after TagLib has parsed the source. They do not prevent allocations already performed internally by TagLib. Artwork, compressed-output, container-depth/item, and scan budgets require format-specific enforcement and are not exposed as active consumer-configurable limits in this phase. All provisional numeric defaults require validation against a representative real and adversarial corpus before the 1.0 compatibility contract is frozen.
+The metadata/text and artwork budgets validate detached results after TagLib has parsed the source. They do not prevent allocations already performed internally by TagLib while parsing or constructing complex properties. The existing source-size and per-read limits remain separate parser-side defenses. Compressed-output, container-depth/item, and scan budgets remain planned. All provisional numeric defaults require validation against a representative real and adversarial corpus before the 1.0 compatibility contract is frozen.
 
 The bridge currently accepts seekable regular-file descriptors. Non-regular and non-seekable sources are rejected rather than being passed to a parser that requires random access. A future source-spooling path may broaden this behavior.
 
@@ -126,7 +131,7 @@ The following areas remain planned or incomplete:
 
 - Native working-copy creation in `noBackupFilesDir`, orphan cleanup, and safe publication.
 - Functional common metadata setters, unsupported-data removal, and `save()`; the JNI declarations are reserved but are not implemented or called.
-- Full `OpenOptions` / `ResourceLimits` coverage for artwork, compressed output, complex containers, and scan budgets.
+- Full `OpenOptions` / `ResourceLimits` coverage for compressed output, complex containers, and scan budgets; artwork budgets and the public read API were introduced in phase 4.4.1.
 - Format-specific parser admission for Matroska, DSDIFF, and tracker modules (MOD, IT, S3M, XM), after bounded container/item handling and reliable signature detection are designed.
 - A stable diagnostic API for exposing resource-policy snapshots, if required by the public contract.
 - Automated native regression fixtures for malformed files, source mutation, and every supported format.
@@ -138,3 +143,25 @@ The following areas remain planned or incomplete:
 TagLib 2.3.2 is retrieved from its upstream `v2.3.2` Git tag during the native build. Its source is not vendored or modified by this project. The project selects the MPL-1.1 option from TagLib's dual license.
 
 The native build targets `arm64-v8a` and `armeabi-v7a`. Host C++/JNI compilation and smoke checks do not replace Android NDK builds or physical-device validation.
+
+## Embedded Artwork API (Phase 4.4.1)
+
+The public `TagSession.artwork()` method returns an ordered, detached list of
+`ArtworkInfo` records. `TagSession.getArtwork(index)` returns one
+`EmbeddedPicture` containing original image bytes and metadata. The byte array
+is defensively copied when exposed to application code. No image decoding is
+performed by TagLib-Android.
+
+The native bridge uses TagLib 2.3.2's normalized `PICTURE` complex-property
+interface. It enforces `maxArtworkCount`, `maxArtworkBytes`, and
+`maxTotalArtworkBytes` before transferring picture bytes through JNI. MIME type,
+description, picture category, and dimensions are treated as untrusted metadata;
+unknown picture categories preserve their original TagLib string in
+`ArtworkInfo.nativeType`.
+
+These budgets constrain the artwork snapshot and JNI transfer. They do not
+retroactively prevent all allocations performed inside TagLib while its parser
+constructs the normalized complex-property list. The existing source-size and
+single-read limits remain separate parser-side defenses. A hard pre-allocation
+artwork ceiling would require upstream parser instrumentation or a maintained
+TagLib patch and is not claimed by this phase.

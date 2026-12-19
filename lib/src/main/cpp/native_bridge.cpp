@@ -23,6 +23,8 @@
 #include "audioproperties.h"
 #include "tpropertymap.h"
 #include "tstring.h"
+#include "tvariant.h"
+#include "tbytevector.h"
 
 #include "mpeg/mpegfile.h"
 #include "flac/flacfile.h"
@@ -519,6 +521,17 @@ struct NativeSnapshot {
     std::vector<std::string> unsupported;
 };
 
+struct NativeArtworkRecord {
+    TagLib::ByteVector data;
+    std::string mimeType;
+    std::string description;
+    std::string pictureType;
+    int width = 0;
+    int height = 0;
+    int colorDepth = 0;
+    int numberOfColors = 0;
+};
+
 class NativeSession final {
 public:
     NativeSession(
@@ -528,7 +541,10 @@ public:
             const struct stat &initialStatus,
             jlong maxMetadataBytes,
             jint maxTextFieldBytes,
-            jint maxTextFields
+            jint maxTextFields,
+            jlong maxArtworkBytes,
+            jint maxArtworkCount,
+            jlong maxTotalArtworkBytes
     )
             : stream_(std::move(stream)),
               file_(std::move(file)),
@@ -537,6 +553,9 @@ public:
               maxMetadataBytes_(static_cast<uint64_t>(maxMetadataBytes)),
               maxTextFieldBytes_(static_cast<uint64_t>(maxTextFieldBytes)),
               maxTextFields_(static_cast<uint64_t>(maxTextFields)),
+              maxArtworkBytes_(static_cast<uint64_t>(maxArtworkBytes)),
+              maxArtworkCount_(static_cast<uint64_t>(maxArtworkCount)),
+              maxTotalArtworkBytes_(static_cast<uint64_t>(maxTotalArtworkBytes)),
               closed_(false) {}
 
     ~NativeSession() {
@@ -750,6 +769,116 @@ public:
         return snapshot;
     }
 
+    std::vector<NativeArtworkRecord> artworkSnapshot(const char *operation) {
+        ensureOpen(operation);
+
+        // TagLib's normalized complex-property API preserves format-specific
+        // parsing while giving this bridge one consistent picture contract.
+        const TagLib::List<TagLib::VariantMap> pictures =
+                file_->complexProperties("PICTURE");
+        verifyStream(operation);
+
+        if (static_cast<uint64_t>(pictures.size()) > maxArtworkCount_) {
+            throw NativeFailure(
+                    kResourceLimit,
+                    operation,
+                    "The file contains more embedded pictures than maxArtworkCount.",
+                    0,
+                    "maxArtworkCount"
+            );
+        }
+
+        std::vector<NativeArtworkRecord> result;
+        result.reserve(static_cast<size_t>(pictures.size()));
+        uint64_t totalBytes = 0U;
+
+        for (const TagLib::VariantMap &picture : pictures) {
+            bool dataValid = false;
+            TagLib::ByteVector data = picture.value("data").toByteVector(&dataValid);
+            if (!dataValid) {
+                throw NativeFailure(
+                        kInvalidFile,
+                        operation,
+                        "TagLib returned an embedded picture without binary data."
+                );
+            }
+
+            const uint64_t dataSize = static_cast<uint64_t>(data.size());
+            if (dataSize > maxArtworkBytes_) {
+                throw NativeFailure(
+                        kResourceLimit,
+                        operation,
+                        "An embedded picture exceeded maxArtworkBytes.",
+                        0,
+                        "maxArtworkBytes"
+                );
+            }
+            if (dataSize > maxTotalArtworkBytes_ - std::min(
+                    totalBytes,
+                    maxTotalArtworkBytes_
+            )) {
+                throw NativeFailure(
+                        kResourceLimit,
+                        operation,
+                        "Embedded pictures exceeded maxTotalArtworkBytes.",
+                        0,
+                        "maxTotalArtworkBytes"
+                );
+            }
+            totalBytes += dataSize;
+
+            NativeArtworkRecord record;
+            record.data = std::move(data);
+
+            bool valueValid = false;
+            const TagLib::String mimeType =
+                    picture.value("mimeType").toString(&valueValid);
+            if (valueValid) {
+                record.mimeType = mimeType.to8Bit(true);
+            }
+            const TagLib::String description =
+                    picture.value("description").toString(&valueValid);
+            if (valueValid) {
+                record.description = description.to8Bit(true);
+            }
+            const TagLib::String pictureType =
+                    picture.value("pictureType").toString(&valueValid);
+            if (valueValid) {
+                record.pictureType = pictureType.to8Bit(true);
+            }
+
+            auto readDimension = [&](const char *key) -> int {
+                bool valid = false;
+                const int value = picture.value(key).toInt(&valid);
+                return valid && value > 0 ? value : 0;
+            };
+            record.width = readDimension("width");
+            record.height = readDimension("height");
+            record.colorDepth = readDimension("colorDepth");
+            record.numberOfColors = readDimension("numColors");
+
+            const auto textWithinLimit = [&](const std::string &value) {
+                return value.size() <= maxTextFieldBytes_;
+            };
+            if (!textWithinLimit(record.mimeType)
+                    || !textWithinLimit(record.description)
+                    || !textWithinLimit(record.pictureType)) {
+                throw NativeFailure(
+                        kResourceLimit,
+                        operation,
+                        "Embedded picture metadata exceeded maxTextFieldBytes.",
+                        0,
+                        "maxTextFieldBytes"
+                );
+            }
+
+            result.push_back(std::move(record));
+        }
+
+        verifyStream(operation);
+        return result;
+    }
+
     jint closeResources() {
         if (closed_) {
             return 0;
@@ -778,6 +907,9 @@ private:
     uint64_t maxMetadataBytes_;
     uint64_t maxTextFieldBytes_;
     uint64_t maxTextFields_;
+    uint64_t maxArtworkBytes_;
+    uint64_t maxArtworkCount_;
+    uint64_t maxTotalArtworkBytes_;
     bool closed_;
 };
 
@@ -875,6 +1007,185 @@ std::unique_ptr<TagLib::File> createParser(
     }
 
     return nullptr;
+}
+
+jobjectArray newArtworkInfoArray(
+        JNIEnv *environment,
+        const std::vector<NativeArtworkRecord> &pictures
+) {
+    jclass dtoClass = environment->FindClass(
+            "io/github/jub0h/taglib/android/internal/NativeArtworkInfo"
+    );
+    if (dtoClass == nullptr || environment->ExceptionCheck()) {
+        return nullptr;
+    }
+
+    jmethodID constructor = environment->GetMethodID(
+            dtoClass,
+            "<init>",
+            "(IJLjava/lang/String;Ljava/lang/String;Ljava/lang/String;IIII)V"
+    );
+    if (constructor == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(dtoClass);
+        return nullptr;
+    }
+
+    jobjectArray array = environment->NewObjectArray(
+            static_cast<jsize>(pictures.size()),
+            dtoClass,
+            nullptr
+    );
+    if (array == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(dtoClass);
+        return nullptr;
+    }
+
+    for (size_t index = 0U; index < pictures.size(); ++index) {
+        const NativeArtworkRecord &picture = pictures[index];
+        jstring mimeType = picture.mimeType.empty()
+                ? nullptr : newUtf8String(environment, picture.mimeType);
+        jstring description = picture.description.empty()
+                ? nullptr : newUtf8String(environment, picture.description);
+        jstring pictureType = picture.pictureType.empty()
+                ? nullptr : newUtf8String(environment, picture.pictureType);
+
+        if (environment->ExceptionCheck()
+                || (!picture.mimeType.empty() && mimeType == nullptr)
+                || (!picture.description.empty() && description == nullptr)
+                || (!picture.pictureType.empty() && pictureType == nullptr)) {
+            if (mimeType != nullptr) environment->DeleteLocalRef(mimeType);
+            if (description != nullptr) environment->DeleteLocalRef(description);
+            if (pictureType != nullptr) environment->DeleteLocalRef(pictureType);
+            environment->DeleteLocalRef(array);
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+
+        jobject item = environment->NewObject(
+                dtoClass,
+                constructor,
+                static_cast<jint>(index),
+                static_cast<jlong>(picture.data.size()),
+                mimeType,
+                description,
+                pictureType,
+                static_cast<jint>(picture.width),
+                static_cast<jint>(picture.height),
+                static_cast<jint>(picture.colorDepth),
+                static_cast<jint>(picture.numberOfColors)
+        );
+        if (mimeType != nullptr) environment->DeleteLocalRef(mimeType);
+        if (description != nullptr) environment->DeleteLocalRef(description);
+        if (pictureType != nullptr) environment->DeleteLocalRef(pictureType);
+
+        if (item == nullptr || environment->ExceptionCheck()) {
+            if (item != nullptr) environment->DeleteLocalRef(item);
+            environment->DeleteLocalRef(array);
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+        environment->SetObjectArrayElement(array, static_cast<jsize>(index), item);
+        environment->DeleteLocalRef(item);
+        if (environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(array);
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+    }
+
+    environment->DeleteLocalRef(dtoClass);
+    return array;
+}
+
+jobject newArtworkObject(
+        JNIEnv *environment,
+        const NativeArtworkRecord &picture,
+        jint index
+) {
+    if (picture.data.size() > static_cast<unsigned int>(
+            std::numeric_limits<jsize>::max())) {
+        throw NativeFailure(
+                kResourceLimit,
+                "getArtwork",
+                "The embedded picture exceeds the JNI byte-array limit.",
+                0,
+                "maxArtworkBytes"
+        );
+    }
+
+    jclass dtoClass = environment->FindClass(
+            "io/github/jub0h/taglib/android/internal/NativeArtwork"
+    );
+    if (dtoClass == nullptr || environment->ExceptionCheck()) {
+        return nullptr;
+    }
+    jmethodID constructor = environment->GetMethodID(
+            dtoClass,
+            "<init>",
+            "(I[BLjava/lang/String;Ljava/lang/String;Ljava/lang/String;IIII)V"
+    );
+    if (constructor == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(dtoClass);
+        return nullptr;
+    }
+
+    const jsize byteCount = static_cast<jsize>(picture.data.size());
+    jbyteArray data = environment->NewByteArray(byteCount);
+    if (data == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(dtoClass);
+        return nullptr;
+    }
+    if (byteCount > 0) {
+        environment->SetByteArrayRegion(
+                data,
+                0,
+                byteCount,
+                reinterpret_cast<const jbyte *>(picture.data.data())
+        );
+    }
+    if (environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(data);
+        environment->DeleteLocalRef(dtoClass);
+        return nullptr;
+    }
+
+    jstring mimeType = picture.mimeType.empty()
+            ? nullptr : newUtf8String(environment, picture.mimeType);
+    jstring description = picture.description.empty()
+            ? nullptr : newUtf8String(environment, picture.description);
+    jstring pictureType = picture.pictureType.empty()
+            ? nullptr : newUtf8String(environment, picture.pictureType);
+    if (environment->ExceptionCheck()
+            || (!picture.mimeType.empty() && mimeType == nullptr)
+            || (!picture.description.empty() && description == nullptr)
+            || (!picture.pictureType.empty() && pictureType == nullptr)) {
+        if (mimeType != nullptr) environment->DeleteLocalRef(mimeType);
+        if (description != nullptr) environment->DeleteLocalRef(description);
+        if (pictureType != nullptr) environment->DeleteLocalRef(pictureType);
+        environment->DeleteLocalRef(data);
+        environment->DeleteLocalRef(dtoClass);
+        return nullptr;
+    }
+
+    jobject result = environment->NewObject(
+            dtoClass,
+            constructor,
+            index,
+            data,
+            mimeType,
+            description,
+            pictureType,
+            static_cast<jint>(picture.width),
+            static_cast<jint>(picture.height),
+            static_cast<jint>(picture.colorDepth),
+            static_cast<jint>(picture.numberOfColors)
+    );
+    if (mimeType != nullptr) environment->DeleteLocalRef(mimeType);
+    if (description != nullptr) environment->DeleteLocalRef(description);
+    if (pictureType != nullptr) environment->DeleteLocalRef(pictureType);
+    environment->DeleteLocalRef(data);
+    environment->DeleteLocalRef(dtoClass);
+    return result;
 }
 
 jobject newAudioProperties(
@@ -1072,7 +1383,10 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         jint maxSingleReadBytes,
         jlong maxMetadataBytes,
         jint maxTextFieldBytes,
-        jint maxTextFields
+        jint maxTextFields,
+        jlong maxArtworkBytes,
+        jint maxArtworkCount,
+        jlong maxTotalArtworkBytes
 ) {
     (void) bridgeClass;
 
@@ -1084,7 +1398,13 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
                 || maxSingleReadBytes <= 0
                 || maxMetadataBytes <= 0
                 || maxTextFieldBytes <= 0
-                || maxTextFields <= 0) {
+                || maxTextFields <= 0
+                || maxArtworkBytes <= 0
+                || maxArtworkBytes > 32LL * 1024LL * 1024LL
+                || maxArtworkCount <= 0
+                || maxArtworkCount > 256
+                || maxTotalArtworkBytes <= 0
+                || maxTotalArtworkBytes > 64LL * 1024LL * 1024LL) {
             throw NativeFailure(
                     readOnly == JNI_FALSE ? kReadOnly : kInvalidArgument,
                     "open",
@@ -1206,7 +1526,10 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
                 initialStatus,
                 maxMetadataBytes,
                 maxTextFieldBytes,
-                maxTextFields
+                maxTextFields,
+                maxArtworkBytes,
+                maxArtworkCount,
+                maxTotalArtworkBytes
         );
         session->verifySourceUnchanged("open");
         return registerSession(std::move(session));
@@ -1316,6 +1639,51 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetIoMetrics(
         return result;
     } catch (...) {
         throwCurrentException(environment, "ioMetrics");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetArtworkInfo(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::vector<NativeArtworkRecord> pictures =
+                session->artworkSnapshot("artworkInfo");
+        return newArtworkInfoArray(environment, pictures);
+    } catch (...) {
+        throwCurrentException(environment, "artworkInfo");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetArtwork(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jlong handle,
+        jint index
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        if (index < 0) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::vector<NativeArtworkRecord> pictures =
+                session->artworkSnapshot("getArtwork");
+        if (static_cast<size_t>(index) >= pictures.size()) {
+            return nullptr;
+        }
+        return newArtworkObject(environment, pictures[static_cast<size_t>(index)], index);
+    } catch (...) {
+        throwCurrentException(environment, "getArtwork");
         return nullptr;
     }
 }

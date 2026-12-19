@@ -27,3 +27,12 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeIoMetrics {
     *;
 }
+
+# Preserve JNI artwork transport DTO constructors and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeArtworkInfo {
+    *;
+}
+
+-keep class io.github.jub0h.taglib.android.internal.NativeArtwork {
+    *;
+}
