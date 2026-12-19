@@ -36,6 +36,8 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLib.kt` | Provides the public entry point for opening local files, filesystem paths, and supported Android URIs. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the opened parcel descriptor, serializes internal descriptor access with closure, and provides idempotent cleanup. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the initial public exception hierarchy for source, permission, and cleanup failures. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioProperties.kt` | Defines the public immutable snapshot of common technical audio properties, including duration, bitrate, sample rate, and channel count. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, capability, and tag-family identifiers, together with an immutable format information snapshot. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/FileSourceResolver.kt` | Resolves `File`, filesystem paths represented as files, `file://`, and `content://` sources into parcel descriptors. |
 
 ## Architecture Documentation
@@ -48,8 +50,9 @@ It must be updated whenever the project structure or file responsibilities chang
 
 The following areas remain planned or incomplete:
 
-- Public audio metadata API and immutable metadata snapshots.
-- Public tag models and format-specific metadata APIs.
+- Public audio metadata API integration with the opened session.
+- Public common tag models and format-specific metadata APIs.
+- Internal Java API for communication with the JNI bridge.
 - Read and write operations backed by TagLib.
 - Internal working-copy and safe-publication management.
 - Resource identity and cross-session coordination.
@@ -60,6 +63,8 @@ The following areas remain planned or incomplete:
 - Native build configuration for `arm64-v8a` and `armeabi-v7a`.
 - Automated unit, integration, concurrency, and format round-trip tests.
 
-The public source-opening API and initial descriptor/session lifecycle foundation are implemented in Kotlin. They do not yet parse audio files or read and write metadata.
+The public source-opening API and initial descriptor/session lifecycle foundation are implemented in Kotlin. The public technical audio property and format information models are also defined in Kotlin, but are not yet populated by a native parser.
+
+The internal Java API and JNI integration remain planned. No audio metadata parsing or read/write operations are implemented yet.
 
 Planned entries describe future work, not implemented files.
