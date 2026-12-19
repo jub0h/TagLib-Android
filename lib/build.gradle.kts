@@ -11,8 +11,14 @@ android {
         }
     }
 
+    ndkVersion = "28.2.13676358"
+
     defaultConfig {
         minSdk = 24
+
+        ndk {
+            abiFilters += setOf("arm64-v8a", "armeabi-v7a")
+        }
 
         consumerProguardFiles("consumer-rules.pro")
     }
@@ -25,6 +31,13 @@ android {
     kotlin {
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
         }
     }
 }

@@ -4,17 +4,44 @@ package io.github.jub0h.taglib.android.internal;
  * Package-private JNI entry point for the native TagLib backend.
  *
  * Native methods are declared here so the JNI boundary remains independent
- * from the public Kotlin API. The native implementation must treat handles as
- * opaque identifiers and must never expose native pointers to Kotlin.
- *
- * The library is intentionally not loaded here. Native library loading and
- * JNI implementation are introduced with the native integration phase.
+ * from the public Kotlin API. Native handles are opaque identifiers and must
+ * never expose native pointers to Kotlin.
  */
 final class NativeBridge {
+
+    private static volatile boolean libraryLoaded;
 
     private NativeBridge() {
         throw new AssertionError("No instances.");
     }
+
+    /**
+     * Loads the JNI library once before the first native operation.
+     */
+    static void ensureLoaded() {
+        if (libraryLoaded) {
+            return;
+        }
+
+        synchronized (NativeBridge.class) {
+            if (!libraryLoaded) {
+                System.loadLibrary("taglib_android");
+                libraryLoaded = true;
+            }
+        }
+    }
+
+    /**
+     * Returns the version of the TagLib backend linked into the native library.
+     *
+     * This internal diagnostic is used to verify native library loading.
+     */
+    static String backendVersion() {
+        ensureLoaded();
+        return nativeGetBackendVersion();
+    }
+
+    static native String nativeGetBackendVersion();
 
     /**
      * Opens a native session using a borrowed Android file descriptor.
@@ -34,8 +61,6 @@ final class NativeBridge {
 
     /**
      * Reads the common technical audio properties for an open native session.
-     *
-     * Non-positive numeric values in the returned snapshot mean unavailable.
      */
     static native NativeAudioProperties nativeGetAudioProperties(
             long handle
@@ -43,9 +68,6 @@ final class NativeBridge {
 
     /**
      * Reads the detected format and capabilities for an open native session.
-     *
-     * Names in the returned snapshot must match the corresponding public
-     * Kotlin enum entry names.
      */
     static native NativeFormatInfo nativeGetFormatInfo(
             long handle
@@ -60,10 +82,6 @@ final class NativeBridge {
 
     /**
      * Applies common textual properties to the current native tag.
-     *
-     * The key and value arrays must have matching lengths. Each value row
-     * represents all values associated with the corresponding key.
-     * The returned result contains properties that TagLib could not apply.
      */
     static native NativeWriteResult nativeSetProperties(
             long handle,
@@ -81,8 +99,6 @@ final class NativeBridge {
 
     /**
      * Saves TagLib's current changes to the session working copy.
-     *
-     * This operation does not publish or replace the original Android source.
      */
     static native void nativeSave(
             long handle
