@@ -4,10 +4,6 @@ import java.util.Objects;
 
 /**
  * Internal checked exception created by the JNI error translation layer.
- *
- * The numeric code is the stable machine-readable classification. The
- * operation and message provide diagnostic context, while nativeErrno is zero
- * when no POSIX errno value is available.
  */
 final class NativeTagLibException extends Exception {
 
@@ -16,16 +12,19 @@ final class NativeTagLibException extends Exception {
     final int code;
     final String operation;
     final int nativeErrno;
+    final String resourceName;
 
     NativeTagLibException(
             int code,
             String operation,
             String message,
-            int nativeErrno
+            int nativeErrno,
+            String resourceName
     ) {
         super(Objects.requireNonNull(message, "message"));
         this.code = code;
         this.operation = Objects.requireNonNull(operation, "operation");
         this.nativeErrno = nativeErrno;
+        this.resourceName = resourceName;
     }
 }

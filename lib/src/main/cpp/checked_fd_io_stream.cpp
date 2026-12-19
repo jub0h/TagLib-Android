@@ -27,7 +27,11 @@ CheckedFdIOStream::CheckedFdIOStream(
           position_(0),
           errorNumber_(0),
           eof_(false),
-          maxSingleReadBytes_(maxSingleReadBytes) {
+          resourceLimitExceeded_(false),
+          maxSingleReadBytes_(maxSingleReadBytes),
+          bytesRead_(0U),
+          readCalls_(0U),
+          seekCalls_(0U) {
     if (maxSingleReadBytes_ == 0U
             || maxSingleReadBytes_ > static_cast<size_t>(UINT_MAX)) {
         setError(EINVAL);
@@ -86,7 +90,9 @@ TagLib::ByteVector CheckedFdIOStream::readBlock(size_t requestedLength) {
         return {};
     }
 
+    ++readCalls_;
     if (requestedLength > maxSingleReadBytes_) {
+        resourceLimitExceeded_ = true;
         setError(EFBIG);
         return {};
     }
@@ -121,6 +127,7 @@ TagLib::ByteVector CheckedFdIOStream::readBlock(size_t requestedLength) {
             if (result > 0) {
                 const size_t bytesRead = static_cast<size_t>(result);
                 totalRead += bytesRead;
+                bytesRead_ += static_cast<uint64_t>(bytesRead);
                 position_ += static_cast<TagLib::offset_t>(bytesRead);
                 continue;
             }
@@ -325,6 +332,7 @@ void CheckedFdIOStream::seek(
         TagLib::offset_t offset,
         Position origin
 ) {
+    ++seekCalls_;
     if (!isOpen() || hasError()) {
         return;
     }
@@ -429,6 +437,26 @@ int CheckedFdIOStream::errorNumber() const noexcept {
 
 bool CheckedFdIOStream::eof() const noexcept {
     return eof_;
+}
+
+bool CheckedFdIOStream::resourceLimitExceeded() const noexcept {
+    return resourceLimitExceeded_;
+}
+
+uint64_t CheckedFdIOStream::bytesRead() const noexcept {
+    return bytesRead_;
+}
+
+uint64_t CheckedFdIOStream::readCalls() const noexcept {
+    return readCalls_;
+}
+
+uint64_t CheckedFdIOStream::seekCalls() const noexcept {
+    return seekCalls_;
+}
+
+int CheckedFdIOStream::descriptor() const noexcept {
+    return descriptor_;
 }
 
 void CheckedFdIOStream::setError(int errorNumber) noexcept {

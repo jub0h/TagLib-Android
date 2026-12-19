@@ -24,3 +24,6 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeWriteResult {
     *;
 }
+-keep class io.github.jub0h.taglib.android.internal.NativeIoMetrics {
+    *;
+}

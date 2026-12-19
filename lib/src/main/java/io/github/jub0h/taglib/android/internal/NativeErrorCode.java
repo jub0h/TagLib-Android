@@ -24,6 +24,7 @@ final class NativeErrorCode {
     static final int RESOURCE_LIMIT = 14;
     static final int SOURCE_CHANGED = 15;
     static final int PARSER_INCOMPLETE = 16;
+    static final int CLEANUP_FAILED = 17;
 
     private NativeErrorCode() {
         throw new AssertionError("No instances.");

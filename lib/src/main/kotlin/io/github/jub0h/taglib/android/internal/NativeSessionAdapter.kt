@@ -1,0 +1,111 @@
+package io.github.jub0h.taglib.android.internal
+
+import io.github.jub0h.taglib.android.AudioCapability
+import io.github.jub0h.taglib.android.AudioFormat
+import io.github.jub0h.taglib.android.AudioFormatInfo
+import io.github.jub0h.taglib.android.AudioProperties
+import io.github.jub0h.taglib.android.AudioTagType
+import io.github.jub0h.taglib.android.OpenOptions
+import java.util.Collections
+import java.util.LinkedHashMap
+
+/**
+ * Kotlin-facing adapter kept in the JNI bridge package so package-private
+ * Java bridge classes and transport DTOs remain inaccessible to consumers.
+ */
+internal object NativeSessionAdapter {
+
+    fun open(fileDescriptor: Int, options: OpenOptions): Long {
+        return translate {
+            NativeBridge.ensureLoaded()
+            val limits = options.resourceLimits
+            NativeBridge.nativeOpen(
+                fileDescriptor,
+                true,
+                limits.maxFileSizeBytes ?: 0L,
+                limits.maxSingleReadBytes,
+                limits.maxMetadataBytes,
+                limits.maxTextFieldBytes,
+                limits.maxTextFields
+            )
+        }
+    }
+
+    fun audioProperties(handle: Long): AudioProperties {
+        return translate {
+            val native = NativeBridge.nativeGetAudioProperties(handle)
+            AudioProperties(
+                durationMillis = native.durationMillis.takeIf { it > 0L },
+                bitrateKbps = native.bitrateKbps.takeIf { it > 0 },
+                sampleRateHz = native.sampleRateHz.takeIf { it > 0 },
+                channels = native.channels.takeIf { it > 0 }
+            )
+        }
+    }
+
+    fun formatInfo(handle: Long): AudioFormatInfo {
+        return translate {
+            val native = NativeBridge.nativeGetFormatInfo(handle)
+            AudioFormatInfo(
+                format = AudioFormat.valueOf(native.formatName),
+                mimeType = native.mimeType,
+                capabilities = native.capabilityNames
+                    .mapTo(LinkedHashSet()) { AudioCapability.valueOf(it) },
+                presentTagTypes = native.presentTagTypeNames
+                    .mapTo(LinkedHashSet()) { AudioTagType.valueOf(it) }
+            )
+        }
+    }
+
+    fun tagSnapshot(handle: Long): TagMetadataSnapshot {
+        return translate {
+            val native = NativeBridge.nativeGetTagSnapshot(handle)
+            val properties = LinkedHashMap<String, List<String>>(
+                native.propertyKeys.size
+            )
+
+            native.propertyKeys.indices.forEach { index ->
+                properties[native.propertyKeys[index]] = Collections.unmodifiableList(
+                    native.propertyValues[index].toList()
+                )
+            }
+
+            TagMetadataSnapshot(
+                properties = Collections.unmodifiableMap(properties),
+                unsupportedData = Collections.unmodifiableList(
+                    native.unsupportedData.toList()
+                )
+            )
+        }
+    }
+
+    fun ioMetrics(handle: Long): IoMetricsSnapshot {
+        return translate {
+            val native = NativeBridge.nativeGetIoMetrics(handle)
+            IoMetricsSnapshot(
+                bytesRead = native.bytesRead,
+                readCalls = native.readCalls,
+                seekCalls = native.seekCalls
+            )
+        }
+    }
+
+    fun close(handle: Long) {
+        translate {
+            NativeBridge.nativeClose(handle)
+        }
+    }
+
+    private inline fun <T> translate(operation: () -> T): T {
+        return try {
+            operation()
+        } catch (cause: NativeTagLibException) {
+            throw NativeExceptionMapper.toPublic(cause)
+        }
+    }
+}
+
+internal data class TagMetadataSnapshot(
+    val properties: Map<String, List<String>>,
+    val unsupportedData: List<String>
+)

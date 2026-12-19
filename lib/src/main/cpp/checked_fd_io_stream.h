@@ -58,6 +58,11 @@ public:
     bool hasError() const noexcept;
     int errorNumber() const noexcept;
     bool eof() const noexcept;
+    bool resourceLimitExceeded() const noexcept;
+    uint64_t bytesRead() const noexcept;
+    uint64_t readCalls() const noexcept;
+    uint64_t seekCalls() const noexcept;
+    int descriptor() const noexcept;
 
 private:
     static constexpr size_t kTransferBufferSize = 64U * 1024U;
@@ -84,7 +89,11 @@ private:
     TagLib::offset_t position_;
     int errorNumber_;
     bool eof_;
+    bool resourceLimitExceeded_;
     size_t maxSingleReadBytes_;
+    uint64_t bytesRead_;
+    uint64_t readCalls_;
+    uint64_t seekCalls_;
 };
 
 } // namespace taglib_android

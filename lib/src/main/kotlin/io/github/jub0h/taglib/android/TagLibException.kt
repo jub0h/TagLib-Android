@@ -30,6 +30,50 @@ open class TagLibPermissionException @JvmOverloads constructor(
 ) : TagLibException(message, cause)
 
 /**
+ * Indicates that a source is not recognized as a supported audio format.
+ */
+class TagLibUnsupportedFormatException @JvmOverloads constructor(
+    message: String,
+    cause: Throwable? = null
+) : TagLibException(message, cause)
+
+/**
+ * Indicates that a recognized audio format contains invalid or incomplete data.
+ */
+class TagLibInvalidAudioFileException @JvmOverloads constructor(
+    message: String,
+    cause: Throwable? = null
+) : TagLibException(message, cause)
+
+/**
+ * Indicates that a parser or descriptor read failed.
+ */
+class TagLibReadException @JvmOverloads constructor(
+    message: String,
+    cause: Throwable? = null
+) : TagLibException(message, cause)
+
+/**
+ * Indicates that a configured resource budget was exceeded.
+ *
+ * @property resource The resource budget that rejected the operation.
+ */
+class TagLibResourceLimitException(
+    val resource: String,
+    message: String,
+    cause: Throwable? = null
+) : TagLibException(message, cause)
+
+/**
+ * Indicates that the observable source identity or version changed during an
+ * operation.
+ */
+class TagLibSourceChangedException @JvmOverloads constructor(
+    message: String,
+    cause: Throwable? = null
+) : TagLibException(message, cause)
+
+/**
  * Indicates that an owned resource could not be released correctly.
  */
 class TagLibCleanupException @JvmOverloads constructor(

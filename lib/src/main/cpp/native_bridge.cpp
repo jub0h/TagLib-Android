@@ -1,8 +1,980 @@
 #include <jni.h>
 
+#include <algorithm>
+#include <atomic>
+#include <cerrno>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
+#include <fcntl.h>
+#include <limits>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <sys/stat.h>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+#include <unistd.h>
 
 #include "taglib.h"
+#include "tfile.h"
+#include "audioproperties.h"
+#include "tpropertymap.h"
+#include "tstring.h"
+
+#include "mpeg/mpegfile.h"
+#include "flac/flacfile.h"
+#include "ogg/opus/opusfile.h"
+#include "ogg/vorbis/vorbisfile.h"
+#include "ogg/flac/oggflacfile.h"
+#include "mp4/mp4file.h"
+#include "ape/apefile.h"
+#include "asf/asffile.h"
+#include "riff/wav/wavfile.h"
+#include "riff/aiff/aifffile.h"
+
+#include "checked_fd_io_stream.h"
+
+namespace {
+
+constexpr jint kInvalidArgument = 1;
+constexpr jint kSourceOpenFailed = 2;
+constexpr jint kSourcePermissionDenied = 3;
+constexpr jint kUnsupportedFormat = 4;
+constexpr jint kInvalidFile = 5;
+constexpr jint kReadFailed = 6;
+constexpr jint kReadOnly = 7;
+constexpr jint kSessionClosed = 11;
+constexpr jint kNativeException = 12;
+constexpr jint kNativeUnknown = 13;
+constexpr jint kResourceLimit = 14;
+constexpr jint kSourceChanged = 15;
+constexpr jint kParserIncomplete = 16;
+constexpr jint kCleanupFailed = 17;
+
+class ScopedFd final {
+public:
+    explicit ScopedFd(int descriptor) noexcept : descriptor_(descriptor) {}
+    ~ScopedFd() {
+        if (descriptor_ >= 0) {
+            (void) ::close(descriptor_);
+        }
+    }
+
+    ScopedFd(const ScopedFd &) = delete;
+    ScopedFd &operator=(const ScopedFd &) = delete;
+
+    int get() const noexcept {
+        return descriptor_;
+    }
+
+    int release() noexcept {
+        const int descriptor = descriptor_;
+        descriptor_ = -1;
+        return descriptor;
+    }
+
+private:
+    int descriptor_;
+};
+
+struct NativeFailure final : std::runtime_error {
+    NativeFailure(
+            jint errorCode,
+            std::string operationName,
+            std::string detail,
+            jint posixError = 0,
+            std::string budget = {}
+    )
+            : std::runtime_error(std::move(detail)),
+              code(errorCode),
+              operation(std::move(operationName)),
+              nativeErrno(posixError),
+              resourceName(std::move(budget)) {}
+
+    jint code;
+    std::string operation;
+    jint nativeErrno;
+    std::string resourceName;
+};
+
+[[noreturn]] void throwStreamFailure(
+        const char *operation,
+        const taglib_android::CheckedFdIOStream &stream
+) {
+    if (stream.resourceLimitExceeded()) {
+        throw NativeFailure(
+                kResourceLimit,
+                operation,
+                "A stream read exceeded maxSingleReadBytes.",
+                EFBIG,
+                "maxSingleReadBytes"
+        );
+    }
+
+    const int error = stream.errorNumber();
+    if (error == EACCES || error == EPERM) {
+        throw NativeFailure(
+                kSourcePermissionDenied,
+                operation,
+                "Access to the audio source was denied.",
+                error
+        );
+    }
+    if (error == EINVAL || error == EOVERFLOW) {
+        throw NativeFailure(
+                kParserIncomplete,
+                operation,
+                "The parser requested an invalid or out-of-range source position.",
+                error
+        );
+    }
+
+    throw NativeFailure(
+            kReadFailed,
+            operation,
+            "The audio source could not be read.",
+            error
+    );
+}
+
+bool utf8ToUtf16(const std::string &input, std::vector<jchar> *output) {
+    output->clear();
+    output->reserve(input.size());
+
+    size_t index = 0U;
+    while (index < input.size()) {
+        const auto first = static_cast<unsigned char>(input[index]);
+        uint32_t codePoint = 0U;
+        size_t sequenceLength = 0U;
+
+        if (first <= 0x7FU) {
+            codePoint = first;
+            sequenceLength = 1U;
+        } else if ((first & 0xE0U) == 0xC0U) {
+            codePoint = first & 0x1FU;
+            sequenceLength = 2U;
+        } else if ((first & 0xF0U) == 0xE0U) {
+            codePoint = first & 0x0FU;
+            sequenceLength = 3U;
+        } else if ((first & 0xF8U) == 0xF0U) {
+            codePoint = first & 0x07U;
+            sequenceLength = 4U;
+        } else {
+            return false;
+        }
+
+        if (index + sequenceLength > input.size()) {
+            return false;
+        }
+
+        for (size_t offset = 1U; offset < sequenceLength; ++offset) {
+            const auto continuation =
+                    static_cast<unsigned char>(input[index + offset]);
+            if ((continuation & 0xC0U) != 0x80U) {
+                return false;
+            }
+            codePoint = (codePoint << 6U) | (continuation & 0x3FU);
+        }
+
+        if ((sequenceLength == 2U && codePoint < 0x80U)
+                || (sequenceLength == 3U && codePoint < 0x800U)
+                || (sequenceLength == 4U && codePoint < 0x10000U)
+                || codePoint > 0x10FFFFU
+                || (codePoint >= 0xD800U && codePoint <= 0xDFFFU)) {
+            return false;
+        }
+
+        if (codePoint <= 0xFFFFU) {
+            output->push_back(static_cast<jchar>(codePoint));
+        } else {
+            codePoint -= 0x10000U;
+            output->push_back(static_cast<jchar>(
+                    0xD800U + (codePoint >> 10U)
+            ));
+            output->push_back(static_cast<jchar>(
+                    0xDC00U + (codePoint & 0x3FFU)
+            ));
+        }
+
+        index += sequenceLength;
+    }
+
+    return true;
+}
+
+jstring newUtf8String(JNIEnv *environment, const std::string &value) {
+    std::vector<jchar> utf16;
+    if (!utf8ToUtf16(value, &utf16)) {
+        return nullptr;
+    }
+
+    if (utf16.size() > static_cast<size_t>(
+            std::numeric_limits<jsize>::max())) {
+        return nullptr;
+    }
+
+    static const jchar emptyString[] = {0};
+    return environment->NewString(
+            utf16.empty() ? emptyString : utf16.data(),
+            static_cast<jsize>(utf16.size())
+    );
+}
+
+void throwNativeException(
+        JNIEnv *environment,
+        jint code,
+        const std::string &operation,
+        const std::string &message,
+        jint nativeErrno = 0,
+        const std::string &resourceName = {}
+) {
+    if (environment == nullptr || environment->ExceptionCheck()) {
+        return;
+    }
+
+    jclass exceptionClass = environment->FindClass(
+            "io/github/jub0h/taglib/android/internal/NativeTagLibException"
+    );
+    if (exceptionClass == nullptr || environment->ExceptionCheck()) {
+        return;
+    }
+
+    jmethodID constructor = environment->GetMethodID(
+            exceptionClass,
+            "<init>",
+            "(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;)V"
+    );
+    if (constructor == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(exceptionClass);
+        return;
+    }
+
+    jstring operationString = newUtf8String(environment, operation);
+    jstring messageString = newUtf8String(environment, message);
+    jstring resourceString = resourceName.empty()
+            ? nullptr
+            : newUtf8String(environment, resourceName);
+
+    if (environment->ExceptionCheck()
+            || operationString == nullptr
+            || messageString == nullptr
+            || (!resourceName.empty() && resourceString == nullptr)) {
+        if (operationString != nullptr) {
+            environment->DeleteLocalRef(operationString);
+        }
+        if (messageString != nullptr) {
+            environment->DeleteLocalRef(messageString);
+        }
+        if (resourceString != nullptr) {
+            environment->DeleteLocalRef(resourceString);
+        }
+        environment->DeleteLocalRef(exceptionClass);
+        if (!environment->ExceptionCheck()) {
+            jclass oomClass = environment->FindClass("java/lang/OutOfMemoryError");
+            if (oomClass != nullptr) {
+                environment->ThrowNew(oomClass, "Unable to allocate a JNI error.");
+                environment->DeleteLocalRef(oomClass);
+            }
+        }
+        return;
+    }
+
+    jobject exception = environment->NewObject(
+            exceptionClass,
+            constructor,
+            code,
+            operationString,
+            messageString,
+            nativeErrno,
+            resourceString
+    );
+
+    if (!environment->ExceptionCheck() && exception != nullptr) {
+        environment->Throw(static_cast<jthrowable>(exception));
+    }
+
+    if (exception != nullptr) {
+        environment->DeleteLocalRef(exception);
+    }
+    environment->DeleteLocalRef(operationString);
+    environment->DeleteLocalRef(messageString);
+    if (resourceString != nullptr) {
+        environment->DeleteLocalRef(resourceString);
+    }
+    environment->DeleteLocalRef(exceptionClass);
+}
+
+void throwFailure(JNIEnv *environment, const NativeFailure &failure) {
+    throwNativeException(
+            environment,
+            failure.code,
+            failure.operation,
+            failure.what(),
+            failure.nativeErrno,
+            failure.resourceName
+    );
+}
+
+void throwCurrentException(JNIEnv *environment, const char *operation) {
+    try {
+        throw;
+    } catch (const NativeFailure &failure) {
+        throwFailure(environment, failure);
+    } catch (const std::bad_alloc &) {
+        if (!environment->ExceptionCheck()) {
+            jclass errorClass = environment->FindClass("java/lang/OutOfMemoryError");
+            if (errorClass != nullptr) {
+                environment->ThrowNew(errorClass, "Native allocation failed.");
+                environment->DeleteLocalRef(errorClass);
+            }
+        }
+    } catch (const std::exception &failure) {
+        throwNativeException(
+                environment,
+                kNativeException,
+                operation,
+                failure.what()
+        );
+    } catch (...) {
+        throwNativeException(
+                environment,
+                kNativeUnknown,
+                operation,
+                "An unknown native error occurred."
+        );
+    }
+}
+
+jobjectArray newStringArray(
+        JNIEnv *environment,
+        const std::vector<std::string> &values
+) {
+    if (values.size() > static_cast<size_t>(
+            std::numeric_limits<jsize>::max())) {
+        throw NativeFailure(
+                kResourceLimit,
+                "snapshot",
+                "The metadata collection exceeds the JNI array limit.",
+                0,
+                "maxTextFields"
+        );
+    }
+
+    jclass stringClass = environment->FindClass("java/lang/String");
+    if (stringClass == nullptr || environment->ExceptionCheck()) {
+        return nullptr;
+    }
+
+    jobjectArray array = environment->NewObjectArray(
+            static_cast<jsize>(values.size()),
+            stringClass,
+            nullptr
+    );
+    environment->DeleteLocalRef(stringClass);
+
+    if (array == nullptr || environment->ExceptionCheck()) {
+        return nullptr;
+    }
+
+    for (size_t index = 0U; index < values.size(); ++index) {
+        jstring value = newUtf8String(environment, values[index]);
+        if (value == nullptr || environment->ExceptionCheck()) {
+            if (value != nullptr) {
+                environment->DeleteLocalRef(value);
+            }
+            environment->DeleteLocalRef(array);
+            return nullptr;
+        }
+
+        environment->SetObjectArrayElement(
+                array,
+                static_cast<jsize>(index),
+                value
+        );
+        environment->DeleteLocalRef(value);
+
+        if (environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(array);
+            return nullptr;
+        }
+    }
+
+    return array;
+}
+
+jobjectArray newStringMatrix(
+        JNIEnv *environment,
+        const std::vector<std::vector<std::string>> &rows
+) {
+    jclass stringArrayClass = environment->FindClass("[Ljava/lang/String;");
+    if (stringArrayClass == nullptr || environment->ExceptionCheck()) {
+        return nullptr;
+    }
+
+    jobjectArray matrix = environment->NewObjectArray(
+            static_cast<jsize>(rows.size()),
+            stringArrayClass,
+            nullptr
+    );
+    environment->DeleteLocalRef(stringArrayClass);
+
+    if (matrix == nullptr || environment->ExceptionCheck()) {
+        return nullptr;
+    }
+
+    for (size_t index = 0U; index < rows.size(); ++index) {
+        jobjectArray row = newStringArray(environment, rows[index]);
+        if (row == nullptr || environment->ExceptionCheck()) {
+            if (row != nullptr) {
+                environment->DeleteLocalRef(row);
+            }
+            environment->DeleteLocalRef(matrix);
+            return nullptr;
+        }
+
+        environment->SetObjectArrayElement(
+                matrix,
+                static_cast<jsize>(index),
+                row
+        );
+        environment->DeleteLocalRef(row);
+
+        if (environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(matrix);
+            return nullptr;
+        }
+    }
+
+    return matrix;
+}
+
+enum class Format {
+    MPEG,
+    FLAC,
+    OGG_OPUS,
+    OGG_VORBIS,
+    OGG_FLAC,
+    MP4,
+    APE,
+    ASF,
+    WAV,
+    AIFF
+};
+
+struct FormatDescription {
+    Format format;
+    const char *name;
+    const char *mimeType;
+};
+
+FormatDescription describeFormat(Format format) {
+    switch (format) {
+        case Format::MPEG: return {format, "MPEG", "audio/mpeg"};
+        case Format::FLAC: return {format, "FLAC", "audio/flac"};
+        case Format::OGG_OPUS: return {format, "OGG_OPUS", "audio/ogg"};
+        case Format::OGG_VORBIS: return {format, "OGG_VORBIS", "audio/ogg"};
+        case Format::OGG_FLAC: return {format, "OGG_FLAC", "audio/ogg"};
+        case Format::MP4: return {format, "MP4", "audio/mp4"};
+        case Format::APE: return {format, "APE", "audio/x-ape"};
+        case Format::ASF: return {format, "ASF", "audio/x-ms-wma"};
+        case Format::WAV: return {format, "WAV", "audio/wav"};
+        case Format::AIFF: return {format, "AIFF", "audio/aiff"};
+    }
+    throw NativeFailure(kNativeUnknown, "format", "Unknown native format.");
+}
+
+struct NativeSnapshot {
+    std::vector<std::string> keys;
+    std::vector<std::vector<std::string>> values;
+    std::vector<std::string> unsupported;
+};
+
+class NativeSession final {
+public:
+    NativeSession(
+            std::unique_ptr<taglib_android::CheckedFdIOStream> stream,
+            std::unique_ptr<TagLib::File> file,
+            Format format,
+            const struct stat &initialStatus,
+            jlong maxMetadataBytes,
+            jint maxTextFieldBytes,
+            jint maxTextFields
+    )
+            : stream_(std::move(stream)),
+              file_(std::move(file)),
+              format_(format),
+              initialStatus_(initialStatus),
+              maxMetadataBytes_(static_cast<uint64_t>(maxMetadataBytes)),
+              maxTextFieldBytes_(static_cast<uint64_t>(maxTextFieldBytes)),
+              maxTextFields_(static_cast<uint64_t>(maxTextFields)),
+              closed_(false) {}
+
+    ~NativeSession() {
+        closeResources();
+    }
+
+    std::mutex &mutex() {
+        return mutex_;
+    }
+
+    void ensureOpen(const char *operation) const {
+        if (closed_ || file_ == nullptr || stream_ == nullptr) {
+            throw NativeFailure(
+                    kSessionClosed,
+                    operation,
+                    "The native audio session is closed."
+            );
+        }
+    }
+
+    void verifyStream(const char *operation) {
+        if (stream_->hasError()) {
+            throwStreamFailure(operation, *stream_);
+        }
+
+        verifySourceUnchanged(operation);
+    }
+
+    void verifySourceUnchanged(const char *operation) {
+        struct stat currentStatus {};
+        if (::fstat(stream_->descriptor(), &currentStatus) != 0) {
+            throw NativeFailure(
+                    kReadFailed,
+                    operation,
+                    "Unable to verify the audio source.",
+                    errno
+            );
+        }
+
+        if (currentStatus.st_dev != initialStatus_.st_dev
+                || currentStatus.st_ino != initialStatus_.st_ino
+                || currentStatus.st_size != initialStatus_.st_size
+                || currentStatus.st_mtime != initialStatus_.st_mtime
+                || currentStatus.st_ctime != initialStatus_.st_ctime
+                || currentStatus.st_mtim.tv_nsec != initialStatus_.st_mtim.tv_nsec
+                || currentStatus.st_ctim.tv_nsec != initialStatus_.st_ctim.tv_nsec) {
+            throw NativeFailure(
+                    kSourceChanged,
+                    operation,
+                    "The audio source changed while it was being parsed."
+            );
+        }
+    }
+
+    TagLib::AudioProperties *audioProperties(const char *operation) {
+        ensureOpen(operation);
+        TagLib::AudioProperties *properties = file_->audioProperties();
+        verifyStream(operation);
+        return properties;
+    }
+
+    FormatDescription formatDescription() const {
+        return describeFormat(format_);
+    }
+
+    uint64_t ioBytesRead() const {
+        return stream_->bytesRead();
+    }
+
+    uint64_t ioReadCalls() const {
+        return stream_->readCalls();
+    }
+
+    uint64_t ioSeekCalls() const {
+        return stream_->seekCalls();
+    }
+
+    std::vector<std::string> capabilities() const {
+        return {
+                "COMMON_TAG_READ",
+                "MULTI_VALUE_PROPERTIES"
+        };
+    }
+
+    std::vector<std::string> presentTagTypes() {
+        ensureOpen("formatInfo");
+        std::vector<std::string> result;
+
+        if (auto *mpeg = dynamic_cast<TagLib::MPEG::File *>(file_.get())) {
+            if (mpeg->hasID3v1Tag()) result.emplace_back("ID3V1");
+            if (mpeg->hasID3v2Tag()) result.emplace_back("ID3V2");
+            if (mpeg->hasAPETag()) result.emplace_back("APE_V2");
+        } else if (auto *flac = dynamic_cast<TagLib::FLAC::File *>(file_.get())) {
+            if (flac->hasID3v1Tag()) result.emplace_back("ID3V1");
+            if (flac->hasID3v2Tag()) result.emplace_back("ID3V2");
+            if (flac->hasXiphComment()) result.emplace_back("XIPH_COMMENT");
+        } else if (format_ == Format::OGG_OPUS
+                || format_ == Format::OGG_VORBIS
+                || format_ == Format::OGG_FLAC) {
+            if (file_->tag() != nullptr && !file_->tag()->isEmpty()) {
+                result.emplace_back("XIPH_COMMENT");
+            }
+        } else if (auto *ape = dynamic_cast<TagLib::APE::File *>(file_.get())) {
+            if (ape->hasAPETag()) result.emplace_back("APE_V2");
+        } else if (format_ == Format::MP4) {
+            if (file_->tag() != nullptr && !file_->tag()->isEmpty()) {
+                result.emplace_back("MP4_ITEM_LIST");
+            }
+        } else if (format_ == Format::ASF) {
+            if (file_->tag() != nullptr && !file_->tag()->isEmpty()) {
+                result.emplace_back("ASF_TAG");
+            }
+        } else if (auto *wav = dynamic_cast<TagLib::RIFF::WAV::File *>(file_.get())) {
+            if (wav->hasID3v2Tag()) result.emplace_back("ID3V2");
+            if (wav->hasInfoTag()) result.emplace_back("RIFF_INFO");
+        } else if (auto *aiff = dynamic_cast<TagLib::RIFF::AIFF::File *>(file_.get())) {
+            if (aiff->hasID3v2Tag()) result.emplace_back("AIFF_TAG");
+        }
+
+        return result;
+    }
+
+    NativeSnapshot tagSnapshot() {
+        ensureOpen("readTag");
+        const TagLib::PropertyMap properties = file_->properties();
+        verifyStream("readTag");
+
+        NativeSnapshot snapshot;
+        uint64_t totalBytes = 0U;
+        uint64_t fieldCount = 0U;
+
+        auto addText = [&](const TagLib::String &value) -> std::string {
+            const std::string utf8 = value.to8Bit(true);
+            if (utf8.size() > maxTextFieldBytes_) {
+                throw NativeFailure(
+                        kResourceLimit,
+                        "readTag",
+                        "A metadata text value exceeded maxTextFieldBytes.",
+                        0,
+                        "maxTextFieldBytes"
+                );
+            }
+
+            const uint64_t size = static_cast<uint64_t>(utf8.size());
+            if (size > maxMetadataBytes_ - std::min(
+                    totalBytes,
+                    maxMetadataBytes_
+            )) {
+                throw NativeFailure(
+                        kResourceLimit,
+                        "readTag",
+                        "The textual metadata snapshot exceeded maxMetadataBytes.",
+                        0,
+                        "maxMetadataBytes"
+                );
+            }
+
+            totalBytes += size;
+            ++fieldCount;
+            if (fieldCount > maxTextFields_) {
+                throw NativeFailure(
+                        kResourceLimit,
+                        "readTag",
+                        "The metadata snapshot exceeded maxTextFields.",
+                        0,
+                        "maxTextFields"
+                );
+            }
+
+            return utf8;
+        };
+
+        for (auto iterator = properties.cbegin();
+             iterator != properties.cend();
+             ++iterator) {
+            snapshot.keys.push_back(addText(iterator->first));
+
+            std::vector<std::string> row;
+            for (auto value = iterator->second.cbegin();
+                 value != iterator->second.cend();
+                 ++value) {
+                row.push_back(addText(*value));
+            }
+            snapshot.values.push_back(std::move(row));
+        }
+
+        for (auto iterator = properties.unsupportedData().cbegin();
+             iterator != properties.unsupportedData().cend();
+             ++iterator) {
+            snapshot.unsupported.push_back(addText(*iterator));
+        }
+
+        verifyStream("readTag");
+        return snapshot;
+    }
+
+    jint closeResources() {
+        if (closed_) {
+            return 0;
+        }
+        closed_ = true;
+
+        // TagLib::File borrows IOStream; destroy the parser first.
+        file_.reset();
+
+        if (stream_ == nullptr) {
+            return 0;
+        }
+
+        const int closeError = stream_->closeDescriptor();
+        stream_.reset();
+        return static_cast<jint>(closeError);
+    }
+
+private:
+    std::mutex mutex_;
+    // Declaration order is intentional: the parser is destroyed before stream.
+    std::unique_ptr<taglib_android::CheckedFdIOStream> stream_;
+    std::unique_ptr<TagLib::File> file_;
+    Format format_;
+    struct stat initialStatus_;
+    uint64_t maxMetadataBytes_;
+    uint64_t maxTextFieldBytes_;
+    uint64_t maxTextFields_;
+    bool closed_;
+};
+
+std::mutex gRegistryMutex;
+std::unordered_map<jlong, std::shared_ptr<NativeSession>> gSessions;
+std::atomic<jlong> gNextHandle{1};
+
+jlong registerSession(std::shared_ptr<NativeSession> session) {
+    std::lock_guard<std::mutex> guard(gRegistryMutex);
+
+    const jlong handle = gNextHandle.fetch_add(1);
+    if (handle <= 0) {
+        throw NativeFailure(
+                kNativeUnknown,
+                "open",
+                "The native session handle space was exhausted."
+        );
+    }
+
+    gSessions.emplace(handle, std::move(session));
+    return handle;
+}
+
+std::shared_ptr<NativeSession> acquireSession(jlong handle) {
+    if (handle <= 0) {
+        throw NativeFailure(
+                kInvalidArgument,
+                "session",
+                "The native session handle is invalid."
+        );
+    }
+
+    std::lock_guard<std::mutex> guard(gRegistryMutex);
+    const auto iterator = gSessions.find(handle);
+    if (iterator == gSessions.end()) {
+        throw NativeFailure(
+                kSessionClosed,
+                "session",
+                "The native audio session is closed."
+        );
+    }
+
+    return iterator->second;
+}
+
+int duplicateDescriptor(int descriptor) {
+    int duplicate;
+    do {
+        duplicate = ::fcntl(descriptor, F_DUPFD_CLOEXEC, 0);
+    } while (duplicate < 0 && errno == EINTR);
+    return duplicate;
+}
+
+std::unique_ptr<TagLib::File> createParser(
+        taglib_android::CheckedFdIOStream *stream,
+        Format *detectedFormat
+) {
+#define TRY_PARSER(formatValue, parserType) \
+    do { \
+        stream->seek(0, TagLib::IOStream::Beginning); \
+        if (parserType::isSupported(stream)) { \
+            if (stream->hasError()) break; \
+            stream->seek(0, TagLib::IOStream::Beginning); \
+            if (stream->hasError()) break; \
+            *detectedFormat = formatValue; \
+            return std::make_unique<parserType>(stream, true); \
+        } \
+        if (stream->hasError()) break; \
+    } while (false)
+
+    TRY_PARSER(Format::OGG_OPUS, TagLib::Ogg::Opus::File);
+    TRY_PARSER(Format::OGG_VORBIS, TagLib::Ogg::Vorbis::File);
+    TRY_PARSER(Format::OGG_FLAC, TagLib::Ogg::FLAC::File);
+    TRY_PARSER(Format::FLAC, TagLib::FLAC::File);
+    TRY_PARSER(Format::MPEG, TagLib::MPEG::File);
+    TRY_PARSER(Format::MP4, TagLib::MP4::File);
+    TRY_PARSER(Format::APE, TagLib::APE::File);
+    TRY_PARSER(Format::ASF, TagLib::ASF::File);
+    TRY_PARSER(Format::WAV, TagLib::RIFF::WAV::File);
+    TRY_PARSER(Format::AIFF, TagLib::RIFF::AIFF::File);
+
+#undef TRY_PARSER
+
+    if (stream->hasError()) {
+        throwStreamFailure("open", *stream);
+    }
+
+    return nullptr;
+}
+
+jobject newAudioProperties(
+        JNIEnv *environment,
+        TagLib::AudioProperties *properties
+) {
+    jlong duration = -1;
+    jint bitrate = 0;
+    jint sampleRate = 0;
+    jint channels = 0;
+
+    if (properties != nullptr) {
+        const int durationValue = properties->lengthInMilliseconds();
+        if (durationValue > 0) {
+            duration = static_cast<jlong>(durationValue);
+        }
+        bitrate = std::max(0, properties->bitrate());
+        sampleRate = std::max(0, properties->sampleRate());
+        channels = std::max(0, properties->channels());
+    }
+
+    jclass dtoClass = environment->FindClass(
+            "io/github/jub0h/taglib/android/internal/NativeAudioProperties"
+    );
+    if (dtoClass == nullptr || environment->ExceptionCheck()) {
+        return nullptr;
+    }
+
+    jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(JIII)V");
+    if (constructor == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(dtoClass);
+        return nullptr;
+    }
+
+    jobject result = environment->NewObject(
+            dtoClass,
+            constructor,
+            duration,
+            bitrate,
+            sampleRate,
+            channels
+    );
+    environment->DeleteLocalRef(dtoClass);
+    return result;
+}
+
+jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
+    const FormatDescription description = session.formatDescription();
+    const std::vector<std::string> capabilities = session.capabilities();
+    const std::vector<std::string> tagTypes = session.presentTagTypes();
+
+    jstring formatName = newUtf8String(environment, description.name);
+    jstring mimeType = newUtf8String(environment, description.mimeType);
+    jobjectArray capabilityArray = newStringArray(environment, capabilities);
+    jobjectArray tagTypeArray = newStringArray(environment, tagTypes);
+
+    if (environment->ExceptionCheck()
+            || formatName == nullptr
+            || mimeType == nullptr
+            || capabilityArray == nullptr
+            || tagTypeArray == nullptr) {
+        if (formatName != nullptr) environment->DeleteLocalRef(formatName);
+        if (mimeType != nullptr) environment->DeleteLocalRef(mimeType);
+        if (capabilityArray != nullptr) environment->DeleteLocalRef(capabilityArray);
+        if (tagTypeArray != nullptr) environment->DeleteLocalRef(tagTypeArray);
+        return nullptr;
+    }
+
+    jclass dtoClass = environment->FindClass(
+            "io/github/jub0h/taglib/android/internal/NativeFormatInfo"
+    );
+    if (dtoClass == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(formatName);
+        environment->DeleteLocalRef(mimeType);
+        environment->DeleteLocalRef(capabilityArray);
+        environment->DeleteLocalRef(tagTypeArray);
+        return nullptr;
+    }
+
+    jmethodID constructor = environment->GetMethodID(
+            dtoClass,
+            "<init>",
+            "(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)V"
+    );
+    jobject result = nullptr;
+    if (constructor != nullptr && !environment->ExceptionCheck()) {
+        result = environment->NewObject(
+                dtoClass,
+                constructor,
+                formatName,
+                mimeType,
+                capabilityArray,
+                tagTypeArray
+        );
+    }
+
+    environment->DeleteLocalRef(dtoClass);
+    environment->DeleteLocalRef(formatName);
+    environment->DeleteLocalRef(mimeType);
+    environment->DeleteLocalRef(capabilityArray);
+    environment->DeleteLocalRef(tagTypeArray);
+    return result;
+}
+
+jobject newTagSnapshot(JNIEnv *environment, NativeSnapshot snapshot) {
+    jobjectArray keys = newStringArray(environment, snapshot.keys);
+    jobjectArray values = newStringMatrix(environment, snapshot.values);
+    jobjectArray unsupported = newStringArray(environment, snapshot.unsupported);
+
+    if (environment->ExceptionCheck()
+            || keys == nullptr
+            || values == nullptr
+            || unsupported == nullptr) {
+        if (keys != nullptr) environment->DeleteLocalRef(keys);
+        if (values != nullptr) environment->DeleteLocalRef(values);
+        if (unsupported != nullptr) environment->DeleteLocalRef(unsupported);
+        return nullptr;
+    }
+
+    jclass dtoClass = environment->FindClass(
+            "io/github/jub0h/taglib/android/internal/NativeTagSnapshot"
+    );
+    if (dtoClass == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(keys);
+        environment->DeleteLocalRef(values);
+        environment->DeleteLocalRef(unsupported);
+        return nullptr;
+    }
+
+    jmethodID constructor = environment->GetMethodID(
+            dtoClass,
+            "<init>",
+            "([Ljava/lang/String;[[Ljava/lang/String;[Ljava/lang/String;)V"
+    );
+    jobject result = nullptr;
+    if (constructor != nullptr && !environment->ExceptionCheck()) {
+        result = environment->NewObject(
+                dtoClass,
+                constructor,
+                keys,
+                values,
+                unsupported
+        );
+    }
+
+    environment->DeleteLocalRef(dtoClass);
+    environment->DeleteLocalRef(keys);
+    environment->DeleteLocalRef(values);
+    environment->DeleteLocalRef(unsupported);
+    return result;
+}
+
+} // namespace
 
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(
         JavaVM *vm,
@@ -35,4 +1007,291 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetBackendVersio
     }
 
     return environment->NewStringUTF(version);
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jint borrowedDescriptor,
+        jboolean readOnly,
+        jlong maxFileSizeBytes,
+        jint maxSingleReadBytes,
+        jlong maxMetadataBytes,
+        jint maxTextFieldBytes,
+        jint maxTextFields
+) {
+    (void) bridgeClass;
+
+    try {
+        if (environment->ExceptionCheck()) return 0;
+        if (borrowedDescriptor < 0
+                || readOnly != JNI_TRUE
+                || maxFileSizeBytes < 0
+                || maxSingleReadBytes <= 0
+                || maxMetadataBytes <= 0
+                || maxTextFieldBytes <= 0
+                || maxTextFields <= 0) {
+            throw NativeFailure(
+                    readOnly == JNI_FALSE ? kReadOnly : kInvalidArgument,
+                    "open",
+                    "The native open arguments are invalid."
+            );
+        }
+
+        const int duplicate = duplicateDescriptor(borrowedDescriptor);
+        if (duplicate < 0) {
+            const int error = errno;
+            throw NativeFailure(
+                    error == EACCES || error == EPERM
+                            ? kSourcePermissionDenied
+                            : kSourceOpenFailed,
+                    "open",
+                    "Unable to duplicate the source descriptor.",
+                    error
+            );
+        }
+        ScopedFd duplicateGuard(duplicate);
+
+        struct stat initialStatus {};
+        if (::fstat(duplicateGuard.get(), &initialStatus) != 0) {
+            const int error = errno;
+            throw NativeFailure(
+                    error == EACCES || error == EPERM
+                            ? kSourcePermissionDenied
+                            : kSourceOpenFailed,
+                    "open",
+                    "Unable to inspect the source descriptor.",
+                    error
+            );
+        }
+
+        if (!S_ISREG(initialStatus.st_mode)) {
+            throw NativeFailure(
+                    kSourceOpenFailed,
+                    "open",
+                    "The source must be a seekable regular file."
+            );
+        }
+
+        if (initialStatus.st_size < 0) {
+            throw NativeFailure(
+                    kSourceOpenFailed,
+                    "open",
+                    "The source reports an invalid size."
+            );
+        }
+
+        if (maxFileSizeBytes > 0
+                && static_cast<uint64_t>(initialStatus.st_size)
+                        > static_cast<uint64_t>(maxFileSizeBytes)) {
+            throw NativeFailure(
+                    kResourceLimit,
+                    "open",
+                    "The source exceeds maxFileSizeBytes.",
+                    0,
+                    "maxFileSizeBytes"
+            );
+        }
+
+        auto stream = std::make_unique<taglib_android::CheckedFdIOStream>(
+                duplicateGuard.get(),
+                true,
+                static_cast<size_t>(maxSingleReadBytes)
+        );
+        (void) duplicateGuard.release();
+
+        if (!stream->isOpen() || stream->hasError()) {
+            const int error = stream->errorNumber();
+            stream.reset();
+            throw NativeFailure(
+                    kSourceOpenFailed,
+                    "open",
+                    "The source descriptor is not suitable for random-access parsing.",
+                    error
+            );
+        }
+
+        Format format = Format::MPEG;
+        std::unique_ptr<TagLib::File> parser = createParser(stream.get(), &format);
+
+        if (parser == nullptr) {
+            throw NativeFailure(
+                    kUnsupportedFormat,
+                    "open",
+                    "The source format is not supported by this parser build."
+            );
+        }
+
+        if (!parser->isOpen() || !parser->isValid()) {
+            if (stream->hasError()) {
+                throwStreamFailure("open", *stream);
+            }
+            throw NativeFailure(
+                    kInvalidFile,
+                    "open",
+                    "The source has a recognized signature but is not a valid audio file."
+            );
+        }
+
+        if (stream->hasError()) {
+            throwStreamFailure("open", *stream);
+        }
+
+        auto session = std::make_shared<NativeSession>(
+                std::move(stream),
+                std::move(parser),
+                format,
+                initialStatus,
+                maxMetadataBytes,
+                maxTextFieldBytes,
+                maxTextFields
+        );
+        session->verifySourceUnchanged("open");
+        return registerSession(std::move(session));
+    } catch (...) {
+        throwCurrentException(environment, "open");
+        return 0;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAudioProperties(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        TagLib::AudioProperties *properties = session->audioProperties("audioProperties");
+        return newAudioProperties(environment, properties);
+    } catch (...) {
+        throwCurrentException(environment, "audioProperties");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFormatInfo(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        session->ensureOpen("formatInfo");
+        jobject result = newFormatInfo(environment, *session);
+        session->verifyStream("formatInfo");
+        return result;
+    } catch (...) {
+        throwCurrentException(environment, "formatInfo");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetTagSnapshot(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        jobject result = newTagSnapshot(environment, session->tagSnapshot());
+        return result;
+    } catch (...) {
+        throwCurrentException(environment, "readTag");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetIoMetrics(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        session->ensureOpen("ioMetrics");
+
+        jclass dtoClass = environment->FindClass(
+                "io/github/jub0h/taglib/android/internal/NativeIoMetrics"
+        );
+        if (dtoClass == nullptr || environment->ExceptionCheck()) {
+            return nullptr;
+        }
+
+        jmethodID constructor = environment->GetMethodID(
+                dtoClass,
+                "<init>",
+                "(JJJ)V"
+        );
+        if (constructor == nullptr || environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+
+        jobject result = environment->NewObject(
+                dtoClass,
+                constructor,
+                static_cast<jlong>(session->ioBytesRead()),
+                static_cast<jlong>(session->ioReadCalls()),
+                static_cast<jlong>(session->ioSeekCalls())
+        );
+        environment->DeleteLocalRef(dtoClass);
+        return result;
+    } catch (...) {
+        throwCurrentException(environment, "ioMetrics");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeClose(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return;
+        if (handle <= 0) return;
+
+        std::shared_ptr<NativeSession> session;
+        {
+            std::lock_guard<std::mutex> guard(gRegistryMutex);
+            const auto iterator = gSessions.find(handle);
+            if (iterator == gSessions.end()) {
+                return;
+            }
+            session = std::move(iterator->second);
+            gSessions.erase(iterator);
+        }
+
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const jint closeError = session->closeResources();
+        if (closeError != 0) {
+            throw NativeFailure(
+                    kCleanupFailed,
+                    "close",
+                    "Failed to close the native source descriptor.",
+                    closeError
+            );
+        }
+    } catch (...) {
+        throwCurrentException(environment, "close");
+    }
 }

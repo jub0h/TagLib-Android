@@ -48,11 +48,27 @@ add_library(
         native_bridge.cpp
 )
 
+# TagLib headers include sibling headers by short names (for example
+# "oggfile.h" and "id3v2.h"), so expose its source header directories to
+# this target without modifying the upstream source tree.
+file(GLOB_RECURSE TAGLIB_INCLUDE_ENTRIES LIST_DIRECTORIES true
+        "${taglib_SOURCE_DIR}/taglib/*")
+set(TAGLIB_INCLUDE_DIRECTORIES
+        "${taglib_SOURCE_DIR}/taglib"
+        "${taglib_SOURCE_DIR}/taglib/toolkit"
+        "${taglib_BINARY_DIR}"
+        "${taglib_BINARY_DIR}/taglib"
+)
+foreach(TAGLIB_INCLUDE_ENTRY IN LISTS TAGLIB_INCLUDE_ENTRIES)
+    if(IS_DIRECTORY "${TAGLIB_INCLUDE_ENTRY}")
+        list(APPEND TAGLIB_INCLUDE_DIRECTORIES "${TAGLIB_INCLUDE_ENTRY}")
+    endif()
+endforeach()
+
 target_include_directories(
         taglib_android
         PRIVATE
-        "${taglib_SOURCE_DIR}/taglib"
-        "${taglib_SOURCE_DIR}/taglib/toolkit"
+        ${TAGLIB_INCLUDE_DIRECTORIES}
 )
 
 target_compile_features(taglib_android PRIVATE cxx_std_17)
@@ -60,10 +76,13 @@ target_compile_features(taglib_android PRIVATE cxx_std_17)
 target_compile_options(
         taglib_android
         PRIVATE
+        -fexceptions
         -Wall
         -Wextra
         -Werror=return-type
 )
+
+target_compile_options(tag PRIVATE -fexceptions)
 
 target_link_libraries(
         taglib_android

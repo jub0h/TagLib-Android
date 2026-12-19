@@ -1,0 +1,59 @@
+package io.github.jub0h.taglib.android.internal
+
+import io.github.jub0h.taglib.android.TagLibException
+import io.github.jub0h.taglib.android.TagLibInvalidAudioFileException
+import io.github.jub0h.taglib.android.TagLibReadException
+import io.github.jub0h.taglib.android.TagLibResourceLimitException
+import io.github.jub0h.taglib.android.TagLibSourceChangedException
+import io.github.jub0h.taglib.android.TagLibSourceException
+import io.github.jub0h.taglib.android.TagLibUnsupportedFormatException
+
+/**
+ * Converts the stable internal JNI error catalog into public Kotlin errors.
+ */
+internal object NativeExceptionMapper {
+
+    fun toPublic(cause: NativeTagLibException): TagLibException {
+        return when (cause.code) {
+            NativeErrorCode.UNSUPPORTED_FORMAT ->
+                TagLibUnsupportedFormatException(cause.message ?: "Unsupported audio format.", cause)
+
+            NativeErrorCode.INVALID_FILE,
+            NativeErrorCode.PARSER_INCOMPLETE ->
+                TagLibInvalidAudioFileException(cause.message ?: "Invalid audio file.", cause)
+
+            NativeErrorCode.RESOURCE_LIMIT ->
+                TagLibResourceLimitException(
+                    resource = cause.resourceName ?: "unknown",
+                    message = cause.message ?: "A configured resource limit was exceeded.",
+                    cause = cause
+                )
+
+            NativeErrorCode.SOURCE_CHANGED ->
+                TagLibSourceChangedException(cause.message ?: "The source changed during parsing.", cause)
+
+            NativeErrorCode.READ_FAILED ->
+                TagLibReadException(cause.message ?: "Failed to read audio metadata.", cause)
+
+            NativeErrorCode.SOURCE_PERMISSION_DENIED ->
+                io.github.jub0h.taglib.android.TagLibPermissionException(
+                    cause.message ?: "Access to the audio source was denied.",
+                    cause
+                )
+
+            NativeErrorCode.SOURCE_OPEN_FAILED ->
+                TagLibSourceException(cause.message ?: "Failed to open the audio source.", cause)
+
+            NativeErrorCode.CLEANUP_FAILED ->
+                io.github.jub0h.taglib.android.TagLibCleanupException(
+                    cause.message ?: "Failed to release native resources.",
+                    cause
+                )
+
+            else -> TagLibException(
+                cause.message ?: "The native TagLib operation failed.",
+                cause
+            )
+        }
+    }
+}
