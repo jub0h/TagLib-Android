@@ -38,6 +38,8 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the initial public exception hierarchy for source, permission, and cleanup failures. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioProperties.kt` | Defines the public immutable snapshot of common technical audio properties, including duration, bitrate, sample rate, and channel count. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, capability, and tag-family identifiers, together with an immutable format information snapshot. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Defines the public contract for common textual metadata, immutable property snapshots, unsupported metadata inspection, explicit unsupported-data removal, and convenience fields. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteResult.kt` | Defines the immutable result returned when common metadata properties cannot all be applied. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/FileSourceResolver.kt` | Resolves `File`, filesystem paths represented as files, `file://`, and `content://` sources into parcel descriptors. |
 
 ## Architecture Documentation
@@ -50,8 +52,10 @@ It must be updated whenever the project structure or file responsibilities chang
 
 The following areas remain planned or incomplete:
 
-- Public audio metadata API integration with the opened session.
-- Public common tag models and format-specific metadata APIs.
+- Integration of the public audio metadata contracts with the opened session.
+- Runtime population of common metadata snapshots from TagLib.
+- Public complex metadata APIs, including embedded pictures.
+- Public format-specific metadata APIs.
 - Internal Java API for communication with the JNI bridge.
 - Read and write operations backed by TagLib.
 - Internal working-copy and safe-publication management.
@@ -63,8 +67,12 @@ The following areas remain planned or incomplete:
 - Native build configuration for `arm64-v8a` and `armeabi-v7a`.
 - Automated unit, integration, concurrency, and format round-trip tests.
 
-The public source-opening API and initial descriptor/session lifecycle foundation are implemented in Kotlin. The public technical audio property and format information models are also defined in Kotlin, but are not yet populated by a native parser.
+The public source-opening API and initial descriptor/session lifecycle foundation are implemented in Kotlin.
 
-The internal Java API and JNI integration remain planned. No audio metadata parsing or read/write operations are implemented yet.
+The public technical audio property and format information models are defined in Kotlin, but are not yet populated by a native parser.
+
+The common metadata API contract and write-result model are defined in Kotlin. They are not yet connected to `TagSession` or backed by TagLib operations.
+
+The internal Java API and JNI integration remain planned. No audio metadata parsing, tag modification, file saving, or publication operations are implemented yet.
 
 Planned entries describe future work, not implemented files.
