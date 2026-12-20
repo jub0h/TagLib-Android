@@ -11,7 +11,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `settings.gradle.kts` | Defines plugin and dependency repositories, the root project name, and included modules. |
 | `gradle.properties` | Defines global Gradle, AndroidX, and Kotlin build properties. |
 | `README.md` | Documents the library's purpose, intended architecture, usage examples, compatibility, and licensing. |
-| `STEP4.4.1-MIGRATION.txt` | Records the public embedded-artwork API, new resource budgets, provisional profile values, compatibility notes, and the limits of the parser-side guarantees introduced in phase 4.4.1. |
+| `STEP4.4.2-MIGRATION.txt` | Records the ID3v2 compressed-frame hardening, provisional native budgets, upstream patch behavior, compatibility notes, and remaining integration work. |
 | `LICENSE` | Contains the project's Apache License 2.0 terms for TagLib-Android code. |
 | `THIRD_PARTY.md` | Records third-party components, versions, licenses, and distribution notices. |
 
@@ -70,10 +70,13 @@ It must be updated whenever the project structure or file responsibilities chang
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/cpp/CMakeLists.txt` | Configures the Android native library, retrieves the exact TagLib `v2.3.2` source revision, exposes the upstream header directories, and builds TagLib as a static dependency with C++ exceptions enabled. |
+| `lib/src/main/cpp/CMakeLists.txt` | Configures the Android native library, retrieves the exact TagLib `v2.3.2` source revision, applies the checked ID3v2 decompression patch, adds the native compression-budget implementation to TagLib, exposes upstream headers, and builds TagLib statically with C++ exceptions enabled. |
 | `lib/src/main/cpp/checked_fd_io_stream.h` | Declares the checked POSIX descriptor-backed implementation of TagLib's `IOStream` interface, including the known source-length bound, resource-limit status, and per-session I/O counters. |
 | `lib/src/main/cpp/checked_fd_io_stream.cpp` | Implements positional reads/writes, checked seeking and truncation, block insertion/removal, EOF tracking, sticky I/O errors, single-read allocation limits, source-length-bounded read allocation, direct reads into `TagLib::ByteVector`, and I/O counters. |
-| `lib/src/main/cpp/native_bridge.cpp` | Implements JNI error translation, UTF-8/UTF-16 conversion, descriptor duplication, controlled concrete-parser detection, audio-stream parser admission, native session registration, metadata snapshots, source-change checks, and idempotent handle removal. Admitted parsers include MPEG, FLAC, Ogg Opus/Vorbis/FLAC/Speex, MP4, APE, MPC, ASF, WAV, AIFF, DSF, Shorten, TrueAudio, and WavPack. |
+| `lib/src/main/cpp/taglib_android_compression_budget.h` | Declares the thread-local, parser-construction-scoped ID3v2 decompression budget and strict frame-expansion interface. |
+| `lib/src/main/cpp/taglib_android_compression_budget.cpp` | Implements bounded zlib expansion, per-frame and cumulative compressed-input/output limits, expansion-ratio checks, operation counting, and strict stream validation. |
+| `lib/src/main/cpp/apply_taglib_compression_patch.cmake` | Applies an idempotent, fail-closed source patch to the pinned TagLib 2.3.2 ID3v2 frame parser so decompression uses exact frame payload boundaries and the session budget. |
+| `lib/src/main/cpp/native_bridge.cpp` | Implements JNI error translation, UTF-8/UTF-16 conversion, descriptor duplication, controlled concrete-parser detection, session-scoped ID3v2 decompression-budget activation and error propagation, audio-stream parser admission, native session registration, metadata snapshots, source-change checks, and idempotent handle removal. Admitted parsers include MPEG, FLAC, Ogg Opus/Vorbis/FLAC/Speex, MP4, APE, MPC, ASF, WAV, AIFF, DSF, Shorten, TrueAudio, and WavPack. |
 
 ## Architecture Documentation
 
@@ -120,10 +123,25 @@ The public Kotlin session exposes read-only technical properties, detected forma
 - A native stream allocation failure is translated to the structured `RESOURCE_LIMIT` error with resource name `nativeAllocation`.
 - Maximum textual metadata snapshot size, text-field size, and text-field count, checked before data is copied through JNI.
 - Maximum embedded-picture count, maximum bytes per picture, and aggregate artwork bytes, checked against TagLib's normalized `PICTURE` complex-property result before picture bytes cross JNI.
+- ID3v2 compressed-frame input and output limits, a maximum expansion ratio, cumulative compressed-input and expanded-output budgets, and a decompression-operation ceiling. These provisional native limits are enforced during parser construction, before the expanded frame buffer is allocated.
 
-The metadata/text and artwork budgets validate detached results after TagLib has parsed the source. They do not prevent allocations already performed internally by TagLib while parsing or constructing complex properties. The existing source-size and per-read limits remain separate parser-side defenses. Compressed-output, container-depth/item, and scan budgets remain planned. All provisional numeric defaults require validation against a representative real and adversarial corpus before the 1.0 compatibility contract is frozen.
+The metadata/text and artwork budgets validate detached results after TagLib has parsed the source. They do not prevent allocations already performed internally by TagLib while parsing or constructing complex properties. The existing source-size and per-read limits remain separate parser-side defenses. The ID3v2 compressed-frame limits are enforced inside TagLib's frame parser; their provisional values are currently native constants and are not yet configurable through `OpenOptions`. Container-depth/item and scan budgets remain planned. All provisional numeric defaults require validation against a representative real and adversarial corpus before the 1.0 compatibility contract is frozen.
 
 The bridge currently accepts seekable regular-file descriptors. Non-regular and non-seekable sources are rejected rather than being passed to a parser that requires random access. A future source-spooling path may broaden this behavior.
+
+## Compressed Metadata Budgets (Phase 4.4.2)
+
+The current implementation hardens the only zlib decompression path found in the pinned TagLib 2.3.2 C++ sources: compressed ID3v2 frames in `taglib/mpeg/id3v2/id3v2frame.cpp`.
+
+The CMake configuration applies an idempotent, fail-closed patch to the fetched `v2.3.2` source. The patch:
+- Captures the compressed frame's declared payload size separately from its data-length indicator.
+- Restricts the compressed input slice to the current frame payload instead of passing the remaining ID3v2 tag bytes to zlib.
+- Routes decompression through the TagLib-Android budget helper.
+- Rejects a frame whose declared compressed payload is not fully available.
+
+The helper performs strict zlib expansion and enforces provisional limits of 64 MiB per compressed input, 64 MiB per expanded frame, a 64:1 expansion ratio, 64 MiB cumulative compressed input, 64 MiB cumulative expanded output, and 50,000 decompression operations per parser construction. The cumulative budget is thread-local and scoped to one parser construction, so concurrent opens do not share counters. Resource-limit failures become `RESOURCE_LIMIT`; malformed or incomplete compressed streams become `PARSER_INCOMPLETE`.
+
+These limits currently apply to ID3v2 compressed frames wherever TagLib uses its ID3v2 frame parser, including supported containers that expose ID3v2 tags. They do not claim to bound the initial allocation of the complete ID3v2 tag read by TagLib. Public `OpenOptions` configuration and metrics integration remain assigned to phase 4.4.5. Adversarial corpus tests remain assigned to phase 4.4.6.
 
 ## Planned Structure and Remaining Work
 
@@ -131,7 +149,7 @@ The following areas remain planned or incomplete:
 
 - Native working-copy creation in `noBackupFilesDir`, orphan cleanup, and safe publication.
 - Functional common metadata setters, unsupported-data removal, and `save()`; the JNI declarations are reserved but are not implemented or called.
-- Full `OpenOptions` / `ResourceLimits` coverage for compressed output, complex containers, and scan budgets; artwork budgets and the public read API were introduced in phase 4.4.1.
+- Full `OpenOptions` / `ResourceLimits` configuration and metrics coverage for the compressed-metadata budgets, complex containers, and scan budgets; artwork budgets and the public read API were introduced in phase 4.4.1, while native ID3v2 compressed-frame enforcement was introduced in phase 4.4.2.
 - Format-specific parser admission for Matroska, DSDIFF, and tracker modules (MOD, IT, S3M, XM), after bounded container/item handling and reliable signature detection are designed.
 - A stable diagnostic API for exposing resource-policy snapshots, if required by the public contract.
 - Automated native regression fixtures for malformed files, source mutation, and every supported format.

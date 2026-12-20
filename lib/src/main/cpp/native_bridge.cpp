@@ -44,6 +44,7 @@
 #include "wavpack/wavpackfile.h"
 
 #include "checked_fd_io_stream.h"
+#include "taglib_android_compression_budget.h"
 
 namespace {
 
@@ -1486,7 +1487,25 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         }
 
         Format format = Format::MPEG;
+        taglib_android::ScopedCompressionBudget compressionBudget;
         std::unique_ptr<TagLib::File> parser = createParser(stream.get(), &format);
+
+        if (compressionBudget.resourceLimitExceeded()) {
+            throw NativeFailure(
+                    kResourceLimit,
+                    "open",
+                    compressionBudget.detail(),
+                    0,
+                    compressionBudget.resourceName()
+            );
+        }
+        if (compressionBudget.invalidData()) {
+            throw NativeFailure(
+                    kParserIncomplete,
+                    "open",
+                    compressionBudget.detail()
+            );
+        }
 
         if (parser == nullptr) {
             throw NativeFailure(

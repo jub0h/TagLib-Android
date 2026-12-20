@@ -41,6 +41,23 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(taglib)
 
+# Apply the narrow ID3v2 decompression hardening patch against the pinned
+# TagLib 2.3.2 source. The patch script fails closed if upstream code differs.
+include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_compression_patch.cmake")
+
+# Compile the session-scoped decompression budget into TagLib so its ID3v2
+# frame parser can enforce limits before allocating expanded frame data.
+target_sources(
+        tag
+        PRIVATE
+        "${CMAKE_CURRENT_LIST_DIR}/taglib_android_compression_budget.cpp"
+)
+target_include_directories(
+        tag
+        PRIVATE
+        "${CMAKE_CURRENT_LIST_DIR}"
+)
+
 add_library(
         taglib_android
         SHARED
