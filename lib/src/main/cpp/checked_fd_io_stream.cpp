@@ -20,7 +20,8 @@ static_assert(sizeof(off_t) >= sizeof(int64_t),
 CheckedFdIOStream::CheckedFdIOStream(
         int ownedDescriptor,
         bool readOnly,
-        size_t maxSingleReadBytes
+        size_t maxSingleReadBytes,
+        ScanBudgetLimits scanLimits
 ) noexcept
         : descriptor_(ownedDescriptor),
           readOnly_(readOnly),
@@ -29,12 +30,20 @@ CheckedFdIOStream::CheckedFdIOStream(
           errorNumber_(0),
           eof_(false),
           resourceLimitExceeded_(false),
+          resourceLimitName_(""),
           maxSingleReadBytes_(maxSingleReadBytes),
+          scanLimits_(scanLimits),
           bytesRead_(0U),
           readCalls_(0U),
           seekCalls_(0U) {
     if (maxSingleReadBytes_ == 0U
             || maxSingleReadBytes_ > static_cast<size_t>(UINT_MAX)) {
+        setError(EINVAL);
+    }
+
+    if (scanLimits_.maxScanBytes == 0U
+            || scanLimits_.maxScanReadOperations == 0U
+            || scanLimits_.maxScanSeekOperations == 0U) {
         setError(EINVAL);
     }
 
@@ -102,8 +111,12 @@ TagLib::ByteVector CheckedFdIOStream::readBlock(size_t requestedLength) {
 
     ++readCalls_;
     if (requestedLength > maxSingleReadBytes_) {
-        resourceLimitExceeded_ = true;
-        setError(EFBIG);
+        setResourceLimit("maxSingleReadBytes");
+        return {};
+    }
+
+    if (readCalls_ > scanLimits_.maxScanReadOperations) {
+        setResourceLimit("maxScanReadOperations");
         return {};
     }
 
@@ -126,6 +139,17 @@ TagLib::ByteVector CheckedFdIOStream::readBlock(size_t requestedLength) {
     ));
     if (boundedLength == 0U) {
         eof_ = true;
+        return {};
+    }
+
+    // Reject before allocating when this read would exhaust the cumulative
+    // scan budget. Returning a short block here would look like a truncated
+    // source instead of an exhausted resource policy.
+    if (static_cast<uint64_t>(boundedLength) > scanLimits_.maxScanBytes
+            || bytesRead_
+                    > scanLimits_.maxScanBytes
+                            - static_cast<uint64_t>(boundedLength)) {
+        setResourceLimit("maxScanBytes");
         return {};
     }
 
@@ -369,6 +393,11 @@ void CheckedFdIOStream::seek(
         return;
     }
 
+    if (seekCalls_ > scanLimits_.maxScanSeekOperations) {
+        setResourceLimit("maxScanSeekOperations");
+        return;
+    }
+
     TagLib::offset_t base = 0;
 
     switch (origin) {
@@ -479,6 +508,10 @@ bool CheckedFdIOStream::resourceLimitExceeded() const noexcept {
     return resourceLimitExceeded_;
 }
 
+const char *CheckedFdIOStream::resourceLimitName() const noexcept {
+    return resourceLimitName_;
+}
+
 uint64_t CheckedFdIOStream::bytesRead() const noexcept {
     return bytesRead_;
 }
@@ -499,6 +532,14 @@ void CheckedFdIOStream::setError(int errorNumber) noexcept {
     if (errorNumber_ == 0) {
         errorNumber_ = errorNumber != 0 ? errorNumber : EIO;
     }
+}
+
+void CheckedFdIOStream::setResourceLimit(const char *resourceName) noexcept {
+    if (!resourceLimitExceeded_) {
+        resourceLimitExceeded_ = true;
+        resourceLimitName_ = resourceName != nullptr ? resourceName : "";
+    }
+    setError(EFBIG);
 }
 
 bool CheckedFdIOStream::readExactAt(

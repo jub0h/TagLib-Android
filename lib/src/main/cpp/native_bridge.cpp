@@ -115,12 +115,17 @@ struct NativeFailure final : std::runtime_error {
         const taglib_android::CheckedFdIOStream &stream
 ) {
     if (stream.resourceLimitExceeded()) {
+        const std::string resourceName = stream.resourceLimitName();
         throw NativeFailure(
                 kResourceLimit,
                 operation,
-                "A stream read exceeded maxSingleReadBytes.",
+                "The audio source exceeded the session stream budget: "
+                        + (resourceName.empty()
+                                ? std::string("unknown")
+                                : resourceName)
+                        + ".",
                 EFBIG,
-                "maxSingleReadBytes"
+                resourceName
         );
     }
 
@@ -1469,10 +1474,14 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
             );
         }
 
+        // Provisional traversal budgets. They stay native constants until
+        // phase 4.4.5 exposes them through OpenOptions and metrics.
+        const taglib_android::ScanBudgetLimits scanLimits;
         auto stream = std::make_unique<taglib_android::CheckedFdIOStream>(
                 duplicateGuard.get(),
                 true,
-                static_cast<size_t>(maxSingleReadBytes)
+                static_cast<size_t>(maxSingleReadBytes),
+                scanLimits
         );
         (void) duplicateGuard.release();
 

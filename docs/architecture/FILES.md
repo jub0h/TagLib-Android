@@ -69,14 +69,15 @@ It must be updated whenever the project structure or file responsibilities chang
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/cpp/CMakeLists.txt` | Configures the Android native library, retrieves the exact TagLib `v2.3.2` source revision, applies the checked ID3v2 decompression patch, adds the native compression-budget implementation to TagLib, exposes upstream headers, and builds TagLib statically with C++ exceptions enabled. |
-| `lib/src/main/cpp/checked_fd_io_stream.h` | Declares the checked POSIX descriptor-backed implementation of TagLib's `IOStream` interface, including the known source-length bound, resource-limit status, and per-session I/O counters. |
-| `lib/src/main/cpp/checked_fd_io_stream.cpp` | Implements positional reads/writes, checked seeking and truncation, block insertion/removal, EOF tracking, sticky I/O errors, single-read allocation limits, source-length-bounded read allocation, direct reads into `TagLib::ByteVector`, and I/O counters. |
+| `lib/src/main/cpp/CMakeLists.txt` | Configures the Android native library, retrieves the exact TagLib `v2.3.2` source revision, applies the checked ID3v2 decompression patch, the container structure budget patches, and the Ogg page traversal patch, adds the native compression-budget and container-budget implementations to TagLib, exposes upstream headers, and builds TagLib statically with C++ exceptions enabled. |
+| `lib/src/main/cpp/checked_fd_io_stream.h` | Declares the checked POSIX descriptor-backed implementation of TagLib's `IOStream` interface, including the known source-length bound, per-session cumulative scan budgets (`ScanBudgetLimits`), resource-limit status with the exhausted budget name, and per-session I/O counters. |
+| `lib/src/main/cpp/checked_fd_io_stream.cpp` | Implements positional reads/writes, checked seeking and truncation, block insertion/removal, EOF tracking, sticky I/O errors, single-read allocation limits, cumulative scan-byte/read-operation/seek-operation budgets, source-length-bounded read allocation, direct reads into `TagLib::ByteVector`, and I/O counters. |
 | `lib/src/main/cpp/taglib_android_compression_budget.h` | Declares the thread-local, parser-construction-scoped ID3v2 decompression budget and strict frame-expansion interface. |
 | `lib/src/main/cpp/taglib_android_compression_budget.cpp` | Implements bounded zlib expansion, per-frame and cumulative compressed-input/output limits, expansion-ratio checks, operation counting, and strict stream validation. |
 | `lib/src/main/cpp/taglib_android_container_budget.h` | Declares the session-scoped container structure budget (depth, per-level and total element limits) and the RAII scope installed during parser construction. |
 | `lib/src/main/cpp/taglib_android_container_budget.cpp` | Implements the thread-local container budget and the admission hooks consulted by the patched TagLib container parsers. |
 | `lib/src/main/cpp/apply_taglib_container_patch.cmake` | Applies the fail-closed container structure budget patches to the fetched TagLib 2.3.2 container parsers; aborts the build if upstream code differs. |
+| `lib/src/main/cpp/apply_taglib_scan_patch.cmake` | Applies the fail-closed Ogg page traversal budget patch to the fetched TagLib 2.3.2 page indexer; aborts the build if upstream code differs. |
 | `lib/src/main/cpp/apply_taglib_compression_patch.cmake` | Applies an idempotent, fail-closed source patch to the pinned TagLib 2.3.2 ID3v2 frame parser so decompression uses exact frame payload boundaries and the session budget. |
 | `lib/src/main/cpp/native_bridge.cpp` | Implements JNI error translation, UTF-8/UTF-16 conversion, descriptor duplication, controlled concrete-parser detection, session-scoped ID3v2 decompression-budget activation and error propagation, audio-stream parser admission, native session registration, metadata snapshots, source-change checks, and idempotent handle removal. Admitted parsers include MPEG, FLAC, Ogg Opus/Vorbis/FLAC/Speex, MP4, APE, MPC, ASF, WAV, AIFF, DSF, Shorten, TrueAudio, and WavPack. |
 
@@ -144,6 +145,42 @@ The CMake configuration applies an idempotent, fail-closed patch to the fetched 
 The helper performs strict zlib expansion and enforces provisional limits of 64 MiB per compressed input, 64 MiB per expanded frame, a 64:1 expansion ratio, 64 MiB cumulative compressed input, 64 MiB cumulative expanded output, and 50,000 decompression operations per parser construction. The cumulative budget is thread-local and scoped to one parser construction, so concurrent opens do not share counters. Resource-limit failures become `RESOURCE_LIMIT`; malformed or incomplete compressed streams become `PARSER_INCOMPLETE`.
 
 These limits currently apply to ID3v2 compressed frames wherever TagLib uses its ID3v2 frame parser, including supported containers that expose ID3v2 tags. They do not claim to bound the initial allocation of the complete ID3v2 tag read by TagLib. Public `OpenOptions` configuration and metrics integration remain assigned to phase 4.4.5. Adversarial corpus tests remain assigned to phase 4.4.6.
+
+## Scan and Traversal Budgets (Phase 4.4.4)
+
+`CheckedFdIOStream` enforces cumulative traversal budgets for the whole session
+lifetime, not only while a parser is being constructed:
+
+- `maxScanBytes`: total bytes returned by `readBlock()`.
+- `maxScanReadOperations`: accepted `readBlock()` calls.
+- `maxScanSeekOperations`: accepted `seek()` calls.
+
+The provisional defaults are 1 GiB, 1,000,000 read operations, and 1,000,000 seek
+operations. TagLib's `File::find()` and `File::rfind()` traverse a source in 1 KiB
+blocks, so the operation ceilings are deliberately far above the byte ceiling
+divided by 1 KiB. A read that would exhaust the byte budget is rejected before its
+`ByteVector` is allocated, so an exhausted policy is never reported as a truncated
+source or as EOF.
+
+Budget rejection is sticky, survives `clear()`, and records the exhausted budget
+name. `throwStreamFailure()` maps it to `RESOURCE_LIMIT` with that name
+(`maxScanBytes`, `maxScanReadOperations`, `maxScanSeekOperations`, or the existing
+`maxSingleReadBytes`). Internal working-copy transfer reads performed by
+`insert()`/`removeBlock()` are not traversal and are not counted; the write path
+belongs to phase 4.5.
+
+The CMake configuration applies one additional fail-closed patch to
+`taglib/ogg/oggfile.cpp`. Ogg page indexing was the only admitted traversal that
+retained one heap object per traversed element without an upstream element
+ceiling. Each indexed page is counted against the session container budget
+(`containerBudgetCountTotal()` and `containerBudgetCheckLevel()`), so a multiplexed
+or hostile stream cannot grow an unbounded page list during parser construction.
+Outside parser construction no container budget is installed and the cumulative
+stream budgets remain the backstop.
+
+These values are native constants. `OpenOptions` configuration and metrics
+exposure remain assigned to phase 4.4.5; adversarial corpus and regression tests
+remain assigned to phase 4.4.6.
 
 ## Planned Structure and Remaining Work
 

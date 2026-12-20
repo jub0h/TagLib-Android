@@ -9,6 +9,34 @@
 namespace taglib_android {
 
 /**
+ * Cumulative traversal budgets for one opened session.
+ *
+ * These limits bound the total work a parser may request from the stream during
+ * the whole session lifetime, not only while the parser is being constructed.
+ * They are separate controls from the per-read allocation ceiling and from the
+ * source-size ceiling:
+ *
+ * - maxScanBytes bounds the bytes actually returned by readBlock().
+ * - maxScanReadOperations bounds accepted readBlock() calls.
+ * - maxScanSeekOperations bounds accepted seek() calls.
+ *
+ * TagLib's File::find() and File::rfind() traverse a source in 1 KiB blocks, so
+ * an operation ceiling must stay far above the byte ceiling divided by 1 KiB to
+ * avoid rejecting legitimate large sources. The provisional defaults below
+ * allow roughly one full 1 GiB pass in worst-case block-sized steps while still
+ * bounding repetitive or hostile traversal. They remain native constants until
+ * phase 4.4.5 integrates them with OpenOptions and corpus measurements.
+ *
+ * A zero value is rejected as an invalid configuration; a relaxed profile must
+ * never mean "no traversal limit".
+ */
+struct ScanBudgetLimits final {
+    uint64_t maxScanBytes = 1024ULL * 1024ULL * 1024ULL;
+    uint64_t maxScanReadOperations = 1000000ULL;
+    uint64_t maxScanSeekOperations = 1000000ULL;
+};
+
+/**
  * Checked TagLib stream backed by an owned POSIX file descriptor.
  *
  * The descriptor passed to the constructor must already be a duplicate owned
@@ -16,14 +44,17 @@ namespace taglib_android {
  * position is independent from the descriptor's shared kernel offset.
  *
  * The first I/O failure is sticky and remains observable through errorNumber().
- * EOF is tracked separately and is not treated as an I/O failure.
+ * EOF is tracked separately and is not treated as an I/O failure. A rejected
+ * resource budget is also sticky, is never reported as EOF, and records which
+ * budget was exhausted through resourceLimitName().
  */
 class CheckedFdIOStream final : public TagLib::IOStream {
 public:
     explicit CheckedFdIOStream(
             int ownedDescriptor,
             bool readOnly,
-            size_t maxSingleReadBytes
+            size_t maxSingleReadBytes,
+            ScanBudgetLimits scanLimits = {}
     ) noexcept;
     ~CheckedFdIOStream() override;
 
@@ -59,6 +90,7 @@ public:
     int errorNumber() const noexcept;
     bool eof() const noexcept;
     bool resourceLimitExceeded() const noexcept;
+    const char *resourceLimitName() const noexcept;
     uint64_t bytesRead() const noexcept;
     uint64_t readCalls() const noexcept;
     uint64_t seekCalls() const noexcept;
@@ -68,6 +100,7 @@ private:
     static constexpr size_t kTransferBufferSize = 64U * 1024U;
 
     void setError(int errorNumber) noexcept;
+    void setResourceLimit(const char *resourceName) noexcept;
     bool readExactAt(
             TagLib::offset_t offset,
             char *destination,
@@ -91,7 +124,9 @@ private:
     int errorNumber_;
     bool eof_;
     bool resourceLimitExceeded_;
+    const char *resourceLimitName_;
     size_t maxSingleReadBytes_;
+    ScanBudgetLimits scanLimits_;
     uint64_t bytesRead_;
     uint64_t readCalls_;
     uint64_t seekCalls_;

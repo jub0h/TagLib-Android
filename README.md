@@ -90,6 +90,6 @@ this phase does not claim a hard cap on every internal TagLib allocation.
 ## Licenses
 
 * **Library code (Kotlin API + JNI/C++ bridge):** [Apache License 2.0](LICENSE).
-* **TagLib 2.3.2:** Used under the **MPL 1.1** option of its dual license (MPL 1.1 / LGPL 2.1). TagLib sources are not modified or vendored in the repo; the build fetches tag `v2.3.2` from the upstream repository.
+* **TagLib 2.3.2:** Used under the **MPL 1.1** option of its dual license (MPL 1.1 / LGPL 2.1). TagLib sources are not vendored in the repo; the build fetches tag `v2.3.2` from the upstream repository and applies three narrow, fail-closed source patches whose complete before/after blocks are published in `THIRD_PARTY.md` and `lib/src/main/cpp/apply_taglib_*_patch.cmake`.
 
 > Apache 2.0 applies to TagLib-Android's own JNI and API code, not to TagLib itself. See `NOTICE` / `THIRD-PARTY-LICENSES` for attribution details.

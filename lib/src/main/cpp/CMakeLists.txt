@@ -49,6 +49,10 @@ include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_compression_patch.cmake")
 # pinned TagLib 2.3.2 source. The script fails closed if upstream code differs.
 include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_container_patch.cmake")
 
+# Apply the Ogg page traversal budget patch against the same pinned TagLib
+# 2.3.2 source. The script fails closed if upstream code differs.
+include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_scan_patch.cmake")
+
 # Compile the session-scoped decompression budget into TagLib so its ID3v2
 # frame parser can enforce limits before allocating expanded frame data.
 target_sources(
