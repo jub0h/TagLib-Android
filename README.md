@@ -93,3 +93,15 @@ this phase does not claim a hard cap on every internal TagLib allocation.
 * **TagLib 2.3.2:** Used under the **MPL 1.1** option of its dual license (MPL 1.1 / LGPL 2.1). TagLib sources are not vendored in the repo; the build fetches tag `v2.3.2` from the upstream repository and applies three narrow, fail-closed source patches whose complete before/after blocks are published in `THIRD_PARTY.md` and `lib/src/main/cpp/apply_taglib_*_patch.cmake`.
 
 > Apache 2.0 applies to TagLib-Android's own JNI and API code, not to TagLib itself. See `NOTICE` / `THIRD-PARTY-LICENSES` for attribution details.
+
+## Native Adversarial Validation (Phase 4.4.6)
+
+The repository includes a host-native regression corpus, five format-specific
+Clang libFuzzer targets for MPEG/ID3v2, FLAC, Ogg Vorbis, MP4/M4A, and APE, and
+one additional fault-injection target for short reads and early I/O failures.
+The workflow runs deterministic fixtures under AddressSanitizer and
+UndefinedBehaviorSanitizer, then performs bounded fuzzing through the
+production `CheckedFdIOStream → parser` path and a test-only in-memory stream. See
+[`tests/native/README.md`](tests/native/README.md) for local invocation and
+corpus maintenance. Host validation does not replace Android NDK or
+instrumented-device testing on the supported ABIs.

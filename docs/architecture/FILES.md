@@ -89,6 +89,7 @@ It must be updated whenever the project structure or file responsibilities chang
 |---|---|
 | `docs/architecture/FILES.md` | Maintains this source-of-truth inventory of project files and their responsibilities. |
 | `docs/architecture/PHASE-4.4.5-MIGRATION.md` | Records constructor compatibility, the new grouped resource policies, nullable measured error values, and internal metrics changes introduced in phase 4.4.5. |
+| `docs/architecture/PHASE-4.4.6-TESTING.md` | Documents the deterministic adversarial corpus, session-budget regression checks, fault-injecting stream, host sanitizers, bounded fuzzing, and validation boundaries for phase 4.4.6. |
 
 ## Implemented Native Read Path
 
@@ -236,3 +237,17 @@ constructs the normalized complex-property list. The existing source-size and
 single-read limits remain separate parser-side defenses. A hard pre-allocation
 artwork ceiling would require upstream parser instrumentation or a maintained
 TagLib patch and is not claimed by this phase.
+
+## Native Adversarial Tests (Phase 4.4.6)
+
+| File | Responsibility |
+|---|---|
+| `.github/workflows/native-fuzz.yml` | Runs the host native regression suite under ASan/UBSan and bounded libFuzzer campaigns for the five admitted parser families plus the fault-injecting stream; uploads generated crash reproducers as workflow artifacts. |
+| `tests/native/CMakeLists.txt` | Builds the pinned TagLib 2.3.2 source with the production fail-closed patches, the production checked stream and budget helpers, deterministic regression runner, and optional Clang libFuzzer targets. |
+| `tests/native/parser_test_support.h` | Declares format-specific parser test dispatch, measured parse results, and stream-budget regression entry points. |
+| `tests/native/parser_test_support.cpp` | Feeds byte inputs through the production `CheckedFdIOStream` into MPEG/ID3v2, FLAC, Ogg Vorbis, MP4, and APE parsers; installs session budget scopes; and provides an in-memory short-read/error-injection stream plus boundary regressions. |
+| `tests/native/regression_main.cpp` | Runs the generated adversarial fixture corpus, checks stream error classification, and reports parser acceptance and measured I/O counters. |
+| `tests/native/generate_corpus.py` | Generates deterministic malformed and 20,000-element stress fixtures for ID3v2, FLAC, Ogg, MP4, and APE, plus a separate compact fuzz-seed tree in the build directory. |
+| `tests/native/fuzz/parser_fuzzer.cpp` | Provides five libFuzzer entry points that exercise the complete checked-stream-to-parser path with bounded input and scan budgets. |
+| `tests/native/fuzz/stream_fault_fuzzer.cpp` | Fuzzes parser behavior with a test-only in-memory stream that injects short reads and early read failures. |
+| `tests/native/README.md` | Documents corpus maintenance, sanitizer/fuzzing behavior, resource ceilings, local host invocation, and the limits of host validation. |
