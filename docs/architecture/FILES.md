@@ -11,7 +11,6 @@ It must be updated whenever the project structure or file responsibilities chang
 | `settings.gradle.kts` | Defines plugin and dependency repositories, the root project name, and included modules. |
 | `gradle.properties` | Defines global Gradle, AndroidX, and Kotlin build properties. |
 | `README.md` | Documents the library's purpose, intended architecture, usage examples, compatibility, and licensing. |
-| `STEP4.4.2-MIGRATION.txt` | Records the ID3v2 compressed-frame hardening, provisional native budgets, upstream patch behavior, compatibility notes, and remaining integration work. |
 | `LICENSE` | Contains the project's Apache License 2.0 terms for TagLib-Android code. |
 | `THIRD_PARTY.md` | Records third-party components, versions, licenses, and distribution notices. |
 
@@ -75,6 +74,9 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/cpp/checked_fd_io_stream.cpp` | Implements positional reads/writes, checked seeking and truncation, block insertion/removal, EOF tracking, sticky I/O errors, single-read allocation limits, source-length-bounded read allocation, direct reads into `TagLib::ByteVector`, and I/O counters. |
 | `lib/src/main/cpp/taglib_android_compression_budget.h` | Declares the thread-local, parser-construction-scoped ID3v2 decompression budget and strict frame-expansion interface. |
 | `lib/src/main/cpp/taglib_android_compression_budget.cpp` | Implements bounded zlib expansion, per-frame and cumulative compressed-input/output limits, expansion-ratio checks, operation counting, and strict stream validation. |
+| `lib/src/main/cpp/taglib_android_container_budget.h` | Declares the session-scoped container structure budget (depth, per-level and total element limits) and the RAII scope installed during parser construction. |
+| `lib/src/main/cpp/taglib_android_container_budget.cpp` | Implements the thread-local container budget and the admission hooks consulted by the patched TagLib container parsers. |
+| `lib/src/main/cpp/apply_taglib_container_patch.cmake` | Applies the fail-closed container structure budget patches to the fetched TagLib 2.3.2 container parsers; aborts the build if upstream code differs. |
 | `lib/src/main/cpp/apply_taglib_compression_patch.cmake` | Applies an idempotent, fail-closed source patch to the pinned TagLib 2.3.2 ID3v2 frame parser so decompression uses exact frame payload boundaries and the session budget. |
 | `lib/src/main/cpp/native_bridge.cpp` | Implements JNI error translation, UTF-8/UTF-16 conversion, descriptor duplication, controlled concrete-parser detection, session-scoped ID3v2 decompression-budget activation and error propagation, audio-stream parser admission, native session registration, metadata snapshots, source-change checks, and idempotent handle removal. Admitted parsers include MPEG, FLAC, Ogg Opus/Vorbis/FLAC/Speex, MP4, APE, MPC, ASF, WAV, AIFF, DSF, Shorten, TrueAudio, and WavPack. |
 

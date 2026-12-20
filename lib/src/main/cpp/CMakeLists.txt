@@ -45,12 +45,17 @@ FetchContent_MakeAvailable(taglib)
 # TagLib 2.3.2 source. The patch script fails closed if upstream code differs.
 include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_compression_patch.cmake")
 
+# Apply the session-scoped container structure budget patches against the same
+# pinned TagLib 2.3.2 source. The script fails closed if upstream code differs.
+include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_container_patch.cmake")
+
 # Compile the session-scoped decompression budget into TagLib so its ID3v2
 # frame parser can enforce limits before allocating expanded frame data.
 target_sources(
         tag
         PRIVATE
         "${CMAKE_CURRENT_LIST_DIR}/taglib_android_compression_budget.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/taglib_android_container_budget.cpp"
 )
 target_include_directories(
         tag
