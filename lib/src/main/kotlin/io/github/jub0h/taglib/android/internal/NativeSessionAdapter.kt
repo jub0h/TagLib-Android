@@ -32,7 +32,21 @@ internal object NativeSessionAdapter {
                 limits.maxTextFields,
                 limits.maxArtworkBytes,
                 limits.maxArtworkCount,
-                limits.maxTotalArtworkBytes
+                limits.maxTotalArtworkBytes,
+                NativeResourceBudgets(
+                    limits.containerLimits.maxContainerDepth,
+                    limits.containerLimits.maxContainerItemsPerLevel,
+                    limits.containerLimits.maxTotalContainerItems,
+                    limits.compressionLimits.maxCompressedInputBytesPerFrame,
+                    limits.compressionLimits.maxExpandedBytesPerFrame,
+                    limits.compressionLimits.maxCompressionRatio,
+                    limits.compressionLimits.maxTotalCompressedInputBytes,
+                    limits.compressionLimits.maxTotalExpandedBytes,
+                    limits.compressionLimits.maxDecompressionOperations,
+                    limits.scanLimits.maxScanBytes,
+                    limits.scanLimits.maxScanReadOperations,
+                    limits.scanLimits.maxScanSeekOperations
+                )
             )
         }
     }
@@ -132,7 +146,14 @@ internal object NativeSessionAdapter {
             IoMetricsSnapshot(
                 bytesRead = native.bytesRead,
                 readCalls = native.readCalls,
-                seekCalls = native.seekCalls
+                seekCalls = native.seekCalls,
+                containerElements = native.containerElements,
+                maxContainerDepthReached = native.maxContainerDepthReached,
+                decompressionOperations = native.decompressionOperations,
+                compressedInputBytes = native.compressedInputBytes,
+                expandedOutputBytes = native.expandedOutputBytes,
+                artworkCount = native.artworkCount,
+                artworkBytesTransferred = native.artworkBytesTransferred
             )
         }
     }

@@ -31,6 +31,8 @@ CheckedFdIOStream::CheckedFdIOStream(
           eof_(false),
           resourceLimitExceeded_(false),
           resourceLimitName_(""),
+          resourceLimitActualValue_(-1),
+          resourceLimitMaximumValue_(-1),
           maxSingleReadBytes_(maxSingleReadBytes),
           scanLimits_(scanLimits),
           bytesRead_(0U),
@@ -111,12 +113,16 @@ TagLib::ByteVector CheckedFdIOStream::readBlock(size_t requestedLength) {
 
     ++readCalls_;
     if (requestedLength > maxSingleReadBytes_) {
-        setResourceLimit("maxSingleReadBytes");
+        const uint64_t measuredLength = static_cast<uint64_t>(requestedLength);
+        const int64_t actualLength = measuredLength > static_cast<uint64_t>(std::numeric_limits<int64_t>::max())
+                ? std::numeric_limits<int64_t>::max() : static_cast<int64_t>(measuredLength);
+        setResourceLimit("maxSingleReadBytes", actualLength,
+                         static_cast<int64_t>(maxSingleReadBytes_));
         return {};
     }
 
     if (readCalls_ > scanLimits_.maxScanReadOperations) {
-        setResourceLimit("maxScanReadOperations");
+        setResourceLimit("maxScanReadOperations", static_cast<int64_t>(readCalls_), static_cast<int64_t>(scanLimits_.maxScanReadOperations));
         return {};
     }
 
@@ -149,7 +155,9 @@ TagLib::ByteVector CheckedFdIOStream::readBlock(size_t requestedLength) {
             || bytesRead_
                     > scanLimits_.maxScanBytes
                             - static_cast<uint64_t>(boundedLength)) {
-        setResourceLimit("maxScanBytes");
+        setResourceLimit("maxScanBytes",
+                static_cast<int64_t>(bytesRead_ + static_cast<uint64_t>(boundedLength)),
+                static_cast<int64_t>(scanLimits_.maxScanBytes));
         return {};
     }
 
@@ -394,7 +402,7 @@ void CheckedFdIOStream::seek(
     }
 
     if (seekCalls_ > scanLimits_.maxScanSeekOperations) {
-        setResourceLimit("maxScanSeekOperations");
+        setResourceLimit("maxScanSeekOperations", static_cast<int64_t>(seekCalls_), static_cast<int64_t>(scanLimits_.maxScanSeekOperations));
         return;
     }
 
@@ -512,6 +520,9 @@ const char *CheckedFdIOStream::resourceLimitName() const noexcept {
     return resourceLimitName_;
 }
 
+int64_t CheckedFdIOStream::resourceLimitActualValue() const noexcept { return resourceLimitActualValue_; }
+int64_t CheckedFdIOStream::resourceLimitMaximumValue() const noexcept { return resourceLimitMaximumValue_; }
+
 uint64_t CheckedFdIOStream::bytesRead() const noexcept {
     return bytesRead_;
 }
@@ -534,10 +545,13 @@ void CheckedFdIOStream::setError(int errorNumber) noexcept {
     }
 }
 
-void CheckedFdIOStream::setResourceLimit(const char *resourceName) noexcept {
+void CheckedFdIOStream::setResourceLimit(const char *resourceName, int64_t actualValue,
+                                          int64_t maximumValue) noexcept {
     if (!resourceLimitExceeded_) {
         resourceLimitExceeded_ = true;
         resourceLimitName_ = resourceName != nullptr ? resourceName : "";
+        resourceLimitActualValue_ = actualValue;
+        resourceLimitMaximumValue_ = maximumValue;
     }
     setError(EFBIG);
 }

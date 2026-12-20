@@ -18,9 +18,10 @@ enum class ResourceProfile {
  * validation and the per-read allocation ceiling remain mandatory.
  *
  * Text and artwork budgets constrain the detached snapshots returned through
- * the public API. They do not provide a hard limit for every allocation already
- * performed internally by TagLib while parsing. The stream's per-read ceiling
- * and source-size ceiling remain separate defenses.
+ * the public API. Container, compression, and scan groups additionally bound
+ * instrumented parser structures, compressed-frame expansion, and cumulative
+ * source traversal. These controls do not provide a hard limit for every
+ * allocation performed internally by TagLib while parsing.
  */
 data class ResourceLimits @JvmOverloads constructor(
     val maxFileSizeBytes: Long?,
@@ -30,7 +31,10 @@ data class ResourceLimits @JvmOverloads constructor(
     val maxTextFields: Int,
     val maxArtworkBytes: Long = DEFAULT_MAX_ARTWORK_BYTES,
     val maxArtworkCount: Int = DEFAULT_MAX_ARTWORK_COUNT,
-    val maxTotalArtworkBytes: Long = DEFAULT_MAX_TOTAL_ARTWORK_BYTES
+    val maxTotalArtworkBytes: Long = DEFAULT_MAX_TOTAL_ARTWORK_BYTES,
+    val containerLimits: ContainerLimits = ContainerLimits(),
+    val compressionLimits: CompressionLimits = CompressionLimits(),
+    val scanLimits: ScanLimits = ScanLimits()
 ) {
     init {
         require(
@@ -59,6 +63,23 @@ data class ResourceLimits @JvmOverloads constructor(
         }
         require(maxTotalArtworkBytes in 1L..MAX_TOTAL_ARTWORK_BYTES) {
             "maxTotalArtworkBytes must be within the supported absolute range."
+        }
+        require(
+            containerLimits.maxContainerItemsPerLevel <= containerLimits.maxTotalContainerItems
+        ) {
+            "maxContainerItemsPerLevel must not exceed maxTotalContainerItems."
+        }
+        require(
+            compressionLimits.maxCompressedInputBytesPerFrame
+                <= compressionLimits.maxTotalCompressedInputBytes
+        ) {
+            "Per-frame compressed input must not exceed the cumulative compressed-input budget."
+        }
+        require(
+            compressionLimits.maxExpandedBytesPerFrame
+                <= compressionLimits.maxTotalExpandedBytes
+        ) {
+            "Per-frame expanded output must not exceed the cumulative expanded-output budget."
         }
     }
 
@@ -98,8 +119,8 @@ class OpenOptions @JvmOverloads constructor(
 }
 
 /**
- * Centralized provisional values. Keep all profile defaults in this object
- * until corpus measurements justify freezing the public 1.0 defaults.
+ * Centralizes profile-specific overrides. The safe defaults for each grouped
+ * budget are declared by their immutable value-object constructors.
  */
 private object ResourceLimitProfiles {
 
@@ -113,7 +134,10 @@ private object ResourceLimitProfiles {
                 maxTextFields = 10_000,
                 maxArtworkBytes = 8L * 1024L * 1024L,
                 maxArtworkCount = 16,
-                maxTotalArtworkBytes = 24L * 1024L * 1024L
+                maxTotalArtworkBytes = 24L * 1024L * 1024L,
+                containerLimits = ContainerLimits(),
+                compressionLimits = CompressionLimits(),
+                scanLimits = ScanLimits()
             )
 
             ResourceProfile.RELAXED -> ResourceLimits(
@@ -124,7 +148,21 @@ private object ResourceLimitProfiles {
                 maxTextFields = 50_000,
                 maxArtworkBytes = 32L * 1024L * 1024L,
                 maxArtworkCount = 64,
-                maxTotalArtworkBytes = 64L * 1024L * 1024L
+                maxTotalArtworkBytes = 64L * 1024L * 1024L,
+                containerLimits = ContainerLimits(128, 16_384, 65_536),
+                compressionLimits = CompressionLimits(
+                    256L * 1024L * 1024L,
+                    256L * 1024L * 1024L,
+                    256,
+                    256L * 1024L * 1024L,
+                    256L * 1024L * 1024L,
+                    200_000
+                ),
+                scanLimits = ScanLimits(
+                    4L * 1024L * 1024L * 1024L,
+                    4_000_000L,
+                    4_000_000L
+                )
             )
         }
     }

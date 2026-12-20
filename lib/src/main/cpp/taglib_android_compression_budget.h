@@ -31,19 +31,21 @@ struct CompressionBudgetState final {
     CompressionFailure failure = CompressionFailure::None;
     std::string resourceName;
     std::string detail;
+    int64_t actualValue = -1;
+    int64_t maximumValue = -1;
 };
 
 /**
- * Installs a thread-local decompression budget while TagLib constructs a parser.
- *
- * TagLib parses ID3v2 frames synchronously during parser construction. The
- * thread-local scope keeps limits isolated when different sessions open in
- * parallel without changing TagLib's process-wide frame-factory singleton.
+ * Installs a session-owned decompression state during one TagLib parser
+ * operation. ID3v2 frames are normally expanded during parser construction,
+ * but the same cumulative state is reused for later lazy parsing. The
+ * thread-local scope isolates concurrent sessions without changing TagLib's
+ * process-wide frame-factory singleton.
  */
 class ScopedCompressionBudget final {
 public:
     explicit ScopedCompressionBudget(
-            CompressionBudgetLimits limits = CompressionBudgetLimits{}
+            CompressionBudgetState &state
     ) noexcept;
     ~ScopedCompressionBudget();
 
@@ -56,7 +58,7 @@ public:
     const char *detail() const noexcept;
 
 private:
-    CompressionBudgetState state_;
+    CompressionBudgetState *state_;
     CompressionBudgetState *previous_;
 };
 

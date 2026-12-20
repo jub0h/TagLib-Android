@@ -1,6 +1,7 @@
 #ifndef TAGLIB_ANDROID_CONTAINER_BUDGET_H
 #define TAGLIB_ANDROID_CONTAINER_BUDGET_H
 
+#include <cstdint>
 #include <string>
 
 namespace taglib_android {
@@ -20,12 +21,14 @@ struct ContainerBudgetState final {
     bool resourceLimitExceeded = false;
     std::string resourceName;
     std::string detail;
+    int64_t actualValue = -1;
+    int64_t maximumValue = -1;
 };
 
-// Installs a thread-local container budget while TagLib constructs a parser.
+// Installs the session-owned container state during one TagLib parser operation.
 class ScopedContainerBudget final {
 public:
-    explicit ScopedContainerBudget(ContainerBudgetLimits limits = {}) noexcept;
+    explicit ScopedContainerBudget(ContainerBudgetState &state) noexcept;
     ~ScopedContainerBudget();
     ScopedContainerBudget(const ScopedContainerBudget &) = delete;
     ScopedContainerBudget &operator=(const ScopedContainerBudget &) = delete;
@@ -37,7 +40,7 @@ public:
     unsigned int maxDepthReached() const noexcept;
 
 private:
-    ContainerBudgetState state_;
+    ContainerBudgetState *state_;
     ContainerBudgetState *previous_;
 };
 

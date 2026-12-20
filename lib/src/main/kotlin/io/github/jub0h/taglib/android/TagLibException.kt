@@ -57,11 +57,15 @@ class TagLibReadException @JvmOverloads constructor(
  * Indicates that a configured resource budget was exceeded.
  *
  * @property resource The resource budget that rejected the operation.
+ * @property actualValue The measured value that exceeded the budget, when available.
+ * @property maximumValue The configured maximum, when available.
  */
-class TagLibResourceLimitException(
+class TagLibResourceLimitException @JvmOverloads constructor(
     val resource: String,
     message: String,
-    cause: Throwable? = null
+    cause: Throwable? = null,
+    val actualValue: Long? = null,
+    val maximumValue: Long? = null
 ) : TagLibException(message, cause)
 
 /**

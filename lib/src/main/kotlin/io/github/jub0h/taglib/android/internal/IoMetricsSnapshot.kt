@@ -1,10 +1,15 @@
 package io.github.jub0h.taglib.android.internal
 
-/**
- * Detached I/O counters used by native regression tests and diagnostics.
- */
+/** Measured internal counters; these do not represent TagLib's total heap usage. */
 internal data class IoMetricsSnapshot(
     val bytesRead: Long,
     val readCalls: Long,
-    val seekCalls: Long
+    val seekCalls: Long,
+    val containerElements: Long,
+    val maxContainerDepthReached: Long,
+    val decompressionOperations: Long,
+    val compressedInputBytes: Long,
+    val expandedOutputBytes: Long,
+    val artworkCount: Long,
+    val artworkBytesTransferred: Long
 )

@@ -96,18 +96,24 @@ struct NativeFailure final : std::runtime_error {
             std::string operationName,
             std::string detail,
             jint posixError = 0,
-            std::string budget = {}
+            std::string budget = {},
+            jlong actual = -1,
+            jlong maximum = -1
     )
             : std::runtime_error(std::move(detail)),
               code(errorCode),
               operation(std::move(operationName)),
               nativeErrno(posixError),
-              resourceName(std::move(budget)) {}
+              resourceName(std::move(budget)),
+              actualValue(actual),
+              maximumValue(maximum) {}
 
     jint code;
     std::string operation;
     jint nativeErrno;
     std::string resourceName;
+    jlong actualValue;
+    jlong maximumValue;
 };
 
 [[noreturn]] void throwStreamFailure(
@@ -125,7 +131,9 @@ struct NativeFailure final : std::runtime_error {
                                 : resourceName)
                         + ".",
                 EFBIG,
-                resourceName
+                resourceName,
+                stream.resourceLimitActualValue(),
+                stream.resourceLimitMaximumValue()
         );
     }
 
@@ -253,7 +261,9 @@ void throwNativeException(
         const std::string &operation,
         const std::string &message,
         jint nativeErrno = 0,
-        const std::string &resourceName = {}
+        const std::string &resourceName = {},
+        jlong actualValue = -1,
+        jlong maximumValue = -1
 ) {
     if (environment == nullptr || environment->ExceptionCheck()) {
         return;
@@ -269,7 +279,7 @@ void throwNativeException(
     jmethodID constructor = environment->GetMethodID(
             exceptionClass,
             "<init>",
-            "(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;)V"
+            "(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;JJ)V"
     );
     if (constructor == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(exceptionClass);
@@ -313,7 +323,9 @@ void throwNativeException(
             operationString,
             messageString,
             nativeErrno,
-            resourceString
+            resourceString,
+            actualValue,
+            maximumValue
     );
 
     if (!environment->ExceptionCheck() && exception != nullptr) {
@@ -338,7 +350,9 @@ void throwFailure(JNIEnv *environment, const NativeFailure &failure) {
             failure.operation,
             failure.what(),
             failure.nativeErrno,
-            failure.resourceName
+            failure.resourceName,
+            failure.actualValue,
+            failure.maximumValue
     );
 }
 
@@ -551,7 +565,9 @@ public:
             jint maxTextFields,
             jlong maxArtworkBytes,
             jint maxArtworkCount,
-            jlong maxTotalArtworkBytes
+            jlong maxTotalArtworkBytes,
+            taglib_android::ContainerBudgetState containerBudget,
+            taglib_android::CompressionBudgetState compressionBudget
     )
             : stream_(std::move(stream)),
               file_(std::move(file)),
@@ -563,6 +579,10 @@ public:
               maxArtworkBytes_(static_cast<uint64_t>(maxArtworkBytes)),
               maxArtworkCount_(static_cast<uint64_t>(maxArtworkCount)),
               maxTotalArtworkBytes_(static_cast<uint64_t>(maxTotalArtworkBytes)),
+              containerBudget_(std::move(containerBudget)),
+              compressionBudget_(std::move(compressionBudget)),
+              artworkCount_(0U),
+              artworkBytesTransferred_(0U),
               closed_(false) {}
 
     ~NativeSession() {
@@ -584,6 +604,7 @@ public:
     }
 
     void verifyStream(const char *operation) {
+        verifyBudgetState(operation);
         if (stream_->hasError()) {
             throwStreamFailure(operation, *stream_);
         }
@@ -617,8 +638,47 @@ public:
         }
     }
 
+    void verifyBudgetState(const char *operation) const {
+        if (containerBudget_.resourceLimitExceeded) {
+            throw NativeFailure(kResourceLimit, operation, containerBudget_.detail, 0,
+                    containerBudget_.resourceName, containerBudget_.actualValue,
+                    containerBudget_.maximumValue);
+        }
+        if (compressionBudget_.failure == taglib_android::CompressionFailure::ResourceLimit) {
+            throw NativeFailure(kResourceLimit, operation, compressionBudget_.detail, 0,
+                    compressionBudget_.resourceName, compressionBudget_.actualValue,
+                    compressionBudget_.maximumValue);
+        }
+        if (compressionBudget_.failure == taglib_android::CompressionFailure::InvalidData) {
+            throw NativeFailure(kParserIncomplete, operation, compressionBudget_.detail);
+        }
+    }
+
+    taglib_android::ContainerBudgetState &containerBudgetState() { return containerBudget_; }
+    taglib_android::CompressionBudgetState &compressionBudgetState() { return compressionBudget_; }
+    uint64_t containerElements() const { return containerBudget_.totalItems; }
+    uint64_t maxContainerDepthReached() const { return containerBudget_.maxDepthReached; }
+    uint64_t decompressionOperations() const { return compressionBudget_.operations; }
+    uint64_t compressedInputBytes() const { return compressionBudget_.compressedInputBytes; }
+    uint64_t expandedOutputBytes() const { return compressionBudget_.expandedOutputBytes; }
+    uint64_t artworkCount() const { return artworkCount_; }
+    uint64_t artworkBytesTransferred() const { return artworkBytesTransferred_; }
+    void recordArtworkTransfer(uint64_t bytes) {
+        const uint64_t maximumMetric = static_cast<uint64_t>(std::numeric_limits<jlong>::max());
+        if (artworkCount_ < maximumMetric) {
+            ++artworkCount_;
+        }
+        if (bytes > maximumMetric - artworkBytesTransferred_) {
+            artworkBytesTransferred_ = maximumMetric;
+        } else {
+            artworkBytesTransferred_ += bytes;
+        }
+    }
+
     TagLib::AudioProperties *audioProperties(const char *operation) {
         ensureOpen(operation);
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
         TagLib::AudioProperties *properties = file_->audioProperties();
         verifyStream(operation);
         return properties;
@@ -649,6 +709,8 @@ public:
 
     std::vector<std::string> presentTagTypes() {
         ensureOpen("formatInfo");
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
         std::vector<std::string> result;
 
         if (auto *mpeg = dynamic_cast<TagLib::MPEG::File *>(file_.get())) {
@@ -699,11 +761,15 @@ public:
             }
         }
 
+        verifyStream("formatInfo");
         return result;
     }
 
     NativeSnapshot tagSnapshot() {
         ensureOpen("readTag");
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState("readTag");
         const TagLib::PropertyMap properties = file_->properties();
         verifyStream("readTag");
 
@@ -719,7 +785,9 @@ public:
                         "readTag",
                         "A metadata text value exceeded maxTextFieldBytes.",
                         0,
-                        "maxTextFieldBytes"
+                        "maxTextFieldBytes",
+                        static_cast<jlong>(utf8.size()),
+                        static_cast<jlong>(maxTextFieldBytes_)
                 );
             }
 
@@ -728,12 +796,16 @@ public:
                     totalBytes,
                     maxMetadataBytes_
             )) {
+                const uint64_t attemptedTotal = size > std::numeric_limits<uint64_t>::max() - totalBytes
+                        ? std::numeric_limits<uint64_t>::max() : totalBytes + size;
                 throw NativeFailure(
                         kResourceLimit,
                         "readTag",
                         "The textual metadata snapshot exceeded maxMetadataBytes.",
                         0,
-                        "maxMetadataBytes"
+                        "maxMetadataBytes",
+                        static_cast<jlong>(attemptedTotal),
+                        static_cast<jlong>(maxMetadataBytes_)
                 );
             }
 
@@ -745,7 +817,9 @@ public:
                         "readTag",
                         "The metadata snapshot exceeded maxTextFields.",
                         0,
-                        "maxTextFields"
+                        "maxTextFields",
+                        static_cast<jlong>(fieldCount),
+                        static_cast<jlong>(maxTextFields_)
                 );
             }
 
@@ -778,6 +852,9 @@ public:
 
     std::vector<NativeArtworkRecord> artworkSnapshot(const char *operation) {
         ensureOpen(operation);
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState(operation);
 
         // TagLib's normalized complex-property API preserves format-specific
         // parsing while giving this bridge one consistent picture contract.
@@ -791,7 +868,9 @@ public:
                     operation,
                     "The file contains more embedded pictures than maxArtworkCount.",
                     0,
-                    "maxArtworkCount"
+                    "maxArtworkCount",
+                    static_cast<jlong>(pictures.size()),
+                    static_cast<jlong>(maxArtworkCount_)
             );
         }
 
@@ -817,19 +896,25 @@ public:
                         operation,
                         "An embedded picture exceeded maxArtworkBytes.",
                         0,
-                        "maxArtworkBytes"
+                        "maxArtworkBytes",
+                        static_cast<jlong>(dataSize),
+                        static_cast<jlong>(maxArtworkBytes_)
                 );
             }
             if (dataSize > maxTotalArtworkBytes_ - std::min(
                     totalBytes,
                     maxTotalArtworkBytes_
             )) {
+                const uint64_t attemptedTotal = dataSize > std::numeric_limits<uint64_t>::max() - totalBytes
+                        ? std::numeric_limits<uint64_t>::max() : totalBytes + dataSize;
                 throw NativeFailure(
                         kResourceLimit,
                         operation,
                         "Embedded pictures exceeded maxTotalArtworkBytes.",
                         0,
-                        "maxTotalArtworkBytes"
+                        "maxTotalArtworkBytes",
+                        static_cast<jlong>(attemptedTotal),
+                        static_cast<jlong>(maxTotalArtworkBytes_)
                 );
             }
             totalBytes += dataSize;
@@ -875,7 +960,9 @@ public:
                         operation,
                         "Embedded picture metadata exceeded maxTextFieldBytes.",
                         0,
-                        "maxTextFieldBytes"
+                        "maxTextFieldBytes",
+                        static_cast<jlong>(std::max({record.mimeType.size(), record.description.size(), record.pictureType.size()})),
+                        static_cast<jlong>(maxTextFieldBytes_)
                 );
             }
 
@@ -917,6 +1004,10 @@ private:
     uint64_t maxArtworkBytes_;
     uint64_t maxArtworkCount_;
     uint64_t maxTotalArtworkBytes_;
+    taglib_android::ContainerBudgetState containerBudget_;
+    taglib_android::CompressionBudgetState compressionBudget_;
+    uint64_t artworkCount_;
+    uint64_t artworkBytesTransferred_;
     bool closed_;
 };
 
@@ -1393,7 +1484,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         jint maxTextFields,
         jlong maxArtworkBytes,
         jint maxArtworkCount,
-        jlong maxTotalArtworkBytes
+        jlong maxTotalArtworkBytes,
+        jobject resourceBudgets
 ) {
     (void) bridgeClass;
 
@@ -1402,10 +1494,15 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         if (borrowedDescriptor < 0
                 || readOnly != JNI_TRUE
                 || maxFileSizeBytes < 0
+                || maxFileSizeBytes > 64LL * 1024LL * 1024LL * 1024LL
                 || maxSingleReadBytes <= 0
+                || maxSingleReadBytes > 256 * 1024 * 1024
                 || maxMetadataBytes <= 0
+                || maxMetadataBytes > 512LL * 1024LL * 1024LL
                 || maxTextFieldBytes <= 0
+                || maxTextFieldBytes > 16 * 1024 * 1024
                 || maxTextFields <= 0
+                || maxTextFields > 250000
                 || maxArtworkBytes <= 0
                 || maxArtworkBytes > 32LL * 1024LL * 1024LL
                 || maxArtworkCount <= 0
@@ -1418,6 +1515,73 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
                     "The native open arguments are invalid."
             );
         }
+
+        if (resourceBudgets == nullptr) {
+            throw NativeFailure(kInvalidArgument, "open", "The resource-budget DTO is required.");
+        }
+        jclass budgetClass = environment->GetObjectClass(resourceBudgets);
+        if (budgetClass == nullptr || environment->ExceptionCheck()) return 0;
+        auto readInt = [&](const char *name) -> jint {
+            jfieldID field = environment->GetFieldID(budgetClass, name, "I");
+            if (field == nullptr || environment->ExceptionCheck()) {
+                throw NativeFailure(kInvalidArgument, "open", "A resource-budget field is unavailable.");
+            }
+            return environment->GetIntField(resourceBudgets, field);
+        };
+        auto readLong = [&](const char *name) -> jlong {
+            jfieldID field = environment->GetFieldID(budgetClass, name, "J");
+            if (field == nullptr || environment->ExceptionCheck()) {
+                throw NativeFailure(kInvalidArgument, "open", "A resource-budget field is unavailable.");
+            }
+            return environment->GetLongField(resourceBudgets, field);
+        };
+        const jint containerDepth = readInt("maxContainerDepth");
+        const jint containerLevel = readInt("maxContainerItemsPerLevel");
+        const jint containerTotal = readInt("maxTotalContainerItems");
+        const jlong compressedFrame = readLong("maxCompressedInputBytesPerFrame");
+        const jlong expandedFrame = readLong("maxExpandedBytesPerFrame");
+        const jint compressionRatio = readInt("maxCompressionRatio");
+        const jlong compressedTotal = readLong("maxTotalCompressedInputBytes");
+        const jlong expandedTotal = readLong("maxTotalExpandedBytes");
+        const jint decompressionOperations = readInt("maxDecompressionOperations");
+        const jlong scanBytes = readLong("maxScanBytes");
+        const jlong scanReadOperations = readLong("maxScanReadOperations");
+        const jlong scanSeekOperations = readLong("maxScanSeekOperations");
+        environment->DeleteLocalRef(budgetClass);
+        if (environment->ExceptionCheck()) return 0;
+        constexpr jlong kMiB = 1024LL * 1024LL;
+        constexpr jlong kGiB = 1024LL * kMiB;
+        if (containerDepth < 1 || containerDepth > 256
+                || containerLevel < 1 || containerLevel > 65536
+                || containerTotal < 1 || containerTotal > 1000000
+                || containerLevel > containerTotal
+                || compressedFrame <= 0 || compressedFrame > 256LL * kMiB
+                || expandedFrame <= 0 || expandedFrame > 256LL * kMiB
+                || compressionRatio < 1 || compressionRatio > 1024
+                || compressedTotal <= 0 || compressedTotal > kGiB
+                || expandedTotal <= 0 || expandedTotal > kGiB
+                || compressedFrame > compressedTotal || expandedFrame > expandedTotal
+                || decompressionOperations < 1 || decompressionOperations > 1000000
+                || scanBytes <= 0 || scanBytes > 8LL * kGiB
+                || scanReadOperations <= 0 || scanReadOperations > 16000000LL
+                || scanSeekOperations <= 0 || scanSeekOperations > 16000000LL) {
+            throw NativeFailure(kInvalidArgument, "open", "The resource-budget configuration is outside the supported range.");
+        }
+        taglib_android::ContainerBudgetState containerState;
+        containerState.limits.maxContainerDepth = static_cast<unsigned int>(containerDepth);
+        containerState.limits.maxContainerItemsPerLevel = static_cast<unsigned int>(containerLevel);
+        containerState.limits.maxTotalContainerItems = static_cast<unsigned int>(containerTotal);
+        taglib_android::CompressionBudgetState compressionState;
+        compressionState.limits.maxCompressedInputBytesPerFrame = static_cast<uint64_t>(compressedFrame);
+        compressionState.limits.maxExpandedBytesPerFrame = static_cast<uint64_t>(expandedFrame);
+        compressionState.limits.maxCompressionRatio = static_cast<uint64_t>(compressionRatio);
+        compressionState.limits.maxTotalCompressedInputBytes = static_cast<uint64_t>(compressedTotal);
+        compressionState.limits.maxTotalExpandedBytes = static_cast<uint64_t>(expandedTotal);
+        compressionState.limits.maxDecompressionOperations = static_cast<uint64_t>(decompressionOperations);
+        taglib_android::ScanBudgetLimits scanLimits;
+        scanLimits.maxScanBytes = static_cast<uint64_t>(scanBytes);
+        scanLimits.maxScanReadOperations = static_cast<uint64_t>(scanReadOperations);
+        scanLimits.maxScanSeekOperations = static_cast<uint64_t>(scanSeekOperations);
 
         const int duplicate = duplicateDescriptor(borrowedDescriptor);
         if (duplicate < 0) {
@@ -1470,13 +1634,12 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
                     "open",
                     "The source exceeds maxFileSizeBytes.",
                     0,
-                    "maxFileSizeBytes"
+                    "maxFileSizeBytes",
+                    static_cast<jlong>(initialStatus.st_size),
+                    maxFileSizeBytes
             );
         }
 
-        // Provisional traversal budgets. They stay native constants until
-        // phase 4.4.5 exposes them through OpenOptions and metrics.
-        const taglib_android::ScanBudgetLimits scanLimits;
         auto stream = std::make_unique<taglib_android::CheckedFdIOStream>(
                 duplicateGuard.get(),
                 true,
@@ -1497,34 +1660,24 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         }
 
         Format format = Format::MPEG;
-        taglib_android::ScopedCompressionBudget compressionBudget;
-        taglib_android::ScopedContainerBudget containerBudget;
-        std::unique_ptr<TagLib::File> parser = createParser(stream.get(), &format);
-
-        if (compressionBudget.resourceLimitExceeded()) {
-            throw NativeFailure(
-                    kResourceLimit,
-                    "open",
-                    compressionBudget.detail(),
-                    0,
-                    compressionBudget.resourceName()
-            );
+        std::unique_ptr<TagLib::File> parser;
+        {
+            taglib_android::ScopedCompressionBudget compressionBudget(compressionState);
+            taglib_android::ScopedContainerBudget containerBudget(containerState);
+            parser = createParser(stream.get(), &format);
         }
-        if (compressionBudget.invalidData()) {
-            throw NativeFailure(
-                    kParserIncomplete,
-                    "open",
-                    compressionBudget.detail()
-            );
+        if (containerState.resourceLimitExceeded) {
+            throw NativeFailure(kResourceLimit, "open", containerState.detail, 0,
+                    containerState.resourceName, containerState.actualValue,
+                    containerState.maximumValue);
         }
-        if (containerBudget.resourceLimitExceeded()) {
-            throw NativeFailure(
-                    kResourceLimit,
-                    "open",
-                    containerBudget.detail(),
-                    0,
-                    containerBudget.resourceName()
-            );
+        if (compressionState.failure == taglib_android::CompressionFailure::ResourceLimit) {
+            throw NativeFailure(kResourceLimit, "open", compressionState.detail, 0,
+                    compressionState.resourceName, compressionState.actualValue,
+                    compressionState.maximumValue);
+        }
+        if (compressionState.failure == taglib_android::CompressionFailure::InvalidData) {
+            throw NativeFailure(kParserIncomplete, "open", compressionState.detail);
         }
 
         if (parser == nullptr) {
@@ -1546,7 +1699,23 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
             );
         }
 
-        TagLib::AudioProperties *audioProperties = parser->audioProperties();
+        TagLib::AudioProperties *audioProperties = nullptr;
+        {
+            taglib_android::ScopedContainerBudget containerBudget(containerState);
+            taglib_android::ScopedCompressionBudget compressionBudget(compressionState);
+            audioProperties = parser->audioProperties();
+        }
+        if (containerState.resourceLimitExceeded) {
+            throw NativeFailure(kResourceLimit, "open", containerState.detail, 0,
+                    containerState.resourceName, containerState.actualValue, containerState.maximumValue);
+        }
+        if (compressionState.failure == taglib_android::CompressionFailure::ResourceLimit) {
+            throw NativeFailure(kResourceLimit, "open", compressionState.detail, 0,
+                    compressionState.resourceName, compressionState.actualValue, compressionState.maximumValue);
+        }
+        if (compressionState.failure == taglib_android::CompressionFailure::InvalidData) {
+            throw NativeFailure(kParserIncomplete, "open", compressionState.detail);
+        }
         if (stream->hasError()) {
             throwStreamFailure("open", *stream);
         }
@@ -1568,7 +1737,9 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
                 maxTextFields,
                 maxArtworkBytes,
                 maxArtworkCount,
-                maxTotalArtworkBytes
+                maxTotalArtworkBytes,
+                std::move(containerState),
+                std::move(compressionState)
         );
         session->verifySourceUnchanged("open");
         return registerSession(std::move(session));
@@ -1609,6 +1780,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFormatInfo(
         std::shared_ptr<NativeSession> session = acquireSession(handle);
         std::lock_guard<std::mutex> guard(session->mutex());
         session->ensureOpen("formatInfo");
+        taglib_android::ScopedContainerBudget containerScope(session->containerBudgetState());
+        taglib_android::ScopedCompressionBudget compressionScope(session->compressionBudgetState());
         jobject result = newFormatInfo(environment, *session);
         session->verifyStream("formatInfo");
         return result;
@@ -1660,7 +1833,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetIoMetrics(
         jmethodID constructor = environment->GetMethodID(
                 dtoClass,
                 "<init>",
-                "(JJJ)V"
+                "(JJJJJJJJJJ)V"
         );
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
@@ -1672,7 +1845,14 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetIoMetrics(
                 constructor,
                 static_cast<jlong>(session->ioBytesRead()),
                 static_cast<jlong>(session->ioReadCalls()),
-                static_cast<jlong>(session->ioSeekCalls())
+                static_cast<jlong>(session->ioSeekCalls()),
+                static_cast<jlong>(session->containerElements()),
+                static_cast<jlong>(session->maxContainerDepthReached()),
+                static_cast<jlong>(session->decompressionOperations()),
+                static_cast<jlong>(session->compressedInputBytes()),
+                static_cast<jlong>(session->expandedOutputBytes()),
+                static_cast<jlong>(session->artworkCount()),
+                static_cast<jlong>(session->artworkBytesTransferred())
         );
         environment->DeleteLocalRef(dtoClass);
         return result;
@@ -1720,7 +1900,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetArtwork(
         if (static_cast<size_t>(index) >= pictures.size()) {
             return nullptr;
         }
-        return newArtworkObject(environment, pictures[static_cast<size_t>(index)], index);
+        jobject result = newArtworkObject(environment, pictures[static_cast<size_t>(index)], index);
+        if (result != nullptr && !environment->ExceptionCheck()) {
+            session->recordArtworkTransfer(pictures[static_cast<size_t>(index)].data.size());
+        }
+        return result;
     } catch (...) {
         throwCurrentException(environment, "getArtwork");
         return nullptr;

@@ -22,10 +22,9 @@ namespace taglib_android {
  *
  * TagLib's File::find() and File::rfind() traverse a source in 1 KiB blocks, so
  * an operation ceiling must stay far above the byte ceiling divided by 1 KiB to
- * avoid rejecting legitimate large sources. The provisional defaults below
- * allow roughly one full 1 GiB pass in worst-case block-sized steps while still
- * bounding repetitive or hostile traversal. They remain native constants until
- * phase 4.4.5 integrates them with OpenOptions and corpus measurements.
+ * avoid rejecting legitimate large sources. SAFE_DEFAULTS allow roughly one
+ * full 1 GiB pass in worst-case block-sized steps; RELAXED raises the ceilings.
+ * The values are captured from OpenOptions when the native session is opened.
  *
  * A zero value is rejected as an invalid configuration; a relaxed profile must
  * never mean "no traversal limit".
@@ -91,6 +90,8 @@ public:
     bool eof() const noexcept;
     bool resourceLimitExceeded() const noexcept;
     const char *resourceLimitName() const noexcept;
+    int64_t resourceLimitActualValue() const noexcept;
+    int64_t resourceLimitMaximumValue() const noexcept;
     uint64_t bytesRead() const noexcept;
     uint64_t readCalls() const noexcept;
     uint64_t seekCalls() const noexcept;
@@ -100,7 +101,8 @@ private:
     static constexpr size_t kTransferBufferSize = 64U * 1024U;
 
     void setError(int errorNumber) noexcept;
-    void setResourceLimit(const char *resourceName) noexcept;
+    void setResourceLimit(const char *resourceName, int64_t actualValue = -1,
+                          int64_t maximumValue = -1) noexcept;
     bool readExactAt(
             TagLib::offset_t offset,
             char *destination,
@@ -125,6 +127,8 @@ private:
     bool eof_;
     bool resourceLimitExceeded_;
     const char *resourceLimitName_;
+    int64_t resourceLimitActualValue_;
+    int64_t resourceLimitMaximumValue_;
     size_t maxSingleReadBytes_;
     ScanBudgetLimits scanLimits_;
     uint64_t bytesRead_;

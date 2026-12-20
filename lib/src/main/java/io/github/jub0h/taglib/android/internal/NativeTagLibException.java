@@ -2,9 +2,7 @@ package io.github.jub0h.taglib.android.internal;
 
 import java.util.Objects;
 
-/**
- * Internal checked exception created by the JNI error translation layer.
- */
+/** Internal checked exception created by the JNI error translation layer. */
 final class NativeTagLibException extends Exception {
 
     private static final long serialVersionUID = 1L;
@@ -13,18 +11,25 @@ final class NativeTagLibException extends Exception {
     final String operation;
     final int nativeErrno;
     final String resourceName;
+    // -1 means that the native layer did not measure this value.
+    final long actualValue;
+    final long maximumValue;
 
     NativeTagLibException(
             int code,
             String operation,
             String message,
             int nativeErrno,
-            String resourceName
+            String resourceName,
+            long actualValue,
+            long maximumValue
     ) {
         super(Objects.requireNonNull(message, "message"));
         this.code = code;
         this.operation = Objects.requireNonNull(operation, "operation");
         this.nativeErrno = nativeErrno;
         this.resourceName = resourceName;
+        this.actualValue = actualValue;
+        this.maximumValue = maximumValue;
     }
 }

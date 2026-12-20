@@ -34,11 +34,12 @@ It must be updated whenever the project structure or file responsibilities chang
 | File | Responsibility |
 |---|---|
 | `lib/build.gradle.kts` | Configures the Android library module, SDK levels, Java/Kotlin targets, NDK version, supported ABIs, CMake integration, dependencies, and consumer R8 rules. |
-| `lib/consumer-rules.pro` | Preserves JNI bridge methods, native exception metadata, and transport DTO members accessed from C++. |
+| `lib/consumer-rules.pro` | Preserves JNI bridge methods, native exception metadata, and transport DTO members accessed from C++, including the grouped resource-budget DTO. |
 | `lib/src/main/assets/third_party/taglib-notice.txt` | Packages the TagLib 2.3.2 MPL-1.1 attribution and source-availability notice with the Android library. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLib.kt` | Provides the public entry point for opening local files, filesystem paths, and supported Android URIs with immutable open options. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android descriptor and opaque native handle; serializes metadata reads, artwork enumeration/extraction, and closure; exposes detached audio-property, format, common-tag, and embedded-picture snapshots. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Defines immutable open options, resource profiles, and centralized provisional source, read, text, and artwork budgets. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Defines immutable open options, resource profiles, and the source, read, text, artwork, container, compression, and scan policy groups. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ResourceBudgets.kt` | Defines validated immutable container, compression, and scan budget groups with absolute ceilings. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the public exception hierarchy for source, parser, resource-limit, source-change, and cleanup failures. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioProperties.kt` | Defines the public immutable snapshot of common technical audio properties, including duration, bitrate, sample rate, and channel count. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Artwork.kt` | Defines public embedded-picture metadata, standardized picture categories, and a detached picture-byte snapshot with defensive array copies. |
@@ -48,7 +49,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/FileSourceResolver.kt` | Resolves `File`, filesystem paths represented as files, `file://`, and `content://` sources into parcel descriptors. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeExceptionMapper.kt` | Maps stable internal JNI error codes into the public Kotlin exception hierarchy. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter and converts native audio, artwork, and metadata transport snapshots into public Kotlin models. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/IoMetricsSnapshot.kt` | Defines the internal detached snapshot of native stream read and seek counters for tests and diagnostics. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/IoMetricsSnapshot.kt` | Defines the internal detached snapshot of stream, container, decompression, and artwork-transfer counters. |
 
 ## Internal Java JNI Contract
 
@@ -56,11 +57,12 @@ It must be updated whenever the project structure or file responsibilities chang
 |---|---|
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares package-private native entry points, loads the JNI library on demand, and exposes backend version, session, metadata, I/O metrics, and reserved mutation calls. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeErrorCode.java` | Defines stable numeric error codes exchanged between JNI and the Kotlin adapter. |
-| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagLibException.java` | Carries structured native error information, including code, operation, message, optional POSIX errno, and resource name. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagLibException.java` | Carries structured native error information, including code, operation, message, optional POSIX errno, resource name, and measured actual/maximum values. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeResourceBudgets.java` | Transports the immutable container, compression, and scan limits to JNI as flat primitive fields. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeAudioProperties.java` | Transports common technical audio measurements from JNI to the Kotlin adapter. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeFormatInfo.java` | Transports detected format, MIME type, capabilities, and present tag types from JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagSnapshot.java` | Transports common textual property keys, multivalue rows, and unsupported metadata as a detached snapshot. |
-| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeIoMetrics.java` | Transports per-session native stream read and seek counters for internal diagnostics and regression tests. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeIoMetrics.java` | Transports measured per-session stream, container, decompression, and artwork-transfer counters. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeArtworkInfo.java` | Transports detached embedded-picture metadata and byte counts from JNI without exposing native TagLib objects. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeArtwork.java` | Transports one embedded picture's detached byte array and normalized metadata from JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeWriteResult.java` | Transports properties that the future native TagLib mutation implementation cannot apply. |
@@ -70,22 +72,23 @@ It must be updated whenever the project structure or file responsibilities chang
 | File | Responsibility |
 |---|---|
 | `lib/src/main/cpp/CMakeLists.txt` | Configures the Android native library, retrieves the exact TagLib `v2.3.2` source revision, applies the checked ID3v2 decompression patch, the container structure budget patches, and the Ogg page traversal patch, adds the native compression-budget and container-budget implementations to TagLib, exposes upstream headers, and builds TagLib statically with C++ exceptions enabled. |
-| `lib/src/main/cpp/checked_fd_io_stream.h` | Declares the checked POSIX descriptor-backed implementation of TagLib's `IOStream` interface, including the known source-length bound, per-session cumulative scan budgets (`ScanBudgetLimits`), resource-limit status with the exhausted budget name, and per-session I/O counters. |
-| `lib/src/main/cpp/checked_fd_io_stream.cpp` | Implements positional reads/writes, checked seeking and truncation, block insertion/removal, EOF tracking, sticky I/O errors, single-read allocation limits, cumulative scan-byte/read-operation/seek-operation budgets, source-length-bounded read allocation, direct reads into `TagLib::ByteVector`, and I/O counters. |
-| `lib/src/main/cpp/taglib_android_compression_budget.h` | Declares the thread-local, parser-construction-scoped ID3v2 decompression budget and strict frame-expansion interface. |
-| `lib/src/main/cpp/taglib_android_compression_budget.cpp` | Implements bounded zlib expansion, per-frame and cumulative compressed-input/output limits, expansion-ratio checks, operation counting, and strict stream validation. |
-| `lib/src/main/cpp/taglib_android_container_budget.h` | Declares the session-scoped container structure budget (depth, per-level and total element limits) and the RAII scope installed during parser construction. |
-| `lib/src/main/cpp/taglib_android_container_budget.cpp` | Implements the thread-local container budget and the admission hooks consulted by the patched TagLib container parsers. |
+| `lib/src/main/cpp/checked_fd_io_stream.h` | Declares the checked POSIX descriptor-backed `IOStream`, configurable per-session scan budgets, measured resource-limit failures, and per-session I/O counters. |
+| `lib/src/main/cpp/checked_fd_io_stream.cpp` | Implements positional reads/writes, checked seeking and truncation, sticky I/O errors, single-read and cumulative scan budgets with measured failures, source-length-bounded allocation, and I/O counters. |
+| `lib/src/main/cpp/taglib_android_compression_budget.h` | Declares session-owned ID3v2 decompression budget state, a reference-based thread-local RAII scope, measured counters, and strict frame expansion. |
+| `lib/src/main/cpp/taglib_android_compression_budget.cpp` | Implements bounded zlib expansion, session-cumulative per-frame and total input/output limits, integer expansion-ratio checks, measured failures, and strict stream validation. |
+| `lib/src/main/cpp/taglib_android_container_budget.h` | Declares session-owned container structure state (depth, per-level and total elements), measured failures, and a reference-based RAII scope. |
+| `lib/src/main/cpp/taglib_android_container_budget.cpp` | Implements cumulative session container counters, sticky measured limit failures, and admission hooks consulted by patched TagLib parsers. |
 | `lib/src/main/cpp/apply_taglib_container_patch.cmake` | Applies the fail-closed container structure budget patches to the fetched TagLib 2.3.2 container parsers; aborts the build if upstream code differs. |
 | `lib/src/main/cpp/apply_taglib_scan_patch.cmake` | Applies the fail-closed Ogg page traversal budget patch to the fetched TagLib 2.3.2 page indexer; aborts the build if upstream code differs. |
 | `lib/src/main/cpp/apply_taglib_compression_patch.cmake` | Applies an idempotent, fail-closed source patch to the pinned TagLib 2.3.2 ID3v2 frame parser so decompression uses exact frame payload boundaries and the session budget. |
-| `lib/src/main/cpp/native_bridge.cpp` | Implements JNI error translation, UTF-8/UTF-16 conversion, descriptor duplication, controlled concrete-parser detection, session-scoped ID3v2 decompression-budget activation and error propagation, audio-stream parser admission, native session registration, metadata snapshots, source-change checks, and idempotent handle removal. Admitted parsers include MPEG, FLAC, Ogg Opus/Vorbis/FLAC/Speex, MP4, APE, MPC, ASF, WAV, AIFF, DSF, Shorten, TrueAudio, and WavPack. |
+| `lib/src/main/cpp/native_bridge.cpp` | Implements JNI policy transport and revalidation, session-owned budget state, scoped parser/metadata/artwork parsing, measured resource errors and metrics, parser admission, metadata snapshots, source-change checks, and handle removal. |
 
 ## Architecture Documentation
 
 | File | Responsibility |
 |---|---|
 | `docs/architecture/FILES.md` | Maintains this source-of-truth inventory of project files and their responsibilities. |
+| `docs/architecture/PHASE-4.4.5-MIGRATION.md` | Records constructor compatibility, the new grouped resource policies, nullable measured error values, and internal metrics changes introduced in phase 4.4.5. |
 
 ## Implemented Native Read Path
 
@@ -118,19 +121,15 @@ The public Kotlin session exposes read-only technical properties, detected forma
 
 ## Resource Policy Status
 
-`OpenOptions` captures immutable per-session settings. The provisional `SAFE_DEFAULTS` and `RELAXED` profiles centralize these currently implemented limits:
+`OpenOptions` captures one immutable policy per native session. `ResourceLimits` retains the original source, read, text, and artwork fields and appends three validated value objects: `ContainerLimits`, `CompressionLimits`, and `ScanLimits`. Kotlin validates every field and cross-field relationship; JNI reads the grouped DTO once and independently validates all values before signed-to-unsigned conversion.
 
-- Source file size, checked with `fstat()` before parser construction.
-- Maximum individual `CheckedFdIOStream` read request, checked before allocation.
-- Read allocation is additionally capped to the bytes remaining in the regular-file length bound; the stream reads directly into `TagLib::ByteVector` to avoid a second full-size temporary copy.
-- A native stream allocation failure is translated to the structured `RESOURCE_LIMIT` error with resource name `nativeAllocation`.
-- Maximum textual metadata snapshot size, text-field size, and text-field count, checked before data is copied through JNI.
-- Maximum embedded-picture count, maximum bytes per picture, and aggregate artwork bytes, checked against TagLib's normalized `PICTURE` complex-property result before picture bytes cross JNI.
-- ID3v2 compressed-frame input and output limits, a maximum expansion ratio, cumulative compressed-input and expanded-output budgets, and a decompression-operation ceiling. These provisional native limits are enforced during parser construction, before the expanded frame buffer is allocated.
+`SAFE_DEFAULTS` preserves the native defaults introduced by phases 4.4.2–4.4.4. `RELAXED` raises the limits without disabling any budget. Container and compression counters are owned by `NativeSession`; their thread-local RAII scopes only install a pointer to the owning state for each parser operation. Counters are cumulative for the entire session, the first failure is sticky, and nested scopes restore the previous pointer.
 
-The metadata/text and artwork budgets validate detached results after TagLib has parsed the source. They do not prevent allocations already performed internally by TagLib while parsing or constructing complex properties. The existing source-size and per-read limits remain separate parser-side defenses. The ID3v2 compressed-frame limits are enforced inside TagLib's frame parser; their provisional values are currently native constants and are not yet configurable through `OpenOptions`. Container-depth/item and scan budgets remain planned. All provisional numeric defaults require validation against a representative real and adversarial corpus before the 1.0 compatibility contract is frozen.
+The existing source-size, single-read, metadata/text, and artwork checks remain active. Scan limits are passed to `CheckedFdIOStream` and apply over the session lifetime. Container and compression scopes cover parser construction and the later audio-property, format-info, common-tag, and artwork paths that can trigger lazy parsing. Resource-limit errors preserve the exhausted resource name and carry measured actual/maximum values where available; the internal `-1` sentinel maps to Kotlin `null` when a value was not measured.
 
-The bridge currently accepts seekable regular-file descriptors. Non-regular and non-seekable sources are rejected rather than being passed to a parser that requires random access. A future source-spooling path may broaden this behavior.
+Internal metrics report stream bytes/read/seek calls, container elements and maximum depth, decompression operations and compressed/expanded byte totals, and artwork extractions/bytes transferred. These counters describe observed work only; they do not represent or bound TagLib's total heap usage. Metadata/text and artwork snapshot checks still occur after TagLib has parsed or materialized those structures, so they do not retroactively prevent all internal TagLib allocations. Numeric defaults remain provisional until phase 4.4.6 validates them against representative real and adversarial corpora.
+
+The bridge continues to accept seekable regular-file descriptors. Non-regular and non-seekable sources are rejected rather than passed to a parser that requires random access.
 
 ## Compressed Metadata Budgets (Phase 4.4.2)
 
@@ -142,9 +141,9 @@ The CMake configuration applies an idempotent, fail-closed patch to the fetched 
 - Routes decompression through the TagLib-Android budget helper.
 - Rejects a frame whose declared compressed payload is not fully available.
 
-The helper performs strict zlib expansion and enforces provisional limits of 64 MiB per compressed input, 64 MiB per expanded frame, a 64:1 expansion ratio, 64 MiB cumulative compressed input, 64 MiB cumulative expanded output, and 50,000 decompression operations per parser construction. The cumulative budget is thread-local and scoped to one parser construction, so concurrent opens do not share counters. Resource-limit failures become `RESOURCE_LIMIT`; malformed or incomplete compressed streams become `PARSER_INCOMPLETE`.
+The helper performs strict zlib expansion and enforces configurable provisional limits of 64 MiB per compressed input, 64 MiB per expanded frame, a 64:1 expansion ratio, 64 MiB cumulative compressed input, 64 MiB cumulative expanded output, and 50,000 decompression operations per session. The thread-local pointer is installed by a reference-based RAII scope, while cumulative counters are owned by the native session and survive later metadata and artwork operations. Concurrent sessions do not share counters. Resource-limit failures become `RESOURCE_LIMIT`; malformed or incomplete compressed streams become `PARSER_INCOMPLETE`.
 
-These limits currently apply to ID3v2 compressed frames wherever TagLib uses its ID3v2 frame parser, including supported containers that expose ID3v2 tags. They do not claim to bound the initial allocation of the complete ID3v2 tag read by TagLib. Public `OpenOptions` configuration and metrics integration remain assigned to phase 4.4.5. Adversarial corpus tests remain assigned to phase 4.4.6.
+These limits currently apply to ID3v2 compressed frames wherever TagLib uses its ID3v2 frame parser, including supported containers that expose ID3v2 tags. They do not claim to bound the initial allocation of the complete ID3v2 tag read by TagLib. The grouped compression limits are configurable through `OpenOptions`; internal metrics report decompression operations, compressed payload bytes handed to zlib, and actual expanded output bytes. Adversarial corpus tests remain assigned to phase 4.4.6.
 
 ## Scan and Traversal Budgets (Phase 4.4.4)
 
@@ -155,8 +154,8 @@ lifetime, not only while a parser is being constructed:
 - `maxScanReadOperations`: accepted `readBlock()` calls.
 - `maxScanSeekOperations`: accepted `seek()` calls.
 
-The provisional defaults are 1 GiB, 1,000,000 read operations, and 1,000,000 seek
-operations. TagLib's `File::find()` and `File::rfind()` traverse a source in 1 KiB
+The `SAFE_DEFAULTS` values are 1 GiB, 1,000,000 read operations, and 1,000,000 seek
+operations; `RELAXED` raises these to 4 GiB and 4,000,000 operations. TagLib's `File::find()` and `File::rfind()` traverse a source in 1 KiB
 blocks, so the operation ceilings are deliberately far above the byte ceiling
 divided by 1 KiB. A read that would exhaust the byte budget is rejected before its
 `ByteVector` is allocated, so an exhausted policy is never reported as a truncated
@@ -175,12 +174,27 @@ retained one heap object per traversed element without an upstream element
 ceiling. Each indexed page is counted against the session container budget
 (`containerBudgetCountTotal()` and `containerBudgetCheckLevel()`), so a multiplexed
 or hostile stream cannot grow an unbounded page list during parser construction.
-Outside parser construction no container budget is installed and the cumulative
-stream budgets remain the backstop.
+The same session-owned container state is installed around parser construction,
+audio properties, format information, common metadata snapshots, and artwork
+parsing. Counters are never reset between operations.
 
-These values are native constants. `OpenOptions` configuration and metrics
-exposure remain assigned to phase 4.4.5; adversarial corpus and regression tests
-remain assigned to phase 4.4.6.
+These values are configurable through `OpenOptions` and revalidated in JNI before conversion to native unsigned types. The stream retains cumulative counters and reports the actual attempted byte/operation value and configured maximum on exhaustion. Adversarial corpus and regression tests remain assigned to phase 4.4.6.
+
+## Resource Budget Integration (Phase 4.4.5)
+
+`ResourceLimits` appends three immutable groups: `ContainerLimits`, `CompressionLimits`, and `ScanLimits`. The existing eight source/text/artwork parameters retain their order and types. `SAFE_DEFAULTS` preserve the native defaults from phases 4.4.2–4.4.4; `RELAXED` raises ceilings without disabling any control. Kotlin validates all groups and cross-field relationships, and JNI independently validates every primitive before narrowing it into native unsigned fields.
+
+`NativeResourceBudgets` is the final `nativeOpen` argument. Its flat field order is container (depth, items per level, total items), compression (per-frame input, per-frame output, ratio, cumulative input, cumulative output, operations), then scan (bytes, read operations, seek operations). The container and compression state structs are moved into `NativeSession`; RAII scopes only install pointers to those states in thread-local hooks and restore the previous pointer on exit. Their counters and first failure remain sticky for the session. The scan counters remain in `CheckedFdIOStream` and use the same session lifetime.
+
+Instrumented parser work includes open-time parser construction, audio properties, format information, common metadata snapshots, artwork enumeration, and indexed artwork extraction. A later operation cannot reset an exhausted budget. Artwork-transfer metrics count successful indexed byte-array extractions, not metadata-only artwork enumeration.
+
+Resource-limit names are stable identifiers: `maxFileSizeBytes`, `maxSingleReadBytes`, `maxMetadataBytes`, `maxTextFieldBytes`, `maxTextFields`, `maxArtworkBytes`, `maxArtworkCount`, `maxTotalArtworkBytes`, `maxContainerDepth`, `maxContainerItemsPerLevel`, `maxTotalContainerItems`, `maxCompressedInputBytesPerFrame`, `maxExpandedBytesPerFrame`, `maxCompressionRatio`, `maxTotalCompressedInputBytes`, `maxTotalExpandedBytes`, `maxDecompressionOperations`, `maxScanBytes`, `maxScanReadOperations`, `maxScanSeekOperations`, and `nativeAllocation` / `nativeCompressionAllocation` where allocation failure has no reliable numeric measurement. `actualValue` and `maximumValue` are nullable in Kotlin; JNI uses `-1` only when a real measurement is unavailable.
+
+Internal metrics include stream bytes/read/seek counters; container elements and maximum observed depth; decompression operations, compressed payload bytes handed to zlib, and actual expanded output bytes; and artwork count/bytes transferred. These are operation counters, not a measurement of TagLib's total heap usage: allocations internal to TagLib outside the instrumented stream and decompressor are not fully observable or bounded by these metrics.
+
+`ResourceLimits` remains a Kotlin data class. Appending the three value objects changes its generated `copy()` and `componentN()` signatures; this is accepted before the 1.0 API compatibility contract is frozen.
+
+
 
 ## Planned Structure and Remaining Work
 
@@ -188,7 +202,7 @@ The following areas remain planned or incomplete:
 
 - Native working-copy creation in `noBackupFilesDir`, orphan cleanup, and safe publication.
 - Functional common metadata setters, unsupported-data removal, and `save()`; the JNI declarations are reserved but are not implemented or called.
-- Full `OpenOptions` / `ResourceLimits` configuration and metrics coverage for the compressed-metadata budgets, complex containers, and scan budgets; artwork budgets and the public read API were introduced in phase 4.4.1, while native ID3v2 compressed-frame enforcement was introduced in phase 4.4.2.
+- Adversarial regression coverage for all resource-budget domains (phase 4.4.6); the policy plumbing and internal metrics integration are implemented in phase 4.4.5.
 - Format-specific parser admission for Matroska, DSDIFF, and tracker modules (MOD, IT, S3M, XM), after bounded container/item handling and reliable signature detection are designed.
 - A stable diagnostic API for exposing resource-policy snapshots, if required by the public contract.
 - Automated native regression fixtures for malformed files, source mutation, and every supported format.

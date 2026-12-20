@@ -36,3 +36,8 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeArtwork {
     *;
 }
+
+# Preserve the grouped resource-budget DTO read by JNI.
+-keep class io.github.jub0h.taglib.android.internal.NativeResourceBudgets {
+    *;
+}

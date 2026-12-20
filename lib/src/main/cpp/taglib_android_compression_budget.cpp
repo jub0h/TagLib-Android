@@ -15,7 +15,9 @@ thread_local CompressionBudgetState *activeBudget = nullptr;
 void setResourceFailure(
         CompressionBudgetState &state,
         const char *resourceName,
-        const char *detail
+        const char *detail,
+        int64_t actual = -1,
+        int64_t maximum = -1
 ) {
     if (state.failure != CompressionFailure::None) {
         return;
@@ -23,6 +25,8 @@ void setResourceFailure(
     state.failure = CompressionFailure::ResourceLimit;
     state.resourceName = resourceName;
     state.detail = detail;
+    state.actualValue = actual;
+    state.maximumValue = maximum;
 }
 
 void setInvalidDataFailure(
@@ -39,12 +43,9 @@ void setInvalidDataFailure(
 } // namespace
 
 ScopedCompressionBudget::ScopedCompressionBudget(
-        CompressionBudgetLimits limits
-) noexcept
-        : state_{},
-          previous_(activeBudget) {
-    state_.limits = limits;
-    activeBudget = &state_;
+        CompressionBudgetState &state
+) noexcept : state_(&state), previous_(activeBudget) {
+    activeBudget = state_;
 }
 
 ScopedCompressionBudget::~ScopedCompressionBudget() {
@@ -52,19 +53,19 @@ ScopedCompressionBudget::~ScopedCompressionBudget() {
 }
 
 bool ScopedCompressionBudget::resourceLimitExceeded() const noexcept {
-    return state_.failure == CompressionFailure::ResourceLimit;
+    return state_->failure == CompressionFailure::ResourceLimit;
 }
 
 bool ScopedCompressionBudget::invalidData() const noexcept {
-    return state_.failure == CompressionFailure::InvalidData;
+    return state_->failure == CompressionFailure::InvalidData;
 }
 
 const char *ScopedCompressionBudget::resourceName() const noexcept {
-    return state_.resourceName.c_str();
+    return state_->resourceName.c_str();
 }
 
 const char *ScopedCompressionBudget::detail() const noexcept {
-    return state_.detail.c_str();
+    return state_->detail.c_str();
 }
 
 TagLib::ByteVector decompressId3Frame(
@@ -90,7 +91,8 @@ TagLib::ByteVector decompressId3Frame(
         setResourceFailure(
                 state,
                 "maxDecompressionOperations",
-                "ID3v2 metadata exceeded the decompression operation budget."
+                "ID3v2 metadata exceeded the decompression operation budget.",
+                static_cast<int64_t>(state.operations), static_cast<int64_t>(limits.maxDecompressionOperations)
         );
         return {};
     }
@@ -117,8 +119,9 @@ TagLib::ByteVector decompressId3Frame(
     if (inputBytes > limits.maxCompressedInputBytesPerFrame) {
         setResourceFailure(
                 state,
-                "maxCompressedInputBytes",
-                "An ID3v2 compressed frame exceeded its compressed-input limit."
+                "maxCompressedInputBytesPerFrame",
+                "An ID3v2 compressed frame exceeded its compressed-input limit.",
+                static_cast<int64_t>(inputBytes), static_cast<int64_t>(limits.maxCompressedInputBytesPerFrame)
         );
         return {};
     }
@@ -131,7 +134,8 @@ TagLib::ByteVector decompressId3Frame(
         setResourceFailure(
                 state,
                 "maxTotalCompressedInputBytes",
-                "ID3v2 metadata exceeded the cumulative compressed-input budget."
+                "ID3v2 metadata exceeded the cumulative compressed-input budget.",
+                static_cast<int64_t>(state.compressedInputBytes + inputBytes), static_cast<int64_t>(limits.maxTotalCompressedInputBytes)
         );
         return {};
     }
@@ -140,8 +144,9 @@ TagLib::ByteVector decompressId3Frame(
             || expectedOutputBytes > std::numeric_limits<unsigned int>::max()) {
         setResourceFailure(
                 state,
-                "maxCompressedOutputBytes",
-                "An ID3v2 compressed frame exceeded its expanded-output limit."
+                "maxExpandedBytesPerFrame",
+                "An ID3v2 compressed frame exceeded its expanded-output limit.",
+                static_cast<int64_t>(expectedOutputBytes), static_cast<int64_t>(limits.maxExpandedBytesPerFrame)
         );
         return {};
     }
@@ -153,8 +158,9 @@ TagLib::ByteVector decompressId3Frame(
             )) {
         setResourceFailure(
                 state,
-                "maxTotalCompressedOutputBytes",
-                "ID3v2 metadata exceeded the cumulative expanded-output budget."
+                "maxTotalExpandedBytes",
+                "ID3v2 metadata exceeded the cumulative expanded-output budget.",
+                static_cast<int64_t>(state.expandedOutputBytes + expectedOutputBytes), static_cast<int64_t>(limits.maxTotalExpandedBytes)
         );
         return {};
     }
@@ -167,7 +173,8 @@ TagLib::ByteVector decompressId3Frame(
         setResourceFailure(
                 state,
                 "maxCompressionRatio",
-                "An ID3v2 compressed frame exceeded the permitted expansion ratio."
+                "An ID3v2 compressed frame exceeded the permitted expansion ratio.",
+                static_cast<int64_t>(expectedOutputBytes / inputBytes + (expectedOutputBytes % inputBytes != 0ULL ? 1ULL : 0ULL)), static_cast<int64_t>(limits.maxCompressionRatio)
         );
         return {};
     }
@@ -175,14 +182,12 @@ TagLib::ByteVector decompressId3Frame(
     if (inputBytes > std::numeric_limits<uInt>::max()) {
         setResourceFailure(
                 state,
-                "maxCompressedInputBytes",
-                "An ID3v2 compressed frame exceeds zlib's supported input length."
+                "maxCompressedInputBytesPerFrame",
+                "An ID3v2 compressed frame exceeds zlib's supported input length.",
+                static_cast<int64_t>(inputBytes), static_cast<int64_t>(std::numeric_limits<uInt>::max())
         );
         return {};
     }
-
-    state.compressedInputBytes += inputBytes;
-    state.expandedOutputBytes += expectedOutputBytes;
 
     TagLib::ByteVector output;
     try {
@@ -222,8 +227,11 @@ TagLib::ByteVector decompressId3Frame(
     stream.next_out = reinterpret_cast<Bytef *>(output.data());
     stream.avail_out = static_cast<uInt>(expectedOutputBytes);
 
+    // Count the bounded frame payload when it is actually handed to zlib.
+    state.compressedInputBytes += inputBytes;
     const int inflateResult = inflate(&stream, Z_FINISH);
     const uint64_t actualOutputBytes = static_cast<uint64_t>(stream.total_out);
+    state.expandedOutputBytes += actualOutputBytes;
     (void) inflateEnd(&stream);
 
     if (inflateResult == Z_MEM_ERROR) {

@@ -13,8 +13,12 @@ import io.github.jub0h.taglib.android.TagLibUnsupportedFormatException
  */
 internal object NativeExceptionMapper {
 
-    fun toPublic(cause: NativeTagLibException): TagLibException {
+    fun toPublic(cause: NativeTagLibException): Exception {
         return when (cause.code) {
+            NativeErrorCode.INVALID_ARGUMENT -> IllegalArgumentException(
+                cause.message ?: "The native resource configuration is invalid.", cause
+            )
+
             NativeErrorCode.UNSUPPORTED_FORMAT ->
                 TagLibUnsupportedFormatException(cause.message ?: "Unsupported audio format.", cause)
 
@@ -26,7 +30,9 @@ internal object NativeExceptionMapper {
                 TagLibResourceLimitException(
                     resource = cause.resourceName ?: "unknown",
                     message = cause.message ?: "A configured resource limit was exceeded.",
-                    cause = cause
+                    cause = cause,
+                    actualValue = cause.actualValue.takeIf { it >= 0L },
+                    maximumValue = cause.maximumValue.takeIf { it >= 0L }
                 )
 
             NativeErrorCode.SOURCE_CHANGED ->

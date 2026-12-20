@@ -44,7 +44,8 @@ final class NativeBridge {
             int maxTextFields,
             long maxArtworkBytes,
             int maxArtworkCount,
-            long maxTotalArtworkBytes
+            long maxTotalArtworkBytes,
+            NativeResourceBudgets resourceBudgets
     ) throws NativeTagLibException;
 
     static native NativeAudioProperties nativeGetAudioProperties(
