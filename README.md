@@ -155,6 +155,23 @@ process failure after the first write can leave the destination partially modifi
 reached. The Working Copy remains available while the session stays open; a retry
 is accepted only when the destination still passes the source/version preflight.
 
+The no-argument `publish()` uses `PublishMode.VERIFIED` for content URIs. It hashes
+the saved Working Copy with SHA-256 using a fixed-size buffer, closes the writable
+provider descriptor after publication, then reopens the URI for reading and compares
+the complete byte count and digest. `TagPublicationResult.isVerified` is true only
+when this read-back matches. If the provider does not allow read-back, publication
+is still reported as completed but `isVerificationRequested` is true and
+`isVerified` is false; inspect the `PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_*`
+status rather than treating it as verified. A mismatch throws
+`TagLibPublishException` with reason `CONTENT_VERIFY_FAILED` and
+`destinationMayBeModified = true`.
+
+Applications that deliberately prefer the previous lower-overhead behavior can
+call `publish(PublishMode.FAST)`. FAST retains the native provider capability,
+write, truncation, synchronization, and final-size checks but skips the SHA-256
+read-back. Neither mode makes content URI publication atomic or guarantees that
+the provider has durably committed bytes beyond the guarantees it exposes.
+
 * **API 24–28:** Uses the standard permission model (system-picker URI grants or the
   permissions applicable to the source). A denied write is reported as a permission
   failure; no recoverable IntentSender flow exists on these versions.

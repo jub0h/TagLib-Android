@@ -32,7 +32,8 @@ internal object NativeExceptionMapper {
                 TagLibPublishException(
                     cause.message ?: "The content provider returned a read-only destination.",
                     destinationMayBeModified = false,
-                    cause = cause
+                    cause = cause,
+                    reason = TagLibPublishException.Reason.PROVIDER_REJECTED
                 )
             } else if (
                 cause.operation == "setProperties" ||
@@ -80,7 +81,12 @@ internal object NativeExceptionMapper {
                 TagLibPublishException(
                     cause.message ?: "The content destination could not be published.",
                     cause.destinationMayBeModified,
-                    cause
+                    cause,
+                    if (cause.destinationMayBeModified) {
+                        TagLibPublishException.Reason.PARTIAL_WRITE
+                    } else {
+                        TagLibPublishException.Reason.PROVIDER_REJECTED
+                    }
                 )
             } else {
                 TagLibException(
@@ -92,7 +98,12 @@ internal object NativeExceptionMapper {
                 TagLibPublishException(
                     cause.message ?: "The content destination ran out of storage during publication.",
                     cause.destinationMayBeModified,
-                    cause
+                    cause,
+                    if (cause.destinationMayBeModified) {
+                        TagLibPublishException.Reason.PARTIAL_WRITE
+                    } else {
+                        TagLibPublishException.Reason.PROVIDER_REJECTED
+                    }
                 )
             } else {
                 TagLibResourceLimitException(
@@ -108,7 +119,8 @@ internal object NativeExceptionMapper {
                 TagLibPublishException(
                     cause.message ?: "Permission was denied during content publication.",
                     destinationMayBeModified = true,
-                    cause = cause
+                    cause = cause,
+                    reason = TagLibPublishException.Reason.PARTIAL_WRITE
                 )
             } else {
                 io.github.jub0h.taglib.android.TagLibPermissionException(

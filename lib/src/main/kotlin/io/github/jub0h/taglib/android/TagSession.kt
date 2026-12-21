@@ -1,6 +1,9 @@
 package io.github.jub0h.taglib.android
 
 import android.os.ParcelFileDescriptor
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import io.github.jub0h.taglib.android.internal.ContentUriPublicationTarget
 import io.github.jub0h.taglib.android.internal.IoMetricsSnapshot
 import io.github.jub0h.taglib.android.internal.LocalPublicationTarget
@@ -8,6 +11,7 @@ import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
 import io.github.jub0h.taglib.android.internal.WorkingCopy
 import java.io.Closeable
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.LinkedHashMap
 import java.util.UUID
 
@@ -128,12 +132,19 @@ class TagSession internal constructor(
 
     /**
      * Publishes a previously saved Working Copy to its original destination.
-     * Local File/path destinations use atomic replacement. Content URI
-     * destinations use provider-backed sequential writes and are not atomic.
-     * Call [save] before this method.
+     * The no-argument overload uses VERIFIED mode for content URI destinations.
+     * Local destinations retain their existing atomic publication behavior.
      */
     @Throws(TagLibException::class)
-    fun publish(): TagPublicationResult {
+    fun publish(): TagPublicationResult = publish(PublishMode.VERIFIED)
+
+    /**
+     * Publishes the saved Working Copy. [mode] controls post-publication
+     * read-back verification for content URI destinations; local publication
+     * retains its existing atomic replacement and durability checks.
+     */
+    @Throws(TagLibException::class)
+    fun publish(mode: PublishMode): TagPublicationResult {
         return withNativeSession { handle ->
             check(workingCopy != null) {
                 "Publication requires a Context-backed Working Copy."
@@ -152,19 +163,18 @@ class TagSession internal constructor(
                     )
                 }
                 contentUriPublicationTarget != null -> {
+                    val expectedDigest = if (mode == PublishMode.VERIFIED) {
+                        digestWorkingCopy()
+                    } else {
+                        null
+                    }
                     val descriptor = contentUriPublicationTarget.openWritableDescriptor()
                     var primaryFailure: Throwable? = null
+                    var nativeStatus: Int? = null
                     try {
-                        val nativeStatus = NativeSessionAdapter.publishContentUri(
+                        nativeStatus = NativeSessionAdapter.publishContentUri(
                             handle,
                             descriptor.fd
-                        )
-                        TagPublicationResult(
-                            if (nativeStatus == 0) {
-                                TagPublicationResult.Status.PUBLISHED_CONTENT_URI_DURABLE
-                            } else {
-                                TagPublicationResult.Status.PUBLISHED_CONTENT_URI_DURABILITY_UNCONFIRMED
-                            }
                         )
                     } catch (failure: Throwable) {
                         primaryFailure = failure
@@ -179,9 +189,56 @@ class TagSession internal constructor(
                                 throw TagLibPublishException(
                                     "Content publication completed, but its provider descriptor could not be closed.",
                                     destinationMayBeModified = true,
-                                    cause = cleanupFailure
+                                    cause = cleanupFailure,
+                                    reason = if (mode == PublishMode.VERIFIED) {
+                                        TagLibPublishException.Reason.CONTENT_VERIFICATION_UNAVAILABLE
+                                    } else {
+                                        TagLibPublishException.Reason.PROVIDER_REJECTED
+                                    }
                                 )
                             }
+                        }
+                    }
+
+                    val durable = nativeStatus == 0
+                    if (mode == PublishMode.FAST) {
+                        TagPublicationResult(
+                            if (durable) {
+                                TagPublicationResult.Status.PUBLISHED_CONTENT_URI_DURABLE
+                            } else {
+                                TagPublicationResult.Status.PUBLISHED_CONTENT_URI_DURABILITY_UNCONFIRMED
+                            }
+                        )
+                    } else {
+                        val expected = requireNotNull(expectedDigest)
+                        when (contentUriPublicationTarget.verifyReadable(
+                            expected.size,
+                            expected.sha256
+                        )) {
+                            ContentUriPublicationTarget.VerificationResult.VERIFIED ->
+                                TagPublicationResult(
+                                    if (durable) {
+                                        TagPublicationResult.Status.PUBLISHED_CONTENT_URI_VERIFIED_DURABLE
+                                    } else {
+                                        TagPublicationResult.Status.PUBLISHED_CONTENT_URI_VERIFIED_DURABILITY_UNCONFIRMED
+                                    }
+                                )
+
+                            ContentUriPublicationTarget.VerificationResult.UNAVAILABLE ->
+                                TagPublicationResult(
+                                    if (durable) {
+                                        TagPublicationResult.Status.PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABLE
+                                    } else {
+                                        TagPublicationResult.Status.PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABILITY_UNCONFIRMED
+                                    }
+                                )
+
+                            ContentUriPublicationTarget.VerificationResult.MISMATCH ->
+                                throw TagLibPublishException(
+                                    "The content provider's read-back did not match the saved Working Copy.",
+                                    destinationMayBeModified = true,
+                                    reason = TagLibPublishException.Reason.CONTENT_VERIFY_FAILED
+                                )
                         }
                     }
                 }
@@ -191,6 +248,68 @@ class TagSession internal constructor(
             }
         }
     }
+
+    private fun digestWorkingCopy(): WorkingCopyDigest {
+        val descriptor = requireNotNull(workingCopy).parcelFileDescriptor.fileDescriptor
+        try {
+            val status = Os.fstat(descriptor)
+            if (!OsConstants.S_ISREG(status.st_mode) || status.st_size < 0L) {
+                throw IOException("The saved Working Copy is not a regular file.")
+            }
+
+            val digest = MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(64 * 1024)
+            var offset = 0L
+            while (offset < status.st_size) {
+                val requested = minOf(buffer.size.toLong(), status.st_size - offset).toInt()
+                val count = preadWorkingCopy(descriptor, buffer, requested, offset)
+                if (count <= 0) {
+                    throw IOException("The Working Copy ended before its recorded size.")
+                }
+                digest.update(buffer, 0, count)
+                offset += count.toLong()
+            }
+            val finalStatus = Os.fstat(descriptor)
+            if (status.st_dev != finalStatus.st_dev ||
+                status.st_ino != finalStatus.st_ino ||
+                status.st_size != finalStatus.st_size ||
+                status.st_mtime != finalStatus.st_mtime ||
+                status.st_ctime != finalStatus.st_ctime
+            ) {
+                throw IOException("The Working Copy changed while its digest was calculated.")
+            }
+            return WorkingCopyDigest(status.st_size, digest.digest())
+        } catch (cause: Exception) {
+            throw TagLibPublishException(
+                "Unable to calculate the saved Working Copy digest before publication.",
+                destinationMayBeModified = false,
+                cause = cause,
+                reason = TagLibPublishException.Reason.CONTENT_VERIFICATION_UNAVAILABLE
+            )
+        }
+    }
+
+    private fun preadWorkingCopy(
+        descriptor: java.io.FileDescriptor,
+        buffer: ByteArray,
+        requested: Int,
+        offset: Long
+    ): Int {
+        while (true) {
+            try {
+                return Os.pread(descriptor, buffer, 0, requested, offset)
+            } catch (cause: ErrnoException) {
+                if (cause.errno != OsConstants.EINTR) {
+                    throw cause
+                }
+            }
+        }
+    }
+
+    private data class WorkingCopyDigest(
+        val size: Long,
+        val sha256: ByteArray
+    )
 
     /**
      * Returns metadata for all embedded pictures without exposing their bytes.

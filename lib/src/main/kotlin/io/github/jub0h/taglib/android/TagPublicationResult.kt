@@ -1,6 +1,6 @@
 package io.github.jub0h.taglib.android
 
-/** Describes the visibility and durability outcome of a completed publication. */
+/** Describes the visibility, verification, and durability outcome of a completed publication. */
 data class TagPublicationResult(
     val status: Status
 ) {
@@ -11,11 +11,23 @@ data class TagPublicationResult(
         /** A local replacement is visible, but parent-directory durability was not confirmed. */
         PUBLISHED_DURABILITY_UNCONFIRMED,
 
-        /** A content URI was written and synchronized by the provider descriptor. */
+        /** A content URI was written and synchronized by the provider descriptor (FAST mode). */
         PUBLISHED_CONTENT_URI_DURABLE,
 
-        /** A content URI was written, but provider-level durability was not confirmed. */
-        PUBLISHED_CONTENT_URI_DURABILITY_UNCONFIRMED
+        /** A content URI was written, but provider-level durability was not confirmed (FAST mode). */
+        PUBLISHED_CONTENT_URI_DURABILITY_UNCONFIRMED,
+
+        /** A content URI was reopened and its complete content was verified; durability was confirmed. */
+        PUBLISHED_CONTENT_URI_VERIFIED_DURABLE,
+
+        /** A content URI was reopened and its complete content was verified; durability was not confirmed. */
+        PUBLISHED_CONTENT_URI_VERIFIED_DURABILITY_UNCONFIRMED,
+
+        /** Publication completed, but the provider did not permit read-back verification; durability was confirmed. */
+        PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABLE,
+
+        /** Publication completed, but read-back verification or durability could not be confirmed. */
+        PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABILITY_UNCONFIRMED
     }
 
     val isPublished: Boolean
@@ -25,7 +37,20 @@ data class TagPublicationResult(
         get() = status == Status.PUBLISHED_DURABLE ||
                 status == Status.PUBLISHED_DURABILITY_UNCONFIRMED
 
+    /** True only when a post-publication read-back matched the saved Working Copy. */
+    val isVerified: Boolean
+        get() = status == Status.PUBLISHED_CONTENT_URI_VERIFIED_DURABLE ||
+                status == Status.PUBLISHED_CONTENT_URI_VERIFIED_DURABILITY_UNCONFIRMED
+
+    /** True when VERIFIED mode was requested, even if the provider denied read-back access. */
+    val isVerificationRequested: Boolean
+        get() = isVerified ||
+                status == Status.PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABLE ||
+                status == Status.PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABILITY_UNCONFIRMED
+
     val isDurabilityConfirmed: Boolean
         get() = status == Status.PUBLISHED_DURABLE ||
-                status == Status.PUBLISHED_CONTENT_URI_DURABLE
+                status == Status.PUBLISHED_CONTENT_URI_DURABLE ||
+                status == Status.PUBLISHED_CONTENT_URI_VERIFIED_DURABLE ||
+                status == Status.PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABLE
 }

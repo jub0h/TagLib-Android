@@ -105,5 +105,16 @@ class TagLibWritePermissionException @JvmOverloads constructor(
 class TagLibPublishException @JvmOverloads constructor(
     message: String,
     val destinationMayBeModified: Boolean,
-    cause: Throwable? = null
-) : TagLibException(message, cause)
+    cause: Throwable? = null,
+    val reason: Reason = Reason.UNKNOWN
+) : TagLibException(message, cause) {
+    /** Stable category describing why publication or its verification failed. */
+    enum class Reason {
+        UNKNOWN,
+        CONTENT_VERIFY_FAILED,
+        CONTENT_VERIFICATION_UNAVAILABLE,
+        PARTIAL_WRITE,
+        PROVIDER_REJECTED,
+        SOURCE_CHANGED
+    }
+}
