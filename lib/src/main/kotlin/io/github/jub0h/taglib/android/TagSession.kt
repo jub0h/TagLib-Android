@@ -3,12 +3,13 @@ package io.github.jub0h.taglib.android
 import android.os.ParcelFileDescriptor
 import io.github.jub0h.taglib.android.internal.IoMetricsSnapshot
 import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
+import io.github.jub0h.taglib.android.internal.WorkingCopy
 import java.io.Closeable
-import java.io.File
 import java.io.IOException
 
 /**
- * Represents an opened audio source and its native TagLib parser.
+ * Represents an opened audio source, its native TagLib parser, and an
+ * optional private working copy created for Context-based openings.
  *
  * Every operation is serialized with close(). Native code additionally
  * protects the opaque handle against calls that race with handle removal.
@@ -17,7 +18,7 @@ import java.io.IOException
 class TagSession internal constructor(
     private val parcelFileDescriptor: ParcelFileDescriptor,
     options: OpenOptions,
-    internal val workingDirectory: File?
+    internal val workingCopy: WorkingCopy?
 ) : Closeable {
 
     private val lock = Any()
@@ -36,7 +37,12 @@ class TagSession internal constructor(
         } catch (failure: Throwable) {
             try {
                 parcelFileDescriptor.close()
-            } catch (cleanupFailure: IOException) {
+            } catch (cleanupFailure: Throwable) {
+                failure.addSuppressed(cleanupFailure)
+            }
+            try {
+                workingCopy?.close()
+            } catch (cleanupFailure: Throwable) {
                 failure.addSuppressed(cleanupFailure)
             }
             throw failure
@@ -58,7 +64,8 @@ class TagSession internal constructor(
 
     /**
      * Returns the detected format and the capabilities currently implemented
-     * for this read-only session.
+     * for this session. Metadata operations still read the original source;
+     * the private working copy is reserved for the subsequent write phase.
      */
     @get:Throws(TagLibException::class)
     val formatInfo: AudioFormatInfo
@@ -130,10 +137,10 @@ class TagSession internal constructor(
     }
 
     /**
-     * Closes the parser, native stream, duplicated descriptor, and Android
-     * descriptor. Repeated calls have no effect.
+     * Closes the parser and source descriptor, then removes and releases the
+     * session's private working copy. Repeated calls have no effect.
      *
-     * @throws IOException If native or Android resource cleanup fails.
+     * @throws IOException If native, Android, or working-copy cleanup fails.
      */
     @Throws(IOException::class)
     override fun close() {
@@ -153,9 +160,23 @@ class TagSession internal constructor(
 
             try {
                 parcelFileDescriptor.close()
-            } catch (cause: IOException) {
+            } catch (cause: Throwable) {
                 val cleanupFailure = TagLibCleanupException(
                     "Failed to close the Android source descriptor.",
+                    cause
+                )
+                if (failure == null) {
+                    failure = cleanupFailure
+                } else {
+                    failure.addSuppressed(cleanupFailure)
+                }
+            }
+
+            try {
+                workingCopy?.close()
+            } catch (cause: Throwable) {
+                val cleanupFailure = TagLibCleanupException(
+                    "Failed to remove or release the private working copy.",
                     cause
                 )
                 if (failure == null) {

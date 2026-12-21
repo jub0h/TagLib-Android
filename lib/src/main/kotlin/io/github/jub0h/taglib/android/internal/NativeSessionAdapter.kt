@@ -1,5 +1,6 @@
 package io.github.jub0h.taglib.android.internal
 
+import android.system.ErrnoException
 import io.github.jub0h.taglib.android.AudioCapability
 import io.github.jub0h.taglib.android.AudioFormat
 import io.github.jub0h.taglib.android.AudioFormatInfo
@@ -7,8 +8,8 @@ import io.github.jub0h.taglib.android.AudioProperties
 import io.github.jub0h.taglib.android.AudioTagType
 import io.github.jub0h.taglib.android.ArtworkInfo
 import io.github.jub0h.taglib.android.EmbeddedPicture
-import io.github.jub0h.taglib.android.PictureType
 import io.github.jub0h.taglib.android.OpenOptions
+import io.github.jub0h.taglib.android.PictureType
 import java.util.Collections
 import java.util.LinkedHashMap
 
@@ -17,6 +18,22 @@ import java.util.LinkedHashMap
  * Java bridge classes and transport DTOs remain inaccessible to consumers.
  */
 internal object NativeSessionAdapter {
+
+    fun lockFile(fileDescriptor: Int, nonBlocking: Boolean) {
+        NativeBridge.ensureLoaded()
+        val error = NativeBridge.nativeLockFile(fileDescriptor, nonBlocking)
+        if (error != 0) {
+            throw ErrnoException("flock", error)
+        }
+    }
+
+    fun unlockFile(fileDescriptor: Int) {
+        NativeBridge.ensureLoaded()
+        val error = NativeBridge.nativeUnlockFile(fileDescriptor)
+        if (error != 0) {
+            throw ErrnoException("flock", error)
+        }
+    }
 
     fun open(fileDescriptor: Int, options: OpenOptions): Long {
         return translate {

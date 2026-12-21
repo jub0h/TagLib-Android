@@ -34,6 +34,15 @@ final class NativeBridge {
 
     static native String nativeGetBackendVersion();
 
+    static native int nativeLockFile(
+            int fileDescriptor,
+            boolean nonBlocking
+    );
+
+    static native int nativeUnlockFile(
+            int fileDescriptor
+    );
+
     static native long nativeOpen(
             int fileDescriptor,
             boolean readOnly,

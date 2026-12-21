@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import io.github.jub0h.taglib.android.internal.FileSourceResolver
+import io.github.jub0h.taglib.android.internal.WorkingCopyManager
 import java.io.File
 
 /**
@@ -36,14 +37,14 @@ object TagLib {
      * Opens a local file for read access and associates the session with the
      * application's private working directory for future editing operations.
      *
-     * The directory is resolved but is not created by this method. The source
-     * remains read-only; working-copy creation is handled by a later phase.
+     * A private working copy is created for the session. The original source
+     * remains read-only and is never modified by this opening operation.
      *
      * @param context Context used to resolve application-private storage.
      * @param file The source file.
      * @param options Immutable resource policy captured by the session.
-     * @return An open session that owns the source descriptor and private
-     * working-directory location.
+     * @return An open session that owns the source descriptor and its private
+     * working copy.
      * @throws TagLibException If the source cannot be opened or parsed.
      */
     @JvmStatic
@@ -82,11 +83,8 @@ object TagLib {
 
     /**
      * Opens a local filesystem path for read access and associates the session
-     * with the application's private working directory for future editing
-     * operations.
-     *
-     * The directory is resolved but is not created by this method. The source
-     * remains read-only; working-copy creation is handled by a later phase.
+     * with a private working copy for future editing operations. The original
+     * source remains read-only and is never modified by this opening operation.
      *
      * @param context Context used to resolve application-private storage.
      * @param path The filesystem path.
@@ -118,7 +116,7 @@ object TagLib {
      * @param context Context used to resolve the URI and application-private storage.
      * @param uri The Android URI identifying the source.
      * @param options Immutable resource policy captured by the session.
-     * @return An open session.
+     * @return An open session that owns the source descriptor and private working copy.
      */
     @JvmStatic
     @JvmOverloads
@@ -138,6 +136,23 @@ object TagLib {
         options: OpenOptions,
         workingDirectory: File? = null
     ): TagSession {
-        return TagSession(descriptor, options, workingDirectory)
+        val workingCopy = try {
+            workingDirectory?.let { directory ->
+                WorkingCopyManager.create(
+                    source = descriptor,
+                    workingDirectory = directory,
+                    maxFileSizeBytes = options.resourceLimits.maxFileSizeBytes
+                )
+            }
+        } catch (failure: Throwable) {
+            try {
+                descriptor.close()
+            } catch (cleanupFailure: Throwable) {
+                failure.addSuppressed(cleanupFailure)
+            }
+            throw failure
+        }
+
+        return TagSession(descriptor, options, workingCopy)
     }
 }

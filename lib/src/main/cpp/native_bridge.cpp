@@ -12,6 +12,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <unordered_map>
 #include <utility>
@@ -1469,6 +1470,54 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetBackendVersio
     }
 
     return environment->NewStringUTF(version);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeLockFile(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jint fileDescriptor,
+        jboolean nonBlocking
+) {
+    (void) environment;
+    (void) bridgeClass;
+
+    if (fileDescriptor < 0) {
+        return EBADF;
+    }
+
+    int operation = LOCK_EX;
+    if (nonBlocking == JNI_TRUE) {
+        operation |= LOCK_NB;
+    }
+
+    int result;
+    do {
+        result = ::flock(fileDescriptor, operation);
+    } while (result != 0 && errno == EINTR);
+
+    return result == 0 ? 0 : errno;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeUnlockFile(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jint fileDescriptor
+) {
+    (void) environment;
+    (void) bridgeClass;
+
+    if (fileDescriptor < 0) {
+        return EBADF;
+    }
+
+    int result;
+    do {
+        result = ::flock(fileDescriptor, LOCK_UN);
+    } while (result != 0 && errno == EINTR);
+
+    return result == 0 ? 0 : errno;
 }
 
 extern "C" JNIEXPORT jlong JNICALL
