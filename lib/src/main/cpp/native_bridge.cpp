@@ -2122,12 +2122,6 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
         throw NativeFailure(kWriteFailed, "publishContentUri",
                 "Unable to inspect the saved working copy.", error);
     }
-    if (destinationBeforeWrite.st_dev == workingStatus.st_dev
-            && destinationBeforeWrite.st_ino == workingStatus.st_ino) {
-        throw NativeFailure(kInvalidArgument, "publishContentUri",
-                "The content provider returned the session's private Working Copy instead of the original destination.");
-    }
-
     int syncResult;
     do { syncResult = ::fsync(stream_->descriptor()); }
     while (syncResult != 0 && errno == EINTR);
@@ -2143,6 +2137,12 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
         throw NativeFailure(writeFailureCode(error), "publishContentUri",
                 "Unable to verify the content destination immediately before writing.", error);
     }
+    if (destinationBeforeWrite.st_dev == workingStatus.st_dev
+            && destinationBeforeWrite.st_ino == workingStatus.st_ino) {
+        throw NativeFailure(kInvalidArgument, "publishContentUri",
+                "The content provider returned the session's private Working Copy instead of the original destination.");
+    }
+
     if (destinationBeforeWrite.st_size != preWriteStatus.st_size
             || destinationBeforeWrite.st_dev != preWriteStatus.st_dev
             || destinationBeforeWrite.st_ino != preWriteStatus.st_ino
