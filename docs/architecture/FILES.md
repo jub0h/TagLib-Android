@@ -37,27 +37,27 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/consumer-rules.pro` | Preserves JNI bridge methods, native exception metadata, and transport DTO members accessed from C++, including the grouped resource-budget DTO. |
 | `lib/src/main/assets/third_party/taglib-notice.txt` | Packages the TagLib 2.3.2 MPL-1.1 attribution and source-availability notice with the Android library. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLib.kt` | Provides the public entry point for opening local files, filesystem paths, and supported Android URIs with immutable open options; Context-based overloads create a private session working copy while keeping the original source read-only. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android source descriptor, opaque native handle, and optional private working copy; serializes metadata reads, artwork enumeration/extraction, and closure; releases the working copy when the session closes. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android source descriptor, opaque native handle, and optional private working copy; passes both descriptors to JNI so Context-backed sessions parse the working copy while retaining the original for change checks; serializes reads and closure. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Defines immutable open options, resource profiles, and the source, read, text, artwork, container, compression, and scan policy groups. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ResourceBudgets.kt` | Defines validated immutable container, compression, and scan budget groups with absolute ceilings. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the public exception hierarchy for source, parser, resource-limit, source-change, and cleanup failures. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioProperties.kt` | Defines the public immutable snapshot of common technical audio properties, including duration, bitrate, sample rate, and channel count. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Artwork.kt` | Defines public embedded-picture metadata, standardized picture categories, and a detached picture-byte snapshot with defensive array copies. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, capability, and tag-family identifiers, together with an immutable format information snapshot. The format identifiers include the currently admitted DSF, Musepack, Ogg Speex, Shorten, TrueAudio, and WavPack families. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Defines the common metadata read/write contract. Mutation methods remain unconnected until writable native sessions and metadata mutation are implemented. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Defines the common metadata read/write contract. Mutation methods remain unconnected until the metadata mutation phase is implemented. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteResult.kt` | Defines the immutable result intended for common metadata write operations. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/FileSourceResolver.kt` | Resolves `File`, filesystem paths represented as files, `file://`, and `content://` sources into parcel descriptors, and resolves the application-private working-directory path without retaining a Context. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/WorkingCopyManager.kt` | Creates exclusive private working-copy files, validates directory and source identity, checks available storage and source-size budgets, copies and verifies content with a fixed buffer, synchronizes the copy, and acquires its exclusive advisory lock. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/WorkingCopy.kt` | Owns a session working-copy descriptor and lock; safely removes only the original file identity it created and releases the descriptor on session close. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeExceptionMapper.kt` | Maps stable internal JNI error codes into the public Kotlin exception hierarchy. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter, exposes checked advisory file-lock operations, and converts native audio, artwork, and metadata transport snapshots into public Kotlin models. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter, passes the original and optional working-copy descriptors with the resource policy, exposes checked advisory file-lock operations, and converts native snapshots into public Kotlin models. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/IoMetricsSnapshot.kt` | Defines the internal detached snapshot of stream, container, decompression, and artwork-transfer counters. |
 
 ## Internal Java JNI Contract
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares package-private native entry points, loads the JNI library on demand, and exposes backend version, advisory file-lock operations, session, metadata, I/O metrics, and reserved mutation calls. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares package-private native entry points, loads the JNI library on demand, and exposes backend version, advisory file-lock operations, separate source and working-copy descriptor session opening, metadata, I/O metrics, and reserved mutation calls. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeErrorCode.java` | Defines stable numeric error codes exchanged between JNI and the Kotlin adapter. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagLibException.java` | Carries structured native error information, including code, operation, message, optional POSIX errno, resource name, and measured actual/maximum values. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeResourceBudgets.java` | Transports the immutable container, compression, and scan limits to JNI as flat primitive fields. |
@@ -83,7 +83,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/cpp/apply_taglib_container_patch.cmake` | Applies the fail-closed container structure budget patches to the fetched TagLib 2.3.2 container parsers; aborts the build if upstream code differs. |
 | `lib/src/main/cpp/apply_taglib_scan_patch.cmake` | Applies the fail-closed Ogg page traversal budget patch to the fetched TagLib 2.3.2 page indexer; aborts the build if upstream code differs. |
 | `lib/src/main/cpp/apply_taglib_compression_patch.cmake` | Applies an idempotent, fail-closed source patch to the pinned TagLib 2.3.2 ID3v2 frame parser so decompression uses exact frame payload boundaries and the session budget. |
-| `lib/src/main/cpp/native_bridge.cpp` | Implements JNI policy transport and revalidation, advisory `flock()` operations for working-copy coordination, session-owned budget state, scoped parser/metadata/artwork parsing, measured resource errors and metrics, parser admission, metadata snapshots, source-change checks, and handle removal. |
+| `lib/src/main/cpp/native_bridge.cpp` | Implements JNI policy transport and revalidation, advisory `flock()` operations, separate ownership of the original-source descriptor and parser stream, writable Working Copy parser sessions, session-owned budget state, scoped metadata/artwork parsing, measured resource errors and metrics, parser admission, source-change checks against the original, and handle removal. |
 
 ## Architecture Documentation
 
@@ -93,9 +93,11 @@ It must be updated whenever the project structure or file responsibilities chang
 | `docs/architecture/PHASE-4.4.5-MIGRATION.md` | Records constructor compatibility, the new grouped resource policies, nullable measured error values, and internal metrics changes introduced in phase 4.4.5. |
 | `docs/architecture/PHASE-4.4.6-TESTING.md` | Documents the deterministic adversarial corpus, session-budget regression checks, fault-injecting stream, host sanitizers, bounded fuzzing, and validation boundaries for phase 4.4.6. |
 
-## Implemented Native Read Path
+## Implemented Native Parser Path
 
-The native read path currently supports parser admission for these concrete TagLib 2.3.2 formats:
+Context-backed sessions now construct the concrete TagLib parser over the private Working Copy using a writable `CheckedFdIOStream`. The original descriptor is retained separately, opened read-only, and used only for source identity checks. Sessions opened without Context continue to construct a read-only parser over the original source. The stream's existing checked positional write, insert, remove, and truncate operations provide the native write-capable substrate; public metadata mutation and `save()` remain reserved for later phases.
+
+The native parser path currently supports parser admission for these concrete TagLib 2.3.2 formats:
 
 - MPEG audio.
 - Native FLAC.

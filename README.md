@@ -5,10 +5,10 @@ An Android audio metadata library in Kotlin and C++ built on **TagLib 2.3.2**, d
 ## Design Principles
 
 * **Managed source descriptors:** The public API accepts `File`, filesystem paths, and supported Android `Uri` sources. Resolution, descriptor duplication, use, and closure are handled internally.
-* **Read-only sessions:** The current native session API reads metadata and technical properties. Safe working-copy creation and metadata publication remain planned for phase 4.5.
+* **Isolated write-capable sessions:** Openings with an Android `Context` create a private Working Copy and construct the native parser over its writable stream. The original source descriptor remains read-only and is retained for identity checks. Openings without `Context` remain read-only; public metadata mutation and publication are implemented in later phase 4.5 steps.
 * **Checked native I/O (`CheckedFdIOStream`):** The native layer uses a POSIX-backed stream (`pread` / `pwrite` / `ftruncate`) with sticky error tracking to distinguish EOF from real I/O failures.
 * **Session serialization & source checks:** Each session serializes parser operations and closure, while source identity checks detect observable concurrent modifications.
-* **No `Context` retention:** The current source resolver prepares Android descriptors before creating a native session; the session owns and closes its descriptor.
+* **No `Context` retention:** The source resolver prepares Android descriptors and the private working-directory path before creating a native session; the session owns and closes its source and Working Copy resources.
 
 ## Quick Start
 

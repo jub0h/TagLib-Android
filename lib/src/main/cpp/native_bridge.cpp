@@ -77,6 +77,9 @@ public:
     ScopedFd(const ScopedFd &) = delete;
     ScopedFd &operator=(const ScopedFd &) = delete;
 
+    ScopedFd(ScopedFd &&other) noexcept
+            : descriptor_(other.release()) {}
+
     int get() const noexcept {
         return descriptor_;
     }
@@ -557,6 +560,7 @@ struct NativeArtworkRecord {
 class NativeSession final {
 public:
     NativeSession(
+            ScopedFd sourceDescriptor,
             std::unique_ptr<taglib_android::CheckedFdIOStream> stream,
             std::unique_ptr<TagLib::File> file,
             Format format,
@@ -570,7 +574,8 @@ public:
             taglib_android::ContainerBudgetState containerBudget,
             taglib_android::CompressionBudgetState compressionBudget
     )
-            : stream_(std::move(stream)),
+            : sourceDescriptor_(std::move(sourceDescriptor)),
+              stream_(std::move(stream)),
               file_(std::move(file)),
               format_(format),
               initialStatus_(initialStatus),
@@ -595,7 +600,7 @@ public:
     }
 
     void ensureOpen(const char *operation) const {
-        if (closed_ || file_ == nullptr || stream_ == nullptr) {
+        if (closed_ || sourceDescriptor_.get() < 0 || file_ == nullptr || stream_ == nullptr) {
             throw NativeFailure(
                     kSessionClosed,
                     operation,
@@ -615,7 +620,8 @@ public:
 
     void verifySourceUnchanged(const char *operation) {
         struct stat currentStatus {};
-        if (::fstat(stream_->descriptor(), &currentStatus) != 0) {
+        if (sourceDescriptor_.get() < 0
+                || ::fstat(sourceDescriptor_.get(), &currentStatus) != 0) {
             throw NativeFailure(
                     kReadFailed,
                     operation,
@@ -980,20 +986,31 @@ public:
         }
         closed_ = true;
 
-        // TagLib::File borrows IOStream; destroy the parser first.
+        // TagLib::File borrows IOStream; destroy the parser before either
+        // descriptor. The source descriptor is retained only for identity checks.
         file_.reset();
 
-        if (stream_ == nullptr) {
-            return 0;
+        int firstCloseError = 0;
+        if (stream_ != nullptr) {
+            firstCloseError = stream_->closeDescriptor();
+            stream_.reset();
         }
 
-        const int closeError = stream_->closeDescriptor();
-        stream_.reset();
-        return static_cast<jint>(closeError);
+        if (sourceDescriptor_.get() >= 0) {
+            const int descriptor = sourceDescriptor_.release();
+            if (::close(descriptor) != 0 && firstCloseError == 0) {
+                firstCloseError = errno;
+            }
+        }
+
+        return static_cast<jint>(firstCloseError);
     }
 
 private:
     std::mutex mutex_;
+    // The parser borrows the stream; the source descriptor remains separate
+    // and read-only for source identity checks.
+    ScopedFd sourceDescriptor_;
     // Declaration order is intentional: the parser is destroyed before stream.
     std::unique_ptr<taglib_android::CheckedFdIOStream> stream_;
     std::unique_ptr<TagLib::File> file_;
@@ -1060,6 +1077,14 @@ int duplicateDescriptor(int descriptor) {
         duplicate = ::fcntl(descriptor, F_DUPFD_CLOEXEC, 0);
     } while (duplicate < 0 && errno == EINTR);
     return duplicate;
+}
+
+int getDescriptorFlags(int descriptor) {
+    int flags;
+    do {
+        flags = ::fcntl(descriptor, F_GETFL);
+    } while (flags < 0 && errno == EINTR);
+    return flags;
 }
 
 std::unique_ptr<TagLib::File> createParser(
@@ -1524,7 +1549,8 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         JNIEnv *environment,
         jclass bridgeClass,
-        jint borrowedDescriptor,
+        jint borrowedSourceDescriptor,
+        jint borrowedWorkingCopyDescriptor,
         jboolean readOnly,
         jlong maxFileSizeBytes,
         jint maxSingleReadBytes,
@@ -1540,8 +1566,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
 
     try {
         if (environment->ExceptionCheck()) return 0;
-        if (borrowedDescriptor < 0
-                || readOnly != JNI_TRUE
+        if (borrowedSourceDescriptor < 0
+                || borrowedWorkingCopyDescriptor < -1
+                || (readOnly == JNI_TRUE && borrowedWorkingCopyDescriptor != -1)
+                || (readOnly == JNI_FALSE && borrowedWorkingCopyDescriptor < 0)
+                || (readOnly != JNI_TRUE && readOnly != JNI_FALSE)
                 || maxFileSizeBytes < 0
                 || maxFileSizeBytes > 64LL * 1024LL * 1024LL * 1024LL
                 || maxSingleReadBytes <= 0
@@ -1559,7 +1588,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
                 || maxTotalArtworkBytes <= 0
                 || maxTotalArtworkBytes > 64LL * 1024LL * 1024LL) {
             throw NativeFailure(
-                    readOnly == JNI_FALSE ? kReadOnly : kInvalidArgument,
+                    kInvalidArgument,
                     "open",
                     "The native open arguments are invalid."
             );
@@ -1632,29 +1661,69 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         scanLimits.maxScanReadOperations = static_cast<uint64_t>(scanReadOperations);
         scanLimits.maxScanSeekOperations = static_cast<uint64_t>(scanSeekOperations);
 
-        const int duplicate = duplicateDescriptor(borrowedDescriptor);
-        if (duplicate < 0) {
+        const int sourceFlags = getDescriptorFlags(borrowedSourceDescriptor);
+        if (sourceFlags < 0) {
             const int error = errno;
             throw NativeFailure(
-                    error == EACCES || error == EPERM
-                            ? kSourcePermissionDenied
-                            : kSourceOpenFailed,
+                    kSourceOpenFailed,
                     "open",
-                    "Unable to duplicate the source descriptor.",
+                    "Unable to inspect the source descriptor access mode.",
                     error
             );
         }
-        ScopedFd duplicateGuard(duplicate);
+        if ((sourceFlags & O_ACCMODE) != O_RDONLY) {
+            throw NativeFailure(
+                    kReadOnly,
+                    "open",
+                    "The original source descriptor must be opened read-only."
+            );
+        }
 
-        struct stat initialStatus {};
-        if (::fstat(duplicateGuard.get(), &initialStatus) != 0) {
+        int parserBorrowedDescriptor = borrowedSourceDescriptor;
+        if (readOnly == JNI_FALSE) {
+            const int workingCopyFlags = getDescriptorFlags(borrowedWorkingCopyDescriptor);
+            if (workingCopyFlags < 0) {
+                const int error = errno;
+                throw NativeFailure(
+                        kSourceOpenFailed,
+                        "open",
+                        "Unable to inspect the working-copy descriptor access mode.",
+                        error
+                );
+            }
+            if ((workingCopyFlags & O_ACCMODE) != O_RDWR) {
+                throw NativeFailure(
+                        kReadOnly,
+                        "open",
+                        "The working-copy descriptor must be opened for read and write."
+                );
+            }
+            parserBorrowedDescriptor = borrowedWorkingCopyDescriptor;
+        }
+
+        const int sourceDuplicate = duplicateDescriptor(borrowedSourceDescriptor);
+        if (sourceDuplicate < 0) {
             const int error = errno;
             throw NativeFailure(
                     error == EACCES || error == EPERM
                             ? kSourcePermissionDenied
                             : kSourceOpenFailed,
                     "open",
-                    "Unable to inspect the source descriptor.",
+                    "Unable to duplicate the original source descriptor.",
+                    error
+            );
+        }
+        ScopedFd sourceGuard(sourceDuplicate);
+
+        struct stat initialStatus {};
+        if (::fstat(sourceGuard.get(), &initialStatus) != 0) {
+            const int error = errno;
+            throw NativeFailure(
+                    error == EACCES || error == EPERM
+                            ? kSourcePermissionDenied
+                            : kSourceOpenFailed,
+                    "open",
+                    "Unable to inspect the original source descriptor.",
                     error
             );
         }
@@ -1663,7 +1732,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
             throw NativeFailure(
                     kSourceOpenFailed,
                     "open",
-                    "The source must be a seekable regular file."
+                    "The original source must be a seekable regular file."
             );
         }
 
@@ -1671,7 +1740,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
             throw NativeFailure(
                     kSourceOpenFailed,
                     "open",
-                    "The source reports an invalid size."
+                    "The original source reports an invalid size."
             );
         }
 
@@ -1681,7 +1750,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
             throw NativeFailure(
                     kResourceLimit,
                     "open",
-                    "The source exceeds maxFileSizeBytes.",
+                    "The original source exceeds maxFileSizeBytes.",
                     0,
                     "maxFileSizeBytes",
                     static_cast<jlong>(initialStatus.st_size),
@@ -1689,13 +1758,51 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
             );
         }
 
+        if (readOnly == JNI_FALSE) {
+            struct stat workingCopyStatus {};
+            if (::fstat(borrowedWorkingCopyDescriptor, &workingCopyStatus) != 0) {
+                const int error = errno;
+                throw NativeFailure(
+                        kSourceOpenFailed,
+                        "open",
+                        "Unable to inspect the working-copy descriptor.",
+                        error
+                );
+            }
+            if (!S_ISREG(workingCopyStatus.st_mode)
+                    || workingCopyStatus.st_nlink != 1
+                    || workingCopyStatus.st_size != initialStatus.st_size
+                    || (workingCopyStatus.st_dev == initialStatus.st_dev
+                            && workingCopyStatus.st_ino == initialStatus.st_ino)) {
+                throw NativeFailure(
+                        kInvalidArgument,
+                        "open",
+                        "The working copy must be a distinct regular file with the source size."
+                );
+            }
+        }
+
+        const int streamDuplicate = duplicateDescriptor(parserBorrowedDescriptor);
+        if (streamDuplicate < 0) {
+            const int error = errno;
+            throw NativeFailure(
+                    error == EACCES || error == EPERM
+                            ? kSourcePermissionDenied
+                            : kSourceOpenFailed,
+                    "open",
+                    "Unable to duplicate the parser stream descriptor.",
+                    error
+            );
+        }
+        ScopedFd streamGuard(streamDuplicate);
+
         auto stream = std::make_unique<taglib_android::CheckedFdIOStream>(
-                duplicateGuard.get(),
-                true,
+                streamGuard.get(),
+                readOnly == JNI_TRUE,
                 static_cast<size_t>(maxSingleReadBytes),
                 scanLimits
         );
-        (void) duplicateGuard.release();
+        (void) streamGuard.release();
 
         if (!stream->isOpen() || stream->hasError()) {
             const int error = stream->errorNumber();
@@ -1703,7 +1810,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
             throw NativeFailure(
                     kSourceOpenFailed,
                     "open",
-                    "The source descriptor is not suitable for random-access parsing.",
+                    "The selected parser descriptor is not suitable for random-access parsing.",
                     error
             );
         }
@@ -1777,6 +1884,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         }
 
         auto session = std::make_shared<NativeSession>(
+                std::move(sourceGuard),
                 std::move(stream),
                 std::move(parser),
                 format,
@@ -1988,7 +2096,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeClose(
             throw NativeFailure(
                     kCleanupFailed,
                     "close",
-                    "Failed to close the native source descriptor.",
+                    "Failed to close the native session descriptors.",
                     closeError
             );
         }

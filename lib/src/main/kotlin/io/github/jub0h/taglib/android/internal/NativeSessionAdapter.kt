@@ -35,13 +35,25 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun open(fileDescriptor: Int, options: OpenOptions): Long {
+    fun open(
+        sourceFileDescriptor: Int,
+        workingCopyFileDescriptor: Int,
+        options: OpenOptions
+    ): Long {
+        require(sourceFileDescriptor >= 0) {
+            "The source file descriptor must be valid."
+        }
+        require(workingCopyFileDescriptor >= -1) {
+            "The working-copy file descriptor must be valid or absent."
+        }
+
         return translate {
             NativeBridge.ensureLoaded()
             val limits = options.resourceLimits
             NativeBridge.nativeOpen(
-                fileDescriptor,
-                true,
+                sourceFileDescriptor,
+                workingCopyFileDescriptor,
+                workingCopyFileDescriptor < 0,
                 limits.maxFileSizeBytes ?: 0L,
                 limits.maxSingleReadBytes,
                 limits.maxMetadataBytes,

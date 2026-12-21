@@ -28,8 +28,9 @@ class TagSession internal constructor(
     init {
         try {
             nativeHandle = NativeSessionAdapter.open(
-                parcelFileDescriptor.fd,
-                options
+                sourceFileDescriptor = parcelFileDescriptor.fd,
+                workingCopyFileDescriptor = workingCopy?.parcelFileDescriptor?.fd ?: -1,
+                options = options
             )
             check(nativeHandle != 0L) {
                 "The native backend returned an invalid session handle."
@@ -64,8 +65,9 @@ class TagSession internal constructor(
 
     /**
      * Returns the detected format and the capabilities currently implemented
-     * for this session. Metadata operations still read the original source;
-     * the private working copy is reserved for the subsequent write phase.
+     * for this session. Context-backed sessions parse their private working
+     * copy while retaining the original source descriptor for change checks.
+     * Sessions opened without Context remain read-only and parse the original.
      */
     @get:Throws(TagLibException::class)
     val formatInfo: AudioFormatInfo
@@ -137,8 +139,9 @@ class TagSession internal constructor(
     }
 
     /**
-     * Closes the parser and source descriptor, then removes and releases the
-     * session's private working copy. Repeated calls have no effect.
+     * Closes the native parser and its duplicated descriptors, then closes
+     * the Android source descriptor and removes the private working copy.
+     * Repeated calls have no effect.
      *
      * @throws IOException If native, Android, or working-copy cleanup fails.
      */

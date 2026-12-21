@@ -4,7 +4,8 @@ package io.github.jub0h.taglib.android.internal;
  * Package-private JNI entry point for the native TagLib backend.
  *
  * Native handles are opaque identifiers and must never expose native pointers
- * to Kotlin. Native code duplicates the borrowed descriptor before retaining it.
+ * to Kotlin. Native code duplicates borrowed source and working-copy descriptors
+ * before retaining them.
  */
 final class NativeBridge {
 
@@ -44,7 +45,8 @@ final class NativeBridge {
     );
 
     static native long nativeOpen(
-            int fileDescriptor,
+            int sourceFileDescriptor,
+            int workingCopyFileDescriptor,
             boolean readOnly,
             long maxFileSizeBytes,
             int maxSingleReadBytes,

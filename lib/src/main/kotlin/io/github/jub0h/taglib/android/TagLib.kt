@@ -34,11 +34,9 @@ object TagLib {
     }
 
     /**
-     * Opens a local file for read access and associates the session with the
-     * application's private working directory for future editing operations.
-     *
-     * A private working copy is created for the session. The original source
-     * remains read-only and is never modified by this opening operation.
+     * Opens a local file using a private writable working copy for native
+     * parsing. The original source remains open read-only and is retained for
+     * source-identity checks; public metadata mutation is provided separately.
      *
      * @param context Context used to resolve application-private storage.
      * @param file The source file.
@@ -82,9 +80,9 @@ object TagLib {
     }
 
     /**
-     * Opens a local filesystem path for read access and associates the session
-     * with a private working copy for future editing operations. The original
-     * source remains read-only and is never modified by this opening operation.
+     * Opens a local filesystem path using a private writable working copy for
+     * native parsing. The original source remains open read-only and is retained
+     * for source-identity checks; public metadata mutation is provided separately.
      *
      * @param context Context used to resolve application-private storage.
      * @param path The filesystem path.
@@ -107,7 +105,7 @@ object TagLib {
     }
 
     /**
-     * Opens an Android URI for read access.
+     * Opens an Android URI using a private writable working copy for native parsing.
      *
      * Supported schemes are `content://` and `file://`. The supplied context
      * is used only while resolving the descriptor and private working-directory
@@ -116,7 +114,7 @@ object TagLib {
      * @param context Context used to resolve the URI and application-private storage.
      * @param uri The Android URI identifying the source.
      * @param options Immutable resource policy captured by the session.
-     * @return An open session that owns the source descriptor and private working copy.
+     * @return An open session that owns the read-only source descriptor and private working copy.
      */
     @JvmStatic
     @JvmOverloads
