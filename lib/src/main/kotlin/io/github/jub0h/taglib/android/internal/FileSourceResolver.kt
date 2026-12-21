@@ -3,6 +3,9 @@ package io.github.jub0h.taglib.android.internal
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import io.github.jub0h.taglib.android.TagLibPermissionException
 import io.github.jub0h.taglib.android.TagLibSourceException
 import java.io.File
@@ -49,6 +52,72 @@ internal object FileSourceResolver {
                 message = "Unable to open the source file.",
                 cause = cause
             )
+        }
+    }
+
+
+    /**
+     * Captures a local destination without following a final symbolic link.
+     * Multiple hard links are rejected because replacing one directory entry
+     * would otherwise silently detach it from the other names.
+     */
+    fun openPublicationTarget(
+        file: File,
+        source: ParcelFileDescriptor
+    ): LocalPublicationTarget {
+        val absoluteFile = file.absoluteFile
+        val parent = absoluteFile.parentFile
+            ?: throw TagLibSourceException("The local source has no parent directory.")
+        val name = absoluteFile.name
+        require(name.isNotEmpty() && name != "." && name != "..") {
+            "The local destination name is invalid."
+        }
+
+        var rawDirectoryDescriptor: java.io.FileDescriptor? = null
+        try {
+            val pathStatus = Os.lstat(absoluteFile.absolutePath)
+            val sourceStatus = Os.fstat(source.fileDescriptor)
+            if (OsConstants.S_ISLNK(pathStatus.st_mode) ||
+                !OsConstants.S_ISREG(pathStatus.st_mode) ||
+                !OsConstants.S_ISREG(sourceStatus.st_mode) ||
+                pathStatus.st_dev != sourceStatus.st_dev ||
+                pathStatus.st_ino != sourceStatus.st_ino ||
+                sourceStatus.st_nlink != 1L
+            ) {
+                throw TagLibSourceException(
+                    "Safe local publication requires the source path to identify a regular file with exactly one hard link."
+                )
+            }
+
+            rawDirectoryDescriptor = Os.open(
+                parent.absolutePath,
+                OsConstants.O_RDONLY or OsConstants.O_DIRECTORY or OsConstants.O_CLOEXEC,
+                0
+            )
+            val ownedDirectoryDescriptor = ParcelFileDescriptor.dup(rawDirectoryDescriptor)
+            return LocalPublicationTarget(ownedDirectoryDescriptor, name)
+        } catch (cause: ErrnoException) {
+            throw TagLibSourceException(
+                "Unable to establish a safe local publication destination.", cause
+            )
+        } catch (cause: TagLibSourceException) {
+            throw cause
+        } catch (cause: SecurityException) {
+            throw TagLibPermissionException(
+                "Permission denied while preparing the local publication destination.", cause
+            )
+        } catch (cause: IOException) {
+            throw TagLibSourceException(
+                "Unable to retain the local publication directory.", cause
+            )
+        } finally {
+            rawDirectoryDescriptor?.let { descriptor ->
+                try {
+                    Os.close(descriptor)
+                } catch (_: ErrnoException) {
+                    // The duplicated descriptor is independently owned.
+                }
+            }
         }
     }
 

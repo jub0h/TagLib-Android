@@ -36,8 +36,8 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/build.gradle.kts` | Configures the Android library module, SDK levels, Java/Kotlin targets, NDK version, supported ABIs, CMake integration, dependencies, and consumer R8 rules. |
 | `lib/consumer-rules.pro` | Preserves JNI bridge methods, native exception metadata, and transport DTO members accessed from C++, including the grouped resource-budget DTO. |
 | `lib/src/main/assets/third_party/taglib-notice.txt` | Packages the TagLib 2.3.2 MPL-1.1 attribution and source-availability notice with the Android library. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLib.kt` | Provides the public entry point for opening local files, filesystem paths, and supported Android URIs with immutable open options; Context-based overloads create a private session working copy while keeping the original source read-only. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android source descriptor, opaque native handle, and optional private working copy; implements `AudioTag`, validates and serializes common metadata mutations with reads and closure, and keeps all changes in the private working copy. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLib.kt` | Provides the public entry point for opening local files, filesystem paths, and supported Android URIs with immutable open options; Context-based local File/path overloads also retain a parent-directory descriptor for safe publication. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android source descriptor, opaque native handle, optional private working copy, and optional local publication target; serializes metadata mutation, TagLib save, atomic publication, reads, and closure. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Defines immutable open options, resource profiles, and the source, read, text, artwork, container, compression, and scan policy groups. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ResourceBudgets.kt` | Defines validated immutable container, compression, and scan budget groups with absolute ceilings. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the public exception hierarchy for source, parser, resource-limit, source-change, and cleanup failures. |
@@ -46,18 +46,20 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, capability, and tag-family identifiers, together with an immutable format information snapshot. The format identifiers include the currently admitted DSF, Musepack, Ogg Speex, Shorten, TrueAudio, and WavPack families. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Defines the common metadata read/write contract, including multi-value properties, explicit unsupported-data removal, and nullable convenience fields. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteResult.kt` | Defines the immutable result of common metadata mutation, including values TagLib could not apply. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/FileSourceResolver.kt` | Resolves `File`, filesystem paths represented as files, `file://`, and `content://` sources into parcel descriptors, and resolves the application-private working-directory path without retaining a Context. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagPublicationResult.kt` | Reports whether local replacement is visible and whether parent-directory durability was confirmed. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/FileSourceResolver.kt` | Resolves `File`, filesystem paths represented as files, `file://`, and `content://` sources into parcel descriptors; validates local publication candidates and opens their parent directory without retaining a Context. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/LocalPublicationTarget.kt` | Owns the retained parent-directory descriptor and destination entry name used by descriptor-relative atomic publication. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/WorkingCopyManager.kt` | Creates exclusive private working-copy files, validates directory and source identity, checks available storage and source-size budgets, copies and verifies content with a fixed buffer, synchronizes the copy, and acquires its exclusive advisory lock. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/WorkingCopy.kt` | Owns a session working-copy descriptor and lock; safely removes only the original file identity it created and releases the descriptor on session close. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeExceptionMapper.kt` | Maps stable internal JNI error codes into the public Kotlin exception hierarchy, including read-only and closed-session mutation failures. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter, passes the original and optional working-copy descriptors with the resource policy, validates and transports bounded metadata mutations, exposes checked advisory file-lock operations, and converts native snapshots/results into public Kotlin models. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeExceptionMapper.kt` | Maps stable internal JNI error codes into the public Kotlin exception hierarchy, including read-only, save, storage, source-change, and publication failures. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter, passes source and Working Copy descriptors with the resource policy, transports metadata mutations, save and local publication operations, exposes checked advisory file-lock operations, and converts native snapshots/results into public Kotlin models. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/IoMetricsSnapshot.kt` | Defines the internal detached snapshot of stream, container, decompression, and artwork-transfer counters. |
 
 ## Internal Java JNI Contract
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares package-private native entry points, loads the JNI library on demand, and exposes backend version, advisory file-lock operations, separate source and working-copy descriptor session opening, metadata, I/O metrics, common-property mutation, and unsupported-data removal. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares package-private native entry points, loads the JNI library on demand, and exposes backend version, advisory file-lock operations, separate source and working-copy descriptor session opening, metadata, I/O metrics, common-property mutation, unsupported-data removal, Working Copy save, and local publication. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeErrorCode.java` | Defines stable numeric error codes exchanged between JNI and the Kotlin adapter. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagLibException.java` | Carries structured native error information, including code, operation, message, optional POSIX errno, resource name, and measured actual/maximum values. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeResourceBudgets.java` | Transports the immutable container, compression, and scan limits to JNI as flat primitive fields. |
@@ -83,7 +85,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/cpp/apply_taglib_container_patch.cmake` | Applies the fail-closed container structure budget patches to the fetched TagLib 2.3.2 container parsers; aborts the build if upstream code differs. |
 | `lib/src/main/cpp/apply_taglib_scan_patch.cmake` | Applies the fail-closed Ogg page traversal budget patch to the fetched TagLib 2.3.2 page indexer; aborts the build if upstream code differs. |
 | `lib/src/main/cpp/apply_taglib_compression_patch.cmake` | Applies an idempotent, fail-closed source patch to the pinned TagLib 2.3.2 ID3v2 frame parser so decompression uses exact frame payload boundaries and the session budget. |
-| `lib/src/main/cpp/native_bridge.cpp` | Implements JNI policy transport and revalidation, validated UTF-16/UTF-8 metadata conversion, advisory `flock()` operations, separate ownership of the original-source descriptor and parser stream, writable Working Copy parser sessions, bounded common-property mutation and explicit unsupported-data removal, session-owned budget state, scoped metadata/artwork parsing, measured resource errors and metrics, parser admission, source-change checks against the original, and handle removal. |
+| `lib/src/main/cpp/native_bridge.cpp` | Implements JNI policy transport and revalidation, validated UTF-16/UTF-8 metadata conversion, advisory `flock()` operations, separate source and Working Copy ownership, bounded metadata mutation, TagLib save plus parser reconstruction/validation, descriptor-relative atomic local publication with source-baseline refresh, session budgets, parser admission, and measured errors. |
 
 ## Architecture Documentation
 
@@ -95,7 +97,7 @@ It must be updated whenever the project structure or file responsibilities chang
 
 ## Implemented Native Parser Path
 
-Context-backed sessions now construct the concrete TagLib parser over the private Working Copy using a writable `CheckedFdIOStream`. The original descriptor is retained separately, opened read-only, and used only for source identity checks. Sessions opened without Context continue to construct a read-only parser over the original source. The stream's existing checked positional write, insert, remove, and truncate operations provide the native write-capable substrate; phase 4.5.4 now exposes common metadata mutation over the in-memory TagLib tag, while `save()` and publication remain reserved for later phases.
+Context-backed sessions construct the concrete TagLib parser over the private Working Copy using a writable `CheckedFdIOStream`. The original descriptor is retained separately, opened read-only, and used for source identity checks. Sessions opened without Context continue to construct a read-only parser over the original source. Phase 4.5.4 exposes common metadata mutation over the in-memory TagLib tag. Phase 4.5.5 calls the concrete format parser's `TagLib::File::save()` on the Working Copy, preflights known FLAC/Ogg FLAC block-loss conditions, synchronizes it, constructs a fresh parser over the saved bytes, and verifies parser validity and audio properties before allowing publication. Local `File`/path sessions retain a parent-directory descriptor; publication copies the saved Working Copy to an exclusive same-directory temporary file, applies the original permission bits, fsyncs the temporary file, rechecks the destination identity, and commits with `renameat()`. The native source descriptor/baseline is rebound to the published inode. A directory-fsync failure after rename is reported as visible publication with unconfirmed durability.
 
 The native parser path currently supports parser admission for these concrete TagLib 2.3.2 formats:
 
@@ -145,8 +147,9 @@ stream, exposes a common tag, and the detected format is not Shorten.
 current `PropertyMap.unsupportedData()` snapshot, then verifies that TagLib
 actually removed the requested identifiers. `setProperties()` does not
 implicitly remove unsupported metadata. Both operations mutate the in-memory
-TagLib tag associated with the Working Copy; this phase does not invoke
-`TagLib::File::save()` or publish modified bytes to the original destination.
+TagLib tag associated with the Working Copy. Phase 4.5.5 adds explicit
+`save()` to persist and reparse the Working Copy, followed by a separate
+`publish()` operation for local File/path destinations.
 
 ## Resource Policy Status
 
@@ -230,7 +233,9 @@ Internal metrics include stream bytes/read/seek counters; container elements and
 The following areas remain planned or incomplete:
 
 - Working-copy orphan cleanup and advanced concurrency handling.
-- `TagLib::File::save()` and safe publication of the modified Working Copy; metadata mutation and unsupported-data removal are implemented in phase 4.5.4.
+- Provider-specific `content://` publication (phase 4.5.6).
+- Recovery, cross-session coordination, and advanced concurrency handling (phase 4.5.7).
+- Write regression and adversarial coverage (phase 4.5.8).
 - Adversarial regression coverage for all resource-budget domains (phase 4.4.6); the policy plumbing and internal metrics integration are implemented in phase 4.4.5.
 - Format-specific parser admission for Matroska, DSDIFF, and tracker modules (MOD, IT, S3M, XM), after bounded container/item handling and reliable signature detection are designed.
 - A stable diagnostic API for exposing resource-policy snapshots, if required by the public contract.

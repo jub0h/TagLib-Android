@@ -5,7 +5,7 @@ An Android audio metadata library in Kotlin and C++ built on **TagLib 2.3.2**, d
 ## Design Principles
 
 * **Managed source descriptors:** The public API accepts `File`, filesystem paths, and supported Android `Uri` sources. Resolution, descriptor duplication, use, and closure are handled internally.
-* **Isolated write-capable sessions:** Openings with an Android `Context` create a private Working Copy and construct the native parser over its writable stream. The original source descriptor remains read-only and is retained for identity checks. Common textual metadata can be modified in the Working Copy; saving and publishing it to the original destination remain separate later phases. Openings without `Context` remain read-only.
+* **Isolated write-capable sessions:** Openings with an Android `Context` create a private Working Copy and construct the native parser over its writable stream. The original source descriptor remains read-only and is retained for identity checks. Metadata mutation, TagLib saving, and local publication are separate explicit operations. Openings without `Context` remain read-only.
 * **Checked native I/O (`CheckedFdIOStream`):** The native layer uses a POSIX-backed stream (`pread` / `pwrite` / `ftruncate`) with sticky error tracking to distinguish EOF from real I/O failures.
 * **Session serialization & source checks:** Each session serializes parser operations and closure, while source identity checks detect observable concurrent modifications.
 * **No `Context` retention:** The source resolver prepares Android descriptors and the private working-directory path before creating a native session; the session owns and closes its source and Working Copy resources.
@@ -65,11 +65,47 @@ from `unsupportedData`. TagLib 2.3.2 implements Shorten metadata as a
 non-writable stub, so those sessions do not advertise `COMMON_TAG_WRITE`.
 
 These operations modify TagLib's in-memory tag representation over the
-private Working Copy. They do not call `TagLib::File::save()`, persist the
-modified tag bytes, or publish anything to the original file. Saving and
-publication are intentionally deferred to later phase 4.5 steps.
+private Working Copy. Call `save()` to persist those changes to the Working
+Copy; `save()` then constructs a fresh parser over the saved bytes and verifies
+that the file remains valid. The original destination is still untouched.
 
-> **Performance note:** Opening, metadata access, and metadata mutation are synchronous. Run them off the Android main thread (for example, on `Dispatchers.IO`).
+## Safe Local Publication API (Phase 4.5.5)
+
+Saving and publishing are deliberately separate. `save()` only updates the
+private Working Copy. `publish()` requires a successful save and atomically
+replaces a local `File`/filesystem-path destination using a temporary file in
+the already-open parent directory and `renameat()`.
+
+```kotlin
+TagLib.open(context, file).use { session ->
+    session.title = "Updated title"
+    session.save()
+
+    val result = session.publish()
+    if (!result.isDurabilityConfirmed) {
+        // The replacement is visible, but parent-directory durability
+        // could not be confirmed. Do not report this as an unpublished file.
+    }
+}
+```
+
+Context-backed local File/path openings reject symbolic-link destinations and
+files with multiple hard links. Publication verifies the original file identity
+immediately before the atomic replacement, copies with bounded memory, preserves
+ordinary rwx permission bits, fsyncs the temporary file, and attempts to fsync
+the parent directory. Ownership, ACLs, extended attributes, and timestamps are
+not promised to survive the replacement. TagLib's detected format controls
+whether `save()` succeeds; for example, TagLib 2.3.2's Ogg FLAC writer rejects
+files without an existing Vorbis-comment packet. FLAC and Ogg FLAC metadata
+block sizes are preflighted to avoid upstream writers silently dropping
+oversized picture or broadcast-metadata blocks. A
+`PUBLISHED_DURABILITY_UNCONFIRMED` result means `renameat()` succeeded and the
+replacement is visible, but the directory fsync failed. There is no fallback
+to in-place copying or copy-and-delete. Sessions opened through the URI
+overload can save their private Working Copy but do not have a local publication
+target; provider-specific `content://` publication is handled by phase 4.5.6.
+
+> **Performance note:** Opening, metadata access, mutation, saving, and publication are synchronous. Run them off the Android main thread (for example, on `Dispatchers.IO`).
 
 ## Embedded Artwork Read API (Phase 4.4.1)
 

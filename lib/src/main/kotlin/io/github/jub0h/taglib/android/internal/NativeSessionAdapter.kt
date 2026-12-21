@@ -245,6 +245,30 @@ internal object NativeSessionAdapter {
         }
     }
 
+    fun save(handle: Long) {
+        translate { NativeBridge.nativeSave(handle) }
+    }
+
+    fun publish(
+        handle: Long,
+        directoryFileDescriptor: Int,
+        destinationName: String,
+        temporaryName: String
+    ): Int {
+        require(directoryFileDescriptor >= 0) { "The publication directory descriptor must be valid." }
+        require(destinationName.isNotEmpty() && '/' !in destinationName) {
+            "The local destination name is invalid."
+        }
+        require(temporaryName.isNotEmpty() && '/' !in temporaryName) {
+            "The publication temporary name is invalid."
+        }
+        return translate {
+            NativeBridge.nativePublish(
+                handle, directoryFileDescriptor, destinationName, temporaryName
+            )
+        }
+    }
+
     fun close(handle: Long) {
         translate {
             NativeBridge.nativeClose(handle)

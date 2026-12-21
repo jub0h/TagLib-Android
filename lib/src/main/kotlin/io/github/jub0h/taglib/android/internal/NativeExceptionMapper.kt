@@ -15,13 +15,21 @@ internal object NativeExceptionMapper {
 
     fun toPublic(cause: NativeTagLibException): Exception {
         return when (cause.code) {
-            NativeErrorCode.INVALID_ARGUMENT -> IllegalArgumentException(
-                cause.message ?: "The native resource configuration is invalid.", cause
-            )
+            NativeErrorCode.INVALID_ARGUMENT -> if (cause.operation == "publish") {
+                IllegalStateException(
+                    cause.message ?: "The Working Copy must be saved before publication.", cause
+                )
+            } else {
+                IllegalArgumentException(
+                    cause.message ?: "The native resource configuration is invalid.", cause
+                )
+            }
 
             NativeErrorCode.READ_ONLY -> if (
                 cause.operation == "setProperties" ||
-                cause.operation == "removeUnsupportedProperties"
+                cause.operation == "removeUnsupportedProperties" ||
+                cause.operation == "save" ||
+                cause.operation == "publish"
             ) {
                 IllegalStateException(
                     cause.message ?: "The native audio session is read-only.", cause
@@ -57,6 +65,17 @@ internal object NativeExceptionMapper {
 
             NativeErrorCode.READ_FAILED ->
                 TagLibReadException(cause.message ?: "Failed to read audio metadata.", cause)
+
+            NativeErrorCode.WRITE_FAILED,
+            NativeErrorCode.SAVE_REJECTED -> TagLibException(
+                cause.message ?: "The metadata changes could not be saved or published.", cause
+            )
+
+            NativeErrorCode.NO_SPACE -> TagLibResourceLimitException(
+                resource = "writeAvailableBytes",
+                message = cause.message ?: "Insufficient storage is available for the write operation.",
+                cause = cause
+            )
 
             NativeErrorCode.SOURCE_PERMISSION_DENIED ->
                 io.github.jub0h.taglib.android.TagLibPermissionException(

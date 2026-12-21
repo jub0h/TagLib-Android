@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import io.github.jub0h.taglib.android.internal.FileSourceResolver
+import io.github.jub0h.taglib.android.internal.LocalPublicationTarget
 import io.github.jub0h.taglib.android.internal.WorkingCopyManager
 import java.io.File
 
@@ -37,7 +38,8 @@ object TagLib {
      * Opens a local file using a private writable working copy for native
      * parsing. The original source remains open read-only and is retained for
      * source-identity checks; the returned session exposes common metadata
-     * mutation through [AudioTag].
+     * mutation, Working Copy saving, and safe local publication. The local
+     * destination must be a regular file with one hard link, not a symbolic link.
      *
      * @param context Context used to resolve application-private storage.
      * @param file The source file.
@@ -56,7 +58,15 @@ object TagLib {
     ): TagSession {
         val workingDirectory = FileSourceResolver.workingDirectory(context)
         val descriptor = FileSourceResolver.open(file)
-        return openResolved(descriptor, options, workingDirectory)
+        val publicationTarget = try {
+            FileSourceResolver.openPublicationTarget(file, descriptor)
+        } catch (failure: Throwable) {
+            try { descriptor.close() } catch (cleanupFailure: Throwable) {
+                failure.addSuppressed(cleanupFailure)
+            }
+            throw failure
+        }
+        return openResolved(descriptor, options, workingDirectory, publicationTarget)
     }
 
     /**
@@ -84,7 +94,8 @@ object TagLib {
      * Opens a local filesystem path using a private writable working copy for
      * native parsing. The original source remains open read-only and is retained
      * for source-identity checks; the returned session exposes common metadata
-     * mutation through [AudioTag].
+     * mutation, Working Copy saving, and safe local publication. The destination
+     * must be a regular file with one hard link, not a symbolic link.
      *
      * @param context Context used to resolve application-private storage.
      * @param path The filesystem path.
@@ -134,7 +145,8 @@ object TagLib {
     private fun openResolved(
         descriptor: ParcelFileDescriptor,
         options: OpenOptions,
-        workingDirectory: File? = null
+        workingDirectory: File? = null,
+        publicationTarget: LocalPublicationTarget? = null
     ): TagSession {
         val workingCopy = try {
             workingDirectory?.let { directory ->
@@ -150,9 +162,14 @@ object TagLib {
             } catch (cleanupFailure: Throwable) {
                 failure.addSuppressed(cleanupFailure)
             }
+            try {
+                publicationTarget?.close()
+            } catch (cleanupFailure: Throwable) {
+                failure.addSuppressed(cleanupFailure)
+            }
             throw failure
         }
 
-        return TagSession(descriptor, options, workingCopy)
+        return TagSession(descriptor, options, workingCopy, publicationTarget)
     }
 }

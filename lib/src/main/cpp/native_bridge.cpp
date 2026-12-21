@@ -1,6 +1,7 @@
 #include <jni.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cerrno>
 #include <cstdint>
@@ -22,6 +23,7 @@
 
 #include "taglib.h"
 #include "tfile.h"
+#include "tag.h"
 #include "audioproperties.h"
 #include "tpropertymap.h"
 #include "tstring.h"
@@ -65,6 +67,15 @@ constexpr jint kResourceLimit = 14;
 constexpr jint kSourceChanged = 15;
 constexpr jint kParserIncomplete = 16;
 constexpr jint kCleanupFailed = 17;
+constexpr jint kWriteFailed = 8;
+constexpr jint kNoSpace = 9;
+constexpr jint kSaveRejected = 10;
+
+jint writeFailureCode(int error) {
+    if (error == ENOSPC) return kNoSpace;
+    if (error == EACCES || error == EPERM) return kSourcePermissionDenied;
+    return kWriteFailed;
+}
 
 class ScopedFd final {
 public:
@@ -80,6 +91,14 @@ public:
 
     ScopedFd(ScopedFd &&other) noexcept
             : descriptor_(other.release()) {}
+
+    ScopedFd &operator=(ScopedFd &&other) noexcept {
+        if (this != &other) {
+            if (descriptor_ >= 0) (void) ::close(descriptor_);
+            descriptor_ = other.release();
+        }
+        return *this;
+    }
 
     int get() const noexcept {
         return descriptor_;
@@ -143,6 +162,14 @@ struct NativeFailure final : std::runtime_error {
     }
 
     const int error = stream.errorNumber();
+    if (std::string(operation) == "save") {
+        throw NativeFailure(
+                writeFailureCode(error),
+                operation,
+                "The saved Working Copy could not be written completely.",
+                error
+        );
+    }
     if (error == EACCES || error == EPERM) {
         throw NativeFailure(
                 kSourcePermissionDenied,
@@ -655,6 +682,11 @@ struct NativeArtworkRecord {
     int numberOfColors = 0;
 };
 
+std::unique_ptr<TagLib::File> createParser(
+        taglib_android::CheckedFdIOStream *stream,
+        Format *detectedFormat
+);
+
 class NativeSession final {
 public:
     NativeSession(
@@ -670,7 +702,9 @@ public:
             jint maxArtworkCount,
             jlong maxTotalArtworkBytes,
             taglib_android::ContainerBudgetState containerBudget,
-            taglib_android::CompressionBudgetState compressionBudget
+            taglib_android::CompressionBudgetState compressionBudget,
+            taglib_android::ScanBudgetLimits scanLimits,
+            size_t maxSingleReadBytes
     )
             : sourceDescriptor_(std::move(sourceDescriptor)),
               stream_(std::move(stream)),
@@ -685,6 +719,12 @@ public:
               maxTotalArtworkBytes_(static_cast<uint64_t>(maxTotalArtworkBytes)),
               containerBudget_(std::move(containerBudget)),
               compressionBudget_(std::move(compressionBudget)),
+              scanLimits_(scanLimits),
+              maxSingleReadBytes_(maxSingleReadBytes),
+              saved_(false),
+              streamBytesReadBase_(0U),
+              streamReadCallsBase_(0U),
+              streamSeekCallsBase_(0U),
               artworkCount_(0U),
               artworkBytesTransferred_(0U),
               closed_(false) {}
@@ -794,15 +834,15 @@ public:
     }
 
     uint64_t ioBytesRead() const {
-        return stream_->bytesRead();
+        return saturatedMetricSum(streamBytesReadBase_, stream_->bytesRead());
     }
 
     uint64_t ioReadCalls() const {
-        return stream_->readCalls();
+        return saturatedMetricSum(streamReadCallsBase_, stream_->readCalls());
     }
 
     uint64_t ioSeekCalls() const {
-        return stream_->seekCalls();
+        return saturatedMetricSum(streamSeekCallsBase_, stream_->seekCalls());
     }
 
     std::vector<std::string> capabilities() const {
@@ -860,6 +900,7 @@ public:
         taglib_android::ScopedContainerBudget containerScope(containerBudget_);
         verifyBudgetState("setProperties");
         // TagLib updates its in-memory tag model here; persistence is a separate phase.
+        saved_ = false;
         TagLib::PropertyMap unhandled = file_->setProperties(properties);
         verifyStream("setProperties");
         return unhandled;
@@ -890,6 +931,7 @@ public:
             }
         }
 
+        saved_ = false;
         file_->removeUnsupportedProperties(keys);
         const TagLib::PropertyMap updated = file_->properties();
         verifyStream("removeUnsupportedProperties");
@@ -905,7 +947,12 @@ public:
             }
         }
         verifyStream("removeUnsupportedProperties");
+        saved_ = false;
     }
+
+    void saveAndVerify();
+    jint publishLocal(int directoryDescriptor, const std::string &destinationName,
+                      const std::string &temporaryName);
 
     std::vector<std::string> presentTagTypes() {
         ensureOpen("formatInfo");
@@ -1200,6 +1247,11 @@ public:
     }
 
 private:
+    static uint64_t saturatedMetricSum(uint64_t left, uint64_t right) {
+        return right > std::numeric_limits<uint64_t>::max() - left
+                ? std::numeric_limits<uint64_t>::max() : left + right;
+    }
+
     std::mutex mutex_;
     // The parser borrows the stream; the source descriptor remains separate
     // and read-only for source identity checks.
@@ -1217,6 +1269,12 @@ private:
     uint64_t maxTotalArtworkBytes_;
     taglib_android::ContainerBudgetState containerBudget_;
     taglib_android::CompressionBudgetState compressionBudget_;
+    taglib_android::ScanBudgetLimits scanLimits_;
+    size_t maxSingleReadBytes_;
+    bool saved_;
+    uint64_t streamBytesReadBase_;
+    uint64_t streamReadCallsBase_;
+    uint64_t streamSeekCallsBase_;
     uint64_t artworkCount_;
     uint64_t artworkBytesTransferred_;
     bool closed_;
@@ -1579,6 +1637,380 @@ std::unique_ptr<TagLib::File> createParser(
     }
 
     return nullptr;
+}
+
+void NativeSession::saveAndVerify() {
+    ensureWritable("save");
+    saved_ = false;
+    verifyBudgetState("save");
+    (void) tagSnapshot();
+    (void) artworkSnapshot("save");
+
+    constexpr uint64_t kFlacMetadataBlockMaximum = 0x00FFFFFFULL;
+    if (auto *oggFlac = dynamic_cast<TagLib::Ogg::FLAC::File *>(file_.get())) {
+        if (!oggFlac->hasXiphComment()) {
+            throw NativeFailure(kSaveRejected, "save",
+                    "TagLib 2.3.2 cannot save Ogg FLAC files without an existing Vorbis-comment packet.");
+        }
+        const TagLib::ByteVector renderedComment = oggFlac->tag()->render(false);
+        if (static_cast<uint64_t>(renderedComment.size()) > kFlacMetadataBlockMaximum) {
+            throw NativeFailure(kSaveRejected, "save",
+                    "The Ogg FLAC comment packet exceeds the format limit; saving was rejected to prevent TagLib from removing embedded pictures.");
+        }
+    }
+    if (auto *flac = dynamic_cast<TagLib::FLAC::File *>(file_.get())) {
+        TagLib::Ogg::XiphComment *xiphComment = flac->xiphComment(true);
+        if (!flac->hasXiphComment()) {
+            TagLib::Tag::duplicate(flac->tag(), xiphComment, false);
+        }
+        const TagLib::ByteVector renderedComment = xiphComment->render(false);
+        if (static_cast<uint64_t>(renderedComment.size()) > kFlacMetadataBlockMaximum) {
+            throw NativeFailure(kSaveRejected, "save",
+                    "The FLAC Vorbis-comment block exceeds the format limit.");
+        }
+        for (TagLib::FLAC::Picture *picture : flac->pictureList()) {
+            if (picture != nullptr && static_cast<uint64_t>(picture->render().size())
+                    > kFlacMetadataBlockMaximum) {
+                throw NativeFailure(kSaveRejected, "save",
+                        "A FLAC picture block exceeds the format limit; saving was rejected to prevent TagLib from silently dropping it.");
+            }
+        }
+        const TagLib::ByteVector bextData = flac->BEXTData();
+        const TagLib::ByteVector xmlData = flac->iXMLData().data(TagLib::String::UTF8);
+        if ((!bextData.isEmpty() && static_cast<uint64_t>(bextData.size()) + 12ULL
+                    > kFlacMetadataBlockMaximum)
+                || (!xmlData.isEmpty() && static_cast<uint64_t>(xmlData.size()) + 12ULL
+                    > kFlacMetadataBlockMaximum)) {
+            throw NativeFailure(kSaveRejected, "save",
+                    "A FLAC broadcast-metadata block exceeds the format limit.");
+        }
+    }
+
+    bool saveAccepted = false;
+    {
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        saveAccepted = file_->save();
+    }
+    verifyBudgetState("save");
+    if (stream_->hasError()) {
+        throwStreamFailure("save", *stream_);
+    }
+    if (!saveAccepted) {
+        throw NativeFailure(kSaveRejected, "save",
+                "TagLib rejected saving this format or metadata state.");
+    }
+    int syncResult;
+    do {
+        syncResult = ::fsync(stream_->descriptor());
+    } while (syncResult != 0 && errno == EINTR);
+    if (syncResult != 0) {
+        const int error = errno;
+        throw NativeFailure(writeFailureCode(error),
+                "save", "Unable to synchronize the saved working copy.", error);
+    }
+
+    const uint64_t consumedScanBytes = saturatedMetricSum(streamBytesReadBase_, stream_->bytesRead());
+    const uint64_t consumedScanReads = saturatedMetricSum(streamReadCallsBase_, stream_->readCalls());
+    const uint64_t consumedScanSeeks = saturatedMetricSum(streamSeekCallsBase_, stream_->seekCalls());
+    if (consumedScanBytes >= scanLimits_.maxScanBytes
+            || consumedScanReads >= scanLimits_.maxScanReadOperations
+            || consumedScanSeeks >= scanLimits_.maxScanSeekOperations) {
+        const char *resource = consumedScanBytes >= scanLimits_.maxScanBytes
+                ? "maxScanBytes"
+                : (consumedScanReads >= scanLimits_.maxScanReadOperations
+                        ? "maxScanReadOperations" : "maxScanSeekOperations");
+        const uint64_t actual = std::string(resource) == "maxScanBytes"
+                ? consumedScanBytes : (std::string(resource) == "maxScanReadOperations"
+                        ? consumedScanReads : consumedScanSeeks);
+        const uint64_t maximum = std::string(resource) == "maxScanBytes"
+                ? scanLimits_.maxScanBytes : (std::string(resource) == "maxScanReadOperations"
+                        ? scanLimits_.maxScanReadOperations : scanLimits_.maxScanSeekOperations);
+        throw NativeFailure(kResourceLimit, "save",
+                "The session scan budget is exhausted before saved-file validation.", 0,
+                resource, static_cast<jlong>(actual), static_cast<jlong>(maximum));
+    }
+    taglib_android::ScanBudgetLimits remainingScanLimits;
+    remainingScanLimits.maxScanBytes = scanLimits_.maxScanBytes - consumedScanBytes;
+    remainingScanLimits.maxScanReadOperations = scanLimits_.maxScanReadOperations - consumedScanReads;
+    remainingScanLimits.maxScanSeekOperations = scanLimits_.maxScanSeekOperations - consumedScanSeeks;
+
+    const int duplicate = duplicateDescriptor(stream_->descriptor());
+    if (duplicate < 0) {
+        const int error = errno;
+        throw NativeFailure(kWriteFailed, "save",
+                "Unable to reopen the saved working copy for validation.", error);
+    }
+    ScopedFd duplicateGuard(duplicate);
+    auto validationStream = std::make_unique<taglib_android::CheckedFdIOStream>(
+            duplicateGuard.get(), false, maxSingleReadBytes_, remainingScanLimits);
+    (void) duplicateGuard.release();
+    if (!validationStream->isOpen() || validationStream->hasError()) {
+        const int error = validationStream->errorNumber();
+        throw NativeFailure(kWriteFailed, "save",
+                "Unable to initialize the saved working-copy validation stream.", error);
+    }
+
+    taglib_android::ContainerBudgetState validationContainer = containerBudget_;
+    validationContainer.resourceLimitExceeded = false;
+    validationContainer.resourceName.clear();
+    validationContainer.detail.clear();
+    validationContainer.actualValue = -1;
+    validationContainer.maximumValue = -1;
+    taglib_android::CompressionBudgetState validationCompression = compressionBudget_;
+    validationCompression.failure = taglib_android::CompressionFailure::None;
+    validationCompression.resourceName.clear();
+    validationCompression.detail.clear();
+    validationCompression.actualValue = -1;
+    validationCompression.maximumValue = -1;
+    Format validatedFormat = format_;
+    std::unique_ptr<TagLib::File> validationFile;
+    TagLib::AudioProperties *validatedAudioProperties = nullptr;
+    {
+        taglib_android::ScopedContainerBudget containerScope(validationContainer);
+        taglib_android::ScopedCompressionBudget compressionScope(validationCompression);
+        validationFile = createParser(validationStream.get(), &validatedFormat);
+        if (validationFile != nullptr && validationFile->isOpen() && validationFile->isValid()) {
+            validatedAudioProperties = validationFile->audioProperties();
+        }
+    }
+    containerBudget_ = std::move(validationContainer);
+    compressionBudget_ = std::move(validationCompression);
+    if (containerBudget_.resourceLimitExceeded) {
+        throw NativeFailure(kResourceLimit, "save", containerBudget_.detail, 0,
+                containerBudget_.resourceName, containerBudget_.actualValue,
+                containerBudget_.maximumValue);
+    }
+    if (compressionBudget_.failure == taglib_android::CompressionFailure::ResourceLimit) {
+        throw NativeFailure(kResourceLimit, "save", compressionBudget_.detail, 0,
+                compressionBudget_.resourceName, compressionBudget_.actualValue,
+                compressionBudget_.maximumValue);
+    }
+    if (compressionBudget_.failure == taglib_android::CompressionFailure::InvalidData) {
+        throw NativeFailure(kParserIncomplete, "save", compressionBudget_.detail);
+    }
+    if (validationStream->hasError()) {
+        throwStreamFailure("validateSavedCopy", *validationStream);
+    }
+    if (validationFile == nullptr || !validationFile->isOpen()
+            || !validationFile->isValid() || validatedFormat != format_
+            || validatedAudioProperties == nullptr) {
+        throw NativeFailure(kInvalidFile, "save",
+                "The saved working copy failed TagLib parser validation.");
+    }
+
+    file_.reset();
+    if (stream_ != nullptr) {
+        streamBytesReadBase_ = saturatedMetricSum(streamBytesReadBase_, stream_->bytesRead());
+        streamReadCallsBase_ = saturatedMetricSum(streamReadCallsBase_, stream_->readCalls());
+        streamSeekCallsBase_ = saturatedMetricSum(streamSeekCallsBase_, stream_->seekCalls());
+        const int closeError = stream_->closeDescriptor();
+        stream_.reset();
+        if (closeError != 0) {
+            throw NativeFailure(kWriteFailed, "save",
+                    "Unable to release the previous working-copy stream.", closeError);
+        }
+    }
+    stream_ = std::move(validationStream);
+    file_ = std::move(validationFile);
+    saved_ = true;
+}
+
+jint NativeSession::publishLocal(
+        int directoryDescriptor,
+        const std::string &destinationName,
+        const std::string &temporaryName
+) {
+    ensureWritable("publish");
+    if (!saved_) {
+        throw NativeFailure(kInvalidArgument, "publish",
+                "The working copy must be saved and validated before publication.");
+    }
+    if (directoryDescriptor < 0 || destinationName.empty() || temporaryName.empty()
+            || destinationName == "." || destinationName == ".."
+            || temporaryName == "." || temporaryName == ".."
+            || destinationName.find('/') != std::string::npos
+            || temporaryName.find('/') != std::string::npos
+            || destinationName.size() > 255U || temporaryName.size() > 255U
+            || destinationName.find('\0') != std::string::npos
+            || temporaryName.find('\0') != std::string::npos) {
+        throw NativeFailure(kInvalidArgument, "publish", "Invalid local publication target.");
+    }
+
+    struct stat directoryStatus {};
+    if (::fstat(directoryDescriptor, &directoryStatus) != 0
+            || !S_ISDIR(directoryStatus.st_mode)) {
+        const int error = errno == 0 ? ENOTDIR : errno;
+        throw NativeFailure(kWriteFailed, "publish",
+                "The publication directory descriptor is invalid.", error);
+    }
+    verifySourceUnchanged("publish");
+
+    struct stat targetStatus {};
+    if (::fstatat(directoryDescriptor, destinationName.c_str(), &targetStatus,
+                  AT_SYMLINK_NOFOLLOW) != 0) {
+        const int error = errno;
+        throw NativeFailure(error == EACCES || error == EPERM ? kSourcePermissionDenied : kSourceChanged,
+                "publish", "Unable to inspect the original publication target.", error);
+    }
+    if (!S_ISREG(targetStatus.st_mode) || targetStatus.st_nlink != 1
+            || targetStatus.st_dev != initialStatus_.st_dev
+            || targetStatus.st_ino != initialStatus_.st_ino
+            || targetStatus.st_size != initialStatus_.st_size
+            || targetStatus.st_mtim.tv_sec != initialStatus_.st_mtim.tv_sec
+            || targetStatus.st_mtim.tv_nsec != initialStatus_.st_mtim.tv_nsec
+            || targetStatus.st_ctim.tv_sec != initialStatus_.st_ctim.tv_sec
+            || targetStatus.st_ctim.tv_nsec != initialStatus_.st_ctim.tv_nsec) {
+        throw NativeFailure(kSourceChanged, "publish",
+                "The destination was replaced or modified after the session was opened.");
+    }
+
+    struct stat workingStatus {};
+    if (::fstat(stream_->descriptor(), &workingStatus) != 0 || !S_ISREG(workingStatus.st_mode)) {
+        const int error = errno;
+        throw NativeFailure(kWriteFailed, "publish",
+                "Unable to inspect the saved working copy.", error);
+    }
+    int syncResult;
+    do { syncResult = ::fsync(stream_->descriptor()); }
+    while (syncResult != 0 && errno == EINTR);
+    if (syncResult != 0) {
+        const int error = errno;
+        throw NativeFailure(writeFailureCode(error), "publish",
+                "Unable to synchronize the saved working copy before publication.", error);
+    }
+
+    const int temporaryDescriptor = ::openat(
+            directoryDescriptor, temporaryName.c_str(),
+            O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (temporaryDescriptor < 0) {
+        const int error = errno;
+        throw NativeFailure(writeFailureCode(error), "publish",
+                "Unable to create an exclusive publication temporary file.", error);
+    }
+    ScopedFd temporaryGuard(temporaryDescriptor);
+    bool temporaryExists = true;
+    auto cleanupTemporary = [&]() {
+        if (temporaryExists) {
+            (void) ::unlinkat(directoryDescriptor, temporaryName.c_str(), 0);
+            temporaryExists = false;
+        }
+    };
+
+    std::array<char, 64U * 1024U> buffer{};
+    off_t offset = 0;
+    while (offset < workingStatus.st_size) {
+        const size_t requested = static_cast<size_t>(std::min<off_t>(
+                static_cast<off_t>(buffer.size()), workingStatus.st_size - offset));
+        ssize_t count;
+        do { count = ::pread(stream_->descriptor(), buffer.data(), requested, offset); }
+        while (count < 0 && errno == EINTR);
+        if (count <= 0) {
+            const int error = count == 0 ? EIO : errno;
+            cleanupTemporary();
+            throw NativeFailure(writeFailureCode(error), "publish",
+                    "Unable to read the complete saved working copy.", error);
+        }
+        ssize_t written = 0;
+        while (written < count) {
+            ssize_t result;
+            do {
+                result = ::write(temporaryDescriptor, buffer.data() + written,
+                                 static_cast<size_t>(count - written));
+            } while (result < 0 && errno == EINTR);
+            if (result <= 0) {
+                const int error = result == 0 ? EIO : errno;
+                cleanupTemporary();
+                throw NativeFailure(writeFailureCode(error), "publish",
+                        "Unable to write the complete publication temporary file.", error);
+            }
+            written += result;
+        }
+        offset += count;
+    }
+
+    struct stat workingStatusAfterCopy {};
+    if (::fstat(stream_->descriptor(), &workingStatusAfterCopy) != 0
+            || workingStatusAfterCopy.st_size != workingStatus.st_size
+            || workingStatusAfterCopy.st_mtim.tv_sec != workingStatus.st_mtim.tv_sec
+            || workingStatusAfterCopy.st_mtim.tv_nsec != workingStatus.st_mtim.tv_nsec
+            || workingStatusAfterCopy.st_ctim.tv_sec != workingStatus.st_ctim.tv_sec
+            || workingStatusAfterCopy.st_ctim.tv_nsec != workingStatus.st_ctim.tv_nsec) {
+        const int error = errno;
+        cleanupTemporary();
+        throw NativeFailure(kSourceChanged, "publish",
+                "The Working Copy changed while it was being copied for publication.", error);
+    }
+
+    if (::fchmod(temporaryDescriptor, targetStatus.st_mode & 0777) != 0) {
+        const int error = errno;
+        cleanupTemporary();
+        throw NativeFailure(writeFailureCode(error), "publish",
+                "Unable to preserve the original file permission bits.", error);
+    }
+    do { syncResult = ::fsync(temporaryDescriptor); }
+    while (syncResult != 0 && errno == EINTR);
+    if (syncResult != 0) {
+        const int error = errno;
+        cleanupTemporary();
+        throw NativeFailure(writeFailureCode(error), "publish",
+                "Unable to synchronize the publication temporary file.", error);
+    }
+
+    struct stat finalTargetStatus {};
+    if (::fstatat(directoryDescriptor, destinationName.c_str(), &finalTargetStatus,
+                  AT_SYMLINK_NOFOLLOW) != 0
+            || finalTargetStatus.st_dev != targetStatus.st_dev
+            || finalTargetStatus.st_ino != targetStatus.st_ino
+            || finalTargetStatus.st_size != targetStatus.st_size
+            || finalTargetStatus.st_mtim.tv_sec != targetStatus.st_mtim.tv_sec
+            || finalTargetStatus.st_mtim.tv_nsec != targetStatus.st_mtim.tv_nsec
+            || finalTargetStatus.st_ctim.tv_sec != targetStatus.st_ctim.tv_sec
+            || finalTargetStatus.st_ctim.tv_nsec != targetStatus.st_ctim.tv_nsec) {
+        const int error = errno;
+        cleanupTemporary();
+        throw NativeFailure(kSourceChanged, "publish",
+                "The original destination changed immediately before publication.", error);
+    }
+
+    const int publishedDescriptor = ::openat(
+            directoryDescriptor, temporaryName.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (publishedDescriptor < 0) {
+        const int error = errno;
+        cleanupTemporary();
+        throw NativeFailure(kWriteFailed, "publish",
+                "Unable to retain a read-only descriptor for the publication file.", error);
+    }
+    ScopedFd publishedGuard(publishedDescriptor);
+    struct stat publishedStatus {};
+    if (::fstat(publishedDescriptor, &publishedStatus) != 0
+            || !S_ISREG(publishedStatus.st_mode)
+            || publishedStatus.st_nlink != 1
+            || publishedStatus.st_size != workingStatus.st_size) {
+        const int error = errno;
+        cleanupTemporary();
+        throw NativeFailure(kWriteFailed, "publish",
+                "The publication temporary file could not be verified.", error);
+    }
+
+    if (::renameat(directoryDescriptor, temporaryName.c_str(),
+                   directoryDescriptor, destinationName.c_str()) != 0) {
+        const int error = errno;
+        cleanupTemporary();
+        throw NativeFailure(writeFailureCode(error), "publish",
+                "Atomic replacement of the original destination failed.", error);
+    }
+    temporaryExists = false;
+    sourceDescriptor_ = std::move(publishedGuard);
+    struct stat committedStatus {};
+    if (::fstat(sourceDescriptor_.get(), &committedStatus) == 0) {
+        publishedStatus = committedStatus;
+    }
+    initialStatus_ = publishedStatus;
+
+    do { syncResult = ::fsync(directoryDescriptor); }
+    while (syncResult != 0 && errno == EINTR);
+    return syncResult == 0 ? 0 : 1;
 }
 
 jobjectArray newArtworkInfoArray(
@@ -2377,7 +2809,9 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
                 maxArtworkCount,
                 maxTotalArtworkBytes,
                 std::move(containerState),
-                std::move(compressionState)
+                std::move(compressionState),
+                scanLimits,
+                static_cast<size_t>(maxSingleReadBytes)
         );
         session->verifySourceUnchanged("open");
         return registerSession(std::move(session));
@@ -2600,6 +3034,43 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeRemoveUnsupporte
         session->removeUnsupportedProperties(unsupportedKeys);
     } catch (...) {
         throwCurrentException(environment, "removeUnsupportedProperties");
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeSave(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        session->saveAndVerify();
+    } catch (...) {
+        throwCurrentException(environment, "save");
+    }
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativePublish(
+        JNIEnv *environment, jclass bridgeClass, jlong handle,
+        jint directoryDescriptor, jstring destinationName, jstring temporaryName
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return -1;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string destination = readJavaString(
+                environment, destinationName, "destinationName", "publish", 255U);
+        const std::string temporary = readJavaString(
+                environment, temporaryName, "temporaryName", "publish", 255U);
+        if (environment->ExceptionCheck()) return -1;
+        return session->publishLocal(directoryDescriptor, destination, temporary);
+    } catch (...) {
+        throwCurrentException(environment, "publish");
+        return -1;
     }
 }
 

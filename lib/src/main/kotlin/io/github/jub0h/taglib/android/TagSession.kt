@@ -3,10 +3,12 @@ package io.github.jub0h.taglib.android
 import android.os.ParcelFileDescriptor
 import io.github.jub0h.taglib.android.internal.IoMetricsSnapshot
 import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
+import io.github.jub0h.taglib.android.internal.LocalPublicationTarget
 import io.github.jub0h.taglib.android.internal.WorkingCopy
 import java.io.Closeable
 import java.io.IOException
 import java.util.LinkedHashMap
+import java.util.UUID
 
 /**
  * Represents an opened audio source, its native TagLib parser, and an
@@ -14,13 +16,15 @@ import java.util.LinkedHashMap
  *
  * Every operation is serialized with close(). Native code additionally
  * protects the opaque handle against calls that race with handle removal.
- * Metadata access and mutation are synchronous and must not run on the Android
- * main thread. Mutations affect only a Context-backed private working copy.
+ * Metadata access, mutation, saving, and publication are synchronous and must
+ * not run on the Android main thread. Mutations and save affect only a private
+ * Working Copy; publish is an explicit local destination replacement.
  */
 class TagSession internal constructor(
     private val parcelFileDescriptor: ParcelFileDescriptor,
     options: OpenOptions,
-    internal val workingCopy: WorkingCopy?
+    internal val workingCopy: WorkingCopy?,
+    private val publicationTarget: LocalPublicationTarget?
 ) : Closeable, AudioTag {
 
     private val lock = Any()
@@ -46,6 +50,11 @@ class TagSession internal constructor(
             }
             try {
                 workingCopy?.close()
+            } catch (cleanupFailure: Throwable) {
+                failure.addSuppressed(cleanupFailure)
+            }
+            try {
+                publicationTarget?.close()
             } catch (cleanupFailure: Throwable) {
                 failure.addSuppressed(cleanupFailure)
             }
@@ -90,12 +99,55 @@ class TagSession internal constructor(
 
     /**
      * Replaces the common textual metadata represented by [properties].
-     * Changes remain in the private working copy and are not saved or published.
+     * Changes remain in the private Working Copy until [save] is called.
      */
     @Throws(TagLibException::class)
     override fun setProperties(properties: Map<String, List<String>>): TagWriteResult {
         return withNativeSession { handle ->
             NativeSessionAdapter.setProperties(handle, properties, resourceLimits)
+        }
+    }
+
+    /**
+     * Saves pending TagLib mutations to the private Working Copy and reparses
+     * the saved bytes to verify that the audio file remains valid. The original
+     * destination is never modified by this operation.
+     */
+    @Throws(TagLibException::class)
+    fun save() {
+        withNativeSession(NativeSessionAdapter::save)
+    }
+
+    /**
+     * Atomically publishes a previously saved Working Copy over a local
+     * File/path destination. Call [save] before this method. Sessions opened
+     * through the URI overload or without Context do not expose local publication.
+     *
+     * A durability-unconfirmed result means rename succeeded and the new file
+     * is visible, but the parent-directory fsync did not complete successfully.
+     */
+    @Throws(TagLibException::class)
+    fun publish(): TagPublicationResult {
+        return withNativeSession { handle ->
+            val target = publicationTarget ?: throw IllegalStateException(
+                "This session does not have a publishable local File/path destination."
+            )
+            check(workingCopy != null) {
+                "Local publication requires a Context-backed Working Copy."
+            }
+            val nativeStatus = NativeSessionAdapter.publish(
+                handle = handle,
+                directoryFileDescriptor = target.directoryDescriptor.fd,
+                destinationName = target.destinationName,
+                temporaryName = ".taglib-publish-${UUID.randomUUID()}.tmp"
+            )
+            TagPublicationResult(
+                if (nativeStatus == 0) {
+                    TagPublicationResult.Status.PUBLISHED_DURABLE
+                } else {
+                    TagPublicationResult.Status.PUBLISHED_DURABILITY_UNCONFIRMED
+                }
+            )
         }
     }
 
@@ -233,7 +285,8 @@ class TagSession internal constructor(
 
     /**
      * Closes the native parser and its duplicated descriptors, then closes
-     * the Android source descriptor and removes the private working copy.
+     * the Android source descriptor, removes the private working copy, and
+     * releases the retained local publication directory descriptor.
      * Repeated calls have no effect.
      *
      * @throws IOException If native, Android, or working-copy cleanup fails.
@@ -280,6 +333,15 @@ class TagSession internal constructor(
                 } else {
                     failure.addSuppressed(cleanupFailure)
                 }
+            }
+
+            try {
+                publicationTarget?.close()
+            } catch (cause: Throwable) {
+                val cleanupFailure = TagLibCleanupException(
+                    "Failed to close the local publication directory descriptor.", cause
+                )
+                if (failure == null) failure = cleanupFailure else failure.addSuppressed(cleanupFailure)
             }
 
             if (failure != null) {
