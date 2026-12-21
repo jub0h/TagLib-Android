@@ -49,9 +49,10 @@ internal object WorkingCopyManager {
             ensurePrivateDirectory(workingDirectory)
             val sourceStat = Os.fstat(source.fileDescriptor)
             validateSource(sourceStat, maxFileSizeBytes)
-            ensureAvailableSpace(workingDirectory, sourceStat.st_size)
 
             val destinationStat = withDirectoryLock(workingDirectory) {
+                recoverOrphans(workingDirectory)
+                ensureAvailableSpace(workingDirectory, sourceStat.st_size)
                 val created = createExclusiveFile(workingDirectory)
                 createdWorkingCopy = created
                 path = created.file
@@ -268,6 +269,93 @@ internal object WorkingCopyManager {
                 actualValue = requiredBytes,
                 maximumValue = availableBytes
             )
+        }
+    }
+
+    /**
+     * Removes only reserved working-copy files whose session lock can be
+     * acquired. The caller holds the directory coordination lock, so a new
+     * copy cannot be observed between creation and acquisition of its lock.
+     */
+    private fun recoverOrphans(directory: File) {
+        val candidates = directory.listFiles() ?: return
+        candidates.forEach { candidate ->
+            if (!candidate.name.startsWith("working-") ||
+                !candidate.name.endsWith(".tmp")
+            ) {
+                return@forEach
+            }
+            val identifier = candidate.name
+                .removePrefix("working-")
+                .removeSuffix(".tmp")
+            val isReservedName = runCatching {
+                UUID.fromString(identifier).toString() == identifier
+            }.getOrDefault(false)
+            if (!isReservedName) {
+                return@forEach
+            }
+
+            var rawDescriptor: java.io.FileDescriptor? = null
+            var descriptor: ParcelFileDescriptor? = null
+            var locked = false
+            try {
+                val openedDescriptor = Os.open(
+                    candidate.absolutePath,
+                    OsConstants.O_RDWR or O_CLOEXEC or OsConstants.O_NOFOLLOW,
+                    0
+                )
+                rawDescriptor = openedDescriptor
+                val ownedDescriptor = ParcelFileDescriptor.dup(openedDescriptor)
+                descriptor = ownedDescriptor
+                Os.close(openedDescriptor)
+                rawDescriptor = null
+
+                val descriptorStatus = Os.fstat(ownedDescriptor.fileDescriptor)
+                if (!OsConstants.S_ISREG(descriptorStatus.st_mode) ||
+                    descriptorStatus.st_nlink != 1L
+                ) {
+                    return@forEach
+                }
+
+                try {
+                    NativeSessionAdapter.lockFile(ownedDescriptor.fd, nonBlocking = true)
+                    locked = true
+                } catch (_: ErrnoException) {
+                    // Any lock failure is treated conservatively as a non-removable candidate.
+                    return@forEach
+                }
+
+                val pathStatus = Os.lstat(candidate.absolutePath)
+                if (OsConstants.S_ISREG(pathStatus.st_mode) &&
+                    pathStatus.st_nlink == 1L &&
+                    pathStatus.st_dev == descriptorStatus.st_dev &&
+                    pathStatus.st_ino == descriptorStatus.st_ino
+                ) {
+                    Os.remove(candidate.absolutePath)
+                }
+            } catch (_: ErrnoException) {
+                // If identity or lock state cannot be verified, leave the file untouched.
+            } catch (_: IOException) {
+                // A descriptor that cannot be safely inspected is not a deletion candidate.
+            } finally {
+                if (locked) {
+                    try {
+                        descriptor?.let { owned -> NativeSessionAdapter.unlockFile(owned.fd) }
+                    } catch (_: ErrnoException) {
+                        // Closing the descriptor also releases its flock.
+                    }
+                }
+                try {
+                    descriptor?.close()
+                } catch (_: IOException) {
+                    // Recovery is best-effort; the next initialization can retry.
+                }
+                try {
+                    rawDescriptor?.let { raw -> Os.close(raw) }
+                } catch (_: ErrnoException) {
+                    // The descriptor is already unusable.
+                }
+            }
         }
     }
 

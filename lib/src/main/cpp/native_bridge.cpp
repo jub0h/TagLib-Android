@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <limits>
 #include <memory>
+#include <map>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -688,6 +689,11 @@ struct NativeArtworkRecord {
     int numberOfColors = 0;
 };
 
+void registerResourceMutexAlias(
+        const struct stat &status,
+        const std::shared_ptr<std::mutex> &resourceMutex
+);
+
 std::unique_ptr<TagLib::File> createParser(
         taglib_android::CheckedFdIOStream *stream,
         Format *detectedFormat
@@ -735,6 +741,7 @@ public:
               artworkBytesTransferred_(0U),
               contentPublished_(false),
               contentPublicationStatus_{},
+              writeFailed_(false),
               closed_(false) {}
 
     ~NativeSession() {
@@ -745,12 +752,23 @@ public:
         return mutex_;
     }
 
+    const struct stat &sourceIdentity() const {
+        return initialStatus_;
+    }
+
     void ensureOpen(const char *operation) const {
         if (closed_ || sourceDescriptor_.get() < 0 || file_ == nullptr || stream_ == nullptr) {
             throw NativeFailure(
                     kSessionClosed,
                     operation,
                     "The native audio session is closed."
+            );
+        }
+        if (writeFailed_) {
+            throw NativeFailure(
+                    kWriteFailed,
+                    operation,
+                    "The Working Copy is no longer trusted after a previous write failure; close this session."
             );
         }
     }
@@ -909,9 +927,14 @@ public:
         verifyBudgetState("setProperties");
         // TagLib updates its in-memory tag model here; persistence is a separate phase.
         saved_ = false;
-        TagLib::PropertyMap unhandled = file_->setProperties(properties);
-        verifyStream("setProperties");
-        return unhandled;
+        try {
+            TagLib::PropertyMap unhandled = file_->setProperties(properties);
+            verifyStream("setProperties");
+            return unhandled;
+        } catch (...) {
+            writeFailed_ = true;
+            throw;
+        }
     }
 
     void removeUnsupportedProperties(const TagLib::StringList &keys) {
@@ -940,27 +963,33 @@ public:
         }
 
         saved_ = false;
-        file_->removeUnsupportedProperties(keys);
-        const TagLib::PropertyMap updated = file_->properties();
-        verifyStream("removeUnsupportedProperties");
-        for (const TagLib::String &key : keys) {
-            for (const TagLib::String &unsupported : updated.unsupportedData()) {
-                if (unsupported == key) {
-                    throw NativeFailure(
-                            kNativeException,
-                            "removeUnsupportedProperties",
-                            "TagLib did not remove a requested unsupported metadata entry."
-                    );
+        try {
+            file_->removeUnsupportedProperties(keys);
+            const TagLib::PropertyMap updated = file_->properties();
+            verifyStream("removeUnsupportedProperties");
+            for (const TagLib::String &key : keys) {
+                for (const TagLib::String &unsupported : updated.unsupportedData()) {
+                    if (unsupported == key) {
+                        throw NativeFailure(
+                                kNativeException,
+                                "removeUnsupportedProperties",
+                                "TagLib did not remove a requested unsupported metadata entry."
+                        );
+                    }
                 }
             }
+            verifyStream("removeUnsupportedProperties");
+            saved_ = false;
+        } catch (...) {
+            writeFailed_ = true;
+            throw;
         }
-        verifyStream("removeUnsupportedProperties");
-        saved_ = false;
     }
 
     void saveAndVerify();
     jint publishLocal(int directoryDescriptor, const std::string &destinationName,
-                      const std::string &temporaryName);
+                      const std::string &temporaryName,
+                      const std::shared_ptr<std::mutex> &resourceMutex);
     jint publishContentUri(int destinationDescriptor);
 
     std::vector<std::string> presentTagTypes() {
@@ -1288,6 +1317,7 @@ private:
     uint64_t artworkBytesTransferred_;
     bool contentPublished_;
     struct stat contentPublicationStatus_;
+    bool writeFailed_;
     bool closed_;
 };
 
@@ -1550,6 +1580,48 @@ std::mutex gRegistryMutex;
 std::unordered_map<jlong, std::shared_ptr<NativeSession>> gSessions;
 std::atomic<jlong> gNextHandle{1};
 
+// Publication is serialized only for sessions whose source descriptors expose
+// the same regular-file identity. Weak entries avoid retaining idle resources.
+std::mutex gResourceMutexesMutex;
+std::map<std::pair<uint64_t, uint64_t>, std::weak_ptr<std::mutex>> gResourceMutexes;
+
+std::shared_ptr<std::mutex> acquireResourceMutex(const struct stat &status) {
+    const auto key = std::make_pair(
+            static_cast<uint64_t>(status.st_dev),
+            static_cast<uint64_t>(status.st_ino)
+    );
+    std::lock_guard<std::mutex> guard(gResourceMutexesMutex);
+    for (auto iterator = gResourceMutexes.begin(); iterator != gResourceMutexes.end();) {
+        if (iterator->second.expired()) {
+            iterator = gResourceMutexes.erase(iterator);
+        } else {
+            ++iterator;
+        }
+    }
+    const auto existing = gResourceMutexes.find(key);
+    if (existing != gResourceMutexes.end()) {
+        std::shared_ptr<std::mutex> retained = existing->second.lock();
+        if (retained != nullptr) {
+            return retained;
+        }
+    }
+    auto created = std::make_shared<std::mutex>();
+    gResourceMutexes[key] = created;
+    return created;
+}
+
+void registerResourceMutexAlias(
+        const struct stat &status,
+        const std::shared_ptr<std::mutex> &resourceMutex
+) {
+    const auto key = std::make_pair(
+            static_cast<uint64_t>(status.st_dev),
+            static_cast<uint64_t>(status.st_ino)
+    );
+    std::lock_guard<std::mutex> guard(gResourceMutexesMutex);
+    gResourceMutexes[key] = resourceMutex;
+}
+
 jlong registerSession(std::shared_ptr<NativeSession> session) {
     std::lock_guard<std::mutex> guard(gRegistryMutex);
 
@@ -1652,185 +1724,191 @@ std::unique_ptr<TagLib::File> createParser(
 
 void NativeSession::saveAndVerify() {
     ensureWritable("save");
-    saved_ = false;
-    verifyBudgetState("save");
-    (void) tagSnapshot();
-    (void) artworkSnapshot("save");
+    try {
+        saved_ = false;
+        verifyBudgetState("save");
+        (void) tagSnapshot();
+        (void) artworkSnapshot("save");
 
-    constexpr uint64_t kFlacMetadataBlockMaximum = 0x00FFFFFFULL;
-    if (auto *oggFlac = dynamic_cast<TagLib::Ogg::FLAC::File *>(file_.get())) {
-        if (!oggFlac->hasXiphComment()) {
-            throw NativeFailure(kSaveRejected, "save",
-                    "TagLib 2.3.2 cannot save Ogg FLAC files without an existing Vorbis-comment packet.");
-        }
-        const TagLib::ByteVector renderedComment = oggFlac->tag()->render(false);
-        if (static_cast<uint64_t>(renderedComment.size()) > kFlacMetadataBlockMaximum) {
-            throw NativeFailure(kSaveRejected, "save",
-                    "The Ogg FLAC comment packet exceeds the format limit; saving was rejected to prevent TagLib from removing embedded pictures.");
-        }
-    }
-    if (auto *flac = dynamic_cast<TagLib::FLAC::File *>(file_.get())) {
-        TagLib::Ogg::XiphComment *xiphComment = flac->xiphComment(true);
-        if (!flac->hasXiphComment()) {
-            TagLib::Tag::duplicate(flac->tag(), xiphComment, false);
-        }
-        const TagLib::ByteVector renderedComment = xiphComment->render(false);
-        if (static_cast<uint64_t>(renderedComment.size()) > kFlacMetadataBlockMaximum) {
-            throw NativeFailure(kSaveRejected, "save",
-                    "The FLAC Vorbis-comment block exceeds the format limit.");
-        }
-        for (TagLib::FLAC::Picture *picture : flac->pictureList()) {
-            if (picture != nullptr && static_cast<uint64_t>(picture->render().size())
-                    > kFlacMetadataBlockMaximum) {
+        constexpr uint64_t kFlacMetadataBlockMaximum = 0x00FFFFFFULL;
+        if (auto *oggFlac = dynamic_cast<TagLib::Ogg::FLAC::File *>(file_.get())) {
+            if (!oggFlac->hasXiphComment()) {
                 throw NativeFailure(kSaveRejected, "save",
-                        "A FLAC picture block exceeds the format limit; saving was rejected to prevent TagLib from silently dropping it.");
+                        "TagLib 2.3.2 cannot save Ogg FLAC files without an existing Vorbis-comment packet.");
+            }
+            const TagLib::ByteVector renderedComment = oggFlac->tag()->render(false);
+            if (static_cast<uint64_t>(renderedComment.size()) > kFlacMetadataBlockMaximum) {
+                throw NativeFailure(kSaveRejected, "save",
+                        "The Ogg FLAC comment packet exceeds the format limit; saving was rejected to prevent TagLib from removing embedded pictures.");
             }
         }
-        const TagLib::ByteVector bextData = flac->BEXTData();
-        const TagLib::ByteVector xmlData = flac->iXMLData().data(TagLib::String::UTF8);
-        if ((!bextData.isEmpty() && static_cast<uint64_t>(bextData.size()) + 12ULL
-                    > kFlacMetadataBlockMaximum)
-                || (!xmlData.isEmpty() && static_cast<uint64_t>(xmlData.size()) + 12ULL
-                    > kFlacMetadataBlockMaximum)) {
+        if (auto *flac = dynamic_cast<TagLib::FLAC::File *>(file_.get())) {
+            TagLib::Ogg::XiphComment *xiphComment = flac->xiphComment(true);
+            if (!flac->hasXiphComment()) {
+                TagLib::Tag::duplicate(flac->tag(), xiphComment, false);
+            }
+            const TagLib::ByteVector renderedComment = xiphComment->render(false);
+            if (static_cast<uint64_t>(renderedComment.size()) > kFlacMetadataBlockMaximum) {
+                throw NativeFailure(kSaveRejected, "save",
+                        "The FLAC Vorbis-comment block exceeds the format limit.");
+            }
+            for (TagLib::FLAC::Picture *picture : flac->pictureList()) {
+                if (picture != nullptr && static_cast<uint64_t>(picture->render().size())
+                        > kFlacMetadataBlockMaximum) {
+                    throw NativeFailure(kSaveRejected, "save",
+                            "A FLAC picture block exceeds the format limit; saving was rejected to prevent TagLib from silently dropping it.");
+                }
+            }
+            const TagLib::ByteVector bextData = flac->BEXTData();
+            const TagLib::ByteVector xmlData = flac->iXMLData().data(TagLib::String::UTF8);
+            if ((!bextData.isEmpty() && static_cast<uint64_t>(bextData.size()) + 12ULL
+                        > kFlacMetadataBlockMaximum)
+                    || (!xmlData.isEmpty() && static_cast<uint64_t>(xmlData.size()) + 12ULL
+                        > kFlacMetadataBlockMaximum)) {
+                throw NativeFailure(kSaveRejected, "save",
+                        "A FLAC broadcast-metadata block exceeds the format limit.");
+            }
+        }
+
+        bool saveAccepted = false;
+        {
+            taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+            taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+            saveAccepted = file_->save();
+        }
+        verifyBudgetState("save");
+        if (stream_->hasError()) {
+            throwStreamFailure("save", *stream_);
+        }
+        if (!saveAccepted) {
             throw NativeFailure(kSaveRejected, "save",
-                    "A FLAC broadcast-metadata block exceeds the format limit.");
+                    "TagLib rejected saving this format or metadata state.");
         }
-    }
-
-    bool saveAccepted = false;
-    {
-        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
-        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
-        saveAccepted = file_->save();
-    }
-    verifyBudgetState("save");
-    if (stream_->hasError()) {
-        throwStreamFailure("save", *stream_);
-    }
-    if (!saveAccepted) {
-        throw NativeFailure(kSaveRejected, "save",
-                "TagLib rejected saving this format or metadata state.");
-    }
-    int syncResult;
-    do {
-        syncResult = ::fsync(stream_->descriptor());
-    } while (syncResult != 0 && errno == EINTR);
-    if (syncResult != 0) {
-        const int error = errno;
-        throw NativeFailure(writeFailureCode(error),
-                "save", "Unable to synchronize the saved working copy.", error);
-    }
-
-    const uint64_t consumedScanBytes = saturatedMetricSum(streamBytesReadBase_, stream_->bytesRead());
-    const uint64_t consumedScanReads = saturatedMetricSum(streamReadCallsBase_, stream_->readCalls());
-    const uint64_t consumedScanSeeks = saturatedMetricSum(streamSeekCallsBase_, stream_->seekCalls());
-    if (consumedScanBytes >= scanLimits_.maxScanBytes
-            || consumedScanReads >= scanLimits_.maxScanReadOperations
-            || consumedScanSeeks >= scanLimits_.maxScanSeekOperations) {
-        const char *resource = consumedScanBytes >= scanLimits_.maxScanBytes
-                ? "maxScanBytes"
-                : (consumedScanReads >= scanLimits_.maxScanReadOperations
-                        ? "maxScanReadOperations" : "maxScanSeekOperations");
-        const uint64_t actual = std::string(resource) == "maxScanBytes"
-                ? consumedScanBytes : (std::string(resource) == "maxScanReadOperations"
-                        ? consumedScanReads : consumedScanSeeks);
-        const uint64_t maximum = std::string(resource) == "maxScanBytes"
-                ? scanLimits_.maxScanBytes : (std::string(resource) == "maxScanReadOperations"
-                        ? scanLimits_.maxScanReadOperations : scanLimits_.maxScanSeekOperations);
-        throw NativeFailure(kResourceLimit, "save",
-                "The session scan budget is exhausted before saved-file validation.", 0,
-                resource, static_cast<jlong>(actual), static_cast<jlong>(maximum));
-    }
-    taglib_android::ScanBudgetLimits remainingScanLimits;
-    remainingScanLimits.maxScanBytes = scanLimits_.maxScanBytes - consumedScanBytes;
-    remainingScanLimits.maxScanReadOperations = scanLimits_.maxScanReadOperations - consumedScanReads;
-    remainingScanLimits.maxScanSeekOperations = scanLimits_.maxScanSeekOperations - consumedScanSeeks;
-
-    const int duplicate = duplicateDescriptor(stream_->descriptor());
-    if (duplicate < 0) {
-        const int error = errno;
-        throw NativeFailure(kWriteFailed, "save",
-                "Unable to reopen the saved working copy for validation.", error);
-    }
-    ScopedFd duplicateGuard(duplicate);
-    auto validationStream = std::make_unique<taglib_android::CheckedFdIOStream>(
-            duplicateGuard.get(), false, maxSingleReadBytes_, remainingScanLimits);
-    (void) duplicateGuard.release();
-    if (!validationStream->isOpen() || validationStream->hasError()) {
-        const int error = validationStream->errorNumber();
-        throw NativeFailure(kWriteFailed, "save",
-                "Unable to initialize the saved working-copy validation stream.", error);
-    }
-
-    taglib_android::ContainerBudgetState validationContainer = containerBudget_;
-    validationContainer.resourceLimitExceeded = false;
-    validationContainer.resourceName.clear();
-    validationContainer.detail.clear();
-    validationContainer.actualValue = -1;
-    validationContainer.maximumValue = -1;
-    taglib_android::CompressionBudgetState validationCompression = compressionBudget_;
-    validationCompression.failure = taglib_android::CompressionFailure::None;
-    validationCompression.resourceName.clear();
-    validationCompression.detail.clear();
-    validationCompression.actualValue = -1;
-    validationCompression.maximumValue = -1;
-    Format validatedFormat = format_;
-    std::unique_ptr<TagLib::File> validationFile;
-    TagLib::AudioProperties *validatedAudioProperties = nullptr;
-    {
-        taglib_android::ScopedContainerBudget containerScope(validationContainer);
-        taglib_android::ScopedCompressionBudget compressionScope(validationCompression);
-        validationFile = createParser(validationStream.get(), &validatedFormat);
-        if (validationFile != nullptr && validationFile->isOpen() && validationFile->isValid()) {
-            validatedAudioProperties = validationFile->audioProperties();
+        int syncResult;
+        do {
+            syncResult = ::fsync(stream_->descriptor());
+        } while (syncResult != 0 && errno == EINTR);
+        if (syncResult != 0) {
+            const int error = errno;
+            throw NativeFailure(writeFailureCode(error),
+                    "save", "Unable to synchronize the saved working copy.", error);
         }
-    }
-    containerBudget_ = std::move(validationContainer);
-    compressionBudget_ = std::move(validationCompression);
-    if (containerBudget_.resourceLimitExceeded) {
-        throw NativeFailure(kResourceLimit, "save", containerBudget_.detail, 0,
-                containerBudget_.resourceName, containerBudget_.actualValue,
-                containerBudget_.maximumValue);
-    }
-    if (compressionBudget_.failure == taglib_android::CompressionFailure::ResourceLimit) {
-        throw NativeFailure(kResourceLimit, "save", compressionBudget_.detail, 0,
-                compressionBudget_.resourceName, compressionBudget_.actualValue,
-                compressionBudget_.maximumValue);
-    }
-    if (compressionBudget_.failure == taglib_android::CompressionFailure::InvalidData) {
-        throw NativeFailure(kParserIncomplete, "save", compressionBudget_.detail);
-    }
-    if (validationStream->hasError()) {
-        throwStreamFailure("validateSavedCopy", *validationStream);
-    }
-    if (validationFile == nullptr || !validationFile->isOpen()
-            || !validationFile->isValid() || validatedFormat != format_
-            || validatedAudioProperties == nullptr) {
-        throw NativeFailure(kInvalidFile, "save",
-                "The saved working copy failed TagLib parser validation.");
-    }
 
-    file_.reset();
-    if (stream_ != nullptr) {
-        streamBytesReadBase_ = saturatedMetricSum(streamBytesReadBase_, stream_->bytesRead());
-        streamReadCallsBase_ = saturatedMetricSum(streamReadCallsBase_, stream_->readCalls());
-        streamSeekCallsBase_ = saturatedMetricSum(streamSeekCallsBase_, stream_->seekCalls());
-        const int closeError = stream_->closeDescriptor();
-        stream_.reset();
-        if (closeError != 0) {
+        const uint64_t consumedScanBytes = saturatedMetricSum(streamBytesReadBase_, stream_->bytesRead());
+        const uint64_t consumedScanReads = saturatedMetricSum(streamReadCallsBase_, stream_->readCalls());
+        const uint64_t consumedScanSeeks = saturatedMetricSum(streamSeekCallsBase_, stream_->seekCalls());
+        if (consumedScanBytes >= scanLimits_.maxScanBytes
+                || consumedScanReads >= scanLimits_.maxScanReadOperations
+                || consumedScanSeeks >= scanLimits_.maxScanSeekOperations) {
+            const char *resource = consumedScanBytes >= scanLimits_.maxScanBytes
+                    ? "maxScanBytes"
+                    : (consumedScanReads >= scanLimits_.maxScanReadOperations
+                            ? "maxScanReadOperations" : "maxScanSeekOperations");
+            const uint64_t actual = std::string(resource) == "maxScanBytes"
+                    ? consumedScanBytes : (std::string(resource) == "maxScanReadOperations"
+                            ? consumedScanReads : consumedScanSeeks);
+            const uint64_t maximum = std::string(resource) == "maxScanBytes"
+                    ? scanLimits_.maxScanBytes : (std::string(resource) == "maxScanReadOperations"
+                            ? scanLimits_.maxScanReadOperations : scanLimits_.maxScanSeekOperations);
+            throw NativeFailure(kResourceLimit, "save",
+                    "The session scan budget is exhausted before saved-file validation.", 0,
+                    resource, static_cast<jlong>(actual), static_cast<jlong>(maximum));
+        }
+        taglib_android::ScanBudgetLimits remainingScanLimits;
+        remainingScanLimits.maxScanBytes = scanLimits_.maxScanBytes - consumedScanBytes;
+        remainingScanLimits.maxScanReadOperations = scanLimits_.maxScanReadOperations - consumedScanReads;
+        remainingScanLimits.maxScanSeekOperations = scanLimits_.maxScanSeekOperations - consumedScanSeeks;
+
+        const int duplicate = duplicateDescriptor(stream_->descriptor());
+        if (duplicate < 0) {
+            const int error = errno;
             throw NativeFailure(kWriteFailed, "save",
-                    "Unable to release the previous working-copy stream.", closeError);
+                    "Unable to reopen the saved working copy for validation.", error);
         }
+        ScopedFd duplicateGuard(duplicate);
+        auto validationStream = std::make_unique<taglib_android::CheckedFdIOStream>(
+                duplicateGuard.get(), false, maxSingleReadBytes_, remainingScanLimits);
+        (void) duplicateGuard.release();
+        if (!validationStream->isOpen() || validationStream->hasError()) {
+            const int error = validationStream->errorNumber();
+            throw NativeFailure(kWriteFailed, "save",
+                    "Unable to initialize the saved working-copy validation stream.", error);
+        }
+
+        taglib_android::ContainerBudgetState validationContainer = containerBudget_;
+        validationContainer.resourceLimitExceeded = false;
+        validationContainer.resourceName.clear();
+        validationContainer.detail.clear();
+        validationContainer.actualValue = -1;
+        validationContainer.maximumValue = -1;
+        taglib_android::CompressionBudgetState validationCompression = compressionBudget_;
+        validationCompression.failure = taglib_android::CompressionFailure::None;
+        validationCompression.resourceName.clear();
+        validationCompression.detail.clear();
+        validationCompression.actualValue = -1;
+        validationCompression.maximumValue = -1;
+        Format validatedFormat = format_;
+        std::unique_ptr<TagLib::File> validationFile;
+        TagLib::AudioProperties *validatedAudioProperties = nullptr;
+        {
+            taglib_android::ScopedContainerBudget containerScope(validationContainer);
+            taglib_android::ScopedCompressionBudget compressionScope(validationCompression);
+            validationFile = createParser(validationStream.get(), &validatedFormat);
+            if (validationFile != nullptr && validationFile->isOpen() && validationFile->isValid()) {
+                validatedAudioProperties = validationFile->audioProperties();
+            }
+        }
+        containerBudget_ = std::move(validationContainer);
+        compressionBudget_ = std::move(validationCompression);
+        if (containerBudget_.resourceLimitExceeded) {
+            throw NativeFailure(kResourceLimit, "save", containerBudget_.detail, 0,
+                    containerBudget_.resourceName, containerBudget_.actualValue,
+                    containerBudget_.maximumValue);
+        }
+        if (compressionBudget_.failure == taglib_android::CompressionFailure::ResourceLimit) {
+            throw NativeFailure(kResourceLimit, "save", compressionBudget_.detail, 0,
+                    compressionBudget_.resourceName, compressionBudget_.actualValue,
+                    compressionBudget_.maximumValue);
+        }
+        if (compressionBudget_.failure == taglib_android::CompressionFailure::InvalidData) {
+            throw NativeFailure(kParserIncomplete, "save", compressionBudget_.detail);
+        }
+        if (validationStream->hasError()) {
+            throwStreamFailure("validateSavedCopy", *validationStream);
+        }
+        if (validationFile == nullptr || !validationFile->isOpen()
+                || !validationFile->isValid() || validatedFormat != format_
+                || validatedAudioProperties == nullptr) {
+            throw NativeFailure(kInvalidFile, "save",
+                    "The saved working copy failed TagLib parser validation.");
+        }
+
+        file_.reset();
+        if (stream_ != nullptr) {
+            streamBytesReadBase_ = saturatedMetricSum(streamBytesReadBase_, stream_->bytesRead());
+            streamReadCallsBase_ = saturatedMetricSum(streamReadCallsBase_, stream_->readCalls());
+            streamSeekCallsBase_ = saturatedMetricSum(streamSeekCallsBase_, stream_->seekCalls());
+            const int closeError = stream_->closeDescriptor();
+            stream_.reset();
+            if (closeError != 0) {
+                throw NativeFailure(kWriteFailed, "save",
+                        "Unable to release the previous working-copy stream.", closeError);
+            }
+        }
+        stream_ = std::move(validationStream);
+        file_ = std::move(validationFile);
+        saved_ = true;
+    } catch (...) {
+        writeFailed_ = true;
+        throw;
     }
-    stream_ = std::move(validationStream);
-    file_ = std::move(validationFile);
-    saved_ = true;
 }
 
 jint NativeSession::publishLocal(
         int directoryDescriptor,
         const std::string &destinationName,
-        const std::string &temporaryName
+        const std::string &temporaryName,
+        const std::shared_ptr<std::mutex> &resourceMutex
 ) {
     ensureWritable("publish");
     if (!saved_) {
@@ -2003,6 +2081,9 @@ jint NativeSession::publishLocal(
         throw NativeFailure(kWriteFailed, "publish",
                 "The publication temporary file could not be verified.", error);
     }
+
+    // Register the new inode before rename exposes it to newly opened sessions.
+    registerResourceMutexAlias(publishedStatus, resourceMutex);
 
     if (::renameat(directoryDescriptor, temporaryName.c_str(),
                    directoryDescriptor, destinationName.c_str()) != 0) {
@@ -3286,12 +3367,16 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativePublish(
         if (environment->ExceptionCheck()) return -1;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
         std::lock_guard<std::mutex> guard(session->mutex());
+        std::shared_ptr<std::mutex> resourceMutex =
+                acquireResourceMutex(session->sourceIdentity());
+        std::lock_guard<std::mutex> resourceGuard(*resourceMutex);
         const std::string destination = readJavaString(
                 environment, destinationName, "destinationName", "publish", 255U);
         const std::string temporary = readJavaString(
                 environment, temporaryName, "temporaryName", "publish", 255U);
         if (environment->ExceptionCheck()) return -1;
-        return session->publishLocal(directoryDescriptor, destination, temporary);
+        return session->publishLocal(
+                directoryDescriptor, destination, temporary, resourceMutex);
     } catch (...) {
         throwCurrentException(environment, "publish");
         return -1;
@@ -3308,6 +3393,9 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativePublishContentUr
         if (environment->ExceptionCheck()) return -1;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
         std::lock_guard<std::mutex> guard(session->mutex());
+        std::shared_ptr<std::mutex> resourceMutex =
+                acquireResourceMutex(session->sourceIdentity());
+        std::lock_guard<std::mutex> resourceGuard(*resourceMutex);
         return session->publishContentUri(destinationFileDescriptor);
     } catch (...) {
         throwCurrentException(environment, "publishContentUri");
