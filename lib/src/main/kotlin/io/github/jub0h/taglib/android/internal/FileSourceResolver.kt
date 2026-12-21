@@ -19,6 +19,9 @@ import java.io.IOException
  */
 internal object FileSourceResolver {
 
+    // Linux O_CLOEXEC (02000000), kept local for the library's API 24 minimum.
+    private const val O_CLOEXEC = 0x80000
+
     /**
      * Resolves the private working directory without creating it.
      *
@@ -91,9 +94,15 @@ internal object FileSourceResolver {
 
             rawDirectoryDescriptor = Os.open(
                 parent.absolutePath,
-                OsConstants.O_RDONLY or OsConstants.O_DIRECTORY or OsConstants.O_CLOEXEC,
+                OsConstants.O_RDONLY or OsConstants.O_NONBLOCK or O_CLOEXEC,
                 0
             )
+            val directoryStatus = Os.fstat(rawDirectoryDescriptor)
+            if (!OsConstants.S_ISDIR(directoryStatus.st_mode)) {
+                throw TagLibSourceException(
+                    "The local publication parent is not a directory."
+                )
+            }
             val ownedDirectoryDescriptor = ParcelFileDescriptor.dup(rawDirectoryDescriptor)
             return LocalPublicationTarget(ownedDirectoryDescriptor, name)
         } catch (cause: ErrnoException) {
