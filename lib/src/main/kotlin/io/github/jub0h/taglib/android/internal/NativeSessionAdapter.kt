@@ -10,8 +10,11 @@ import io.github.jub0h.taglib.android.ArtworkInfo
 import io.github.jub0h.taglib.android.EmbeddedPicture
 import io.github.jub0h.taglib.android.OpenOptions
 import io.github.jub0h.taglib.android.PictureType
+import io.github.jub0h.taglib.android.ResourceLimits
+import io.github.jub0h.taglib.android.TagWriteResult
 import java.util.Collections
 import java.util.LinkedHashMap
+import java.util.LinkedHashSet
 
 /**
  * Kotlin-facing adapter kept in the JNI bridge package so package-private
@@ -128,6 +131,61 @@ internal object NativeSessionAdapter {
         }
     }
 
+    fun setProperties(
+        handle: Long,
+        properties: Map<String, List<String>>,
+        limits: ResourceLimits
+    ): TagWriteResult {
+        require(properties.size <= limits.maxTextFields) {
+            "The metadata input exceeds maxTextFields."
+        }
+        val snapshot = LinkedHashMap<String, List<String>>(properties.size)
+        var entryCount = 0L
+        properties.forEach { (key, values) ->
+            val safeKey = requireNotNull(key) { "Property keys must not be null." }
+            val safeValues = requireNotNull(values) { "Property value lists must not be null." }
+            entryCount++
+            require(entryCount <= limits.maxTextFields.toLong()) {
+                "The metadata input exceeds maxTextFields."
+            }
+            require(safeValues.size.toLong() <= limits.maxTextFields.toLong() - entryCount) {
+                "The metadata input exceeds maxTextFields."
+            }
+            entryCount += safeValues.size.toLong()
+            snapshot[safeKey] = safeValues.map { value ->
+                requireNotNull(value) { "Property values must not be null." }
+            }
+        }
+        validateProperties(snapshot, limits)
+        return translate {
+            val entries = snapshot.entries.toList()
+            val keys = Array(entries.size) { index -> entries[index].key }
+            val values = Array(entries.size) { index -> entries[index].value.toTypedArray() }
+            val native = NativeBridge.nativeSetProperties(handle, keys, values)
+            val unhandled = LinkedHashMap<String, List<String>>(native.unhandledPropertyKeys.size)
+            native.unhandledPropertyKeys.indices.forEach { index ->
+                unhandled[native.unhandledPropertyKeys[index]] =
+                    Collections.unmodifiableList(native.unhandledPropertyValues[index].toList())
+            }
+            TagWriteResult(unhandled, emptyList())
+        }
+    }
+
+    fun removeUnsupportedProperties(handle: Long, keys: Set<String>, limits: ResourceLimits) {
+        require(keys.size <= limits.maxTextFields) {
+            "The unsupported property identifiers exceed maxTextFields."
+        }
+        val snapshot = LinkedHashSet<String>(keys.size)
+        keys.forEach { key ->
+            snapshot.add(requireNotNull(key) { "Unsupported property identifiers must not be null." })
+        }
+        validateTextEntries(snapshot, limits)
+        if (snapshot.isEmpty()) return
+        translate {
+            NativeBridge.nativeRemoveUnsupportedProperties(handle, snapshot.toTypedArray())
+        }
+    }
+
     fun artworkInfo(handle: Long): List<ArtworkInfo> {
         return translate {
             val nativeItems = NativeBridge.nativeGetArtworkInfo(handle)
@@ -198,6 +256,100 @@ internal object NativeSessionAdapter {
             operation()
         } catch (cause: NativeTagLibException) {
             throw NativeExceptionMapper.toPublic(cause)
+        }
+    }
+
+    private fun validateProperties(
+        properties: Map<String, List<String>>,
+        limits: ResourceLimits
+    ) {
+        val canonicalKeys = HashSet<String>(properties.size)
+        var fieldCount = 0L
+        var totalBytes = 0L
+
+        fun validateText(value: String, description: String) {
+            require(value.length <= limits.maxTextFieldBytes) {
+                "$description exceeds maxTextFieldBytes."
+            }
+            require('\u0000' !in value) { "$description must not contain a NUL character." }
+            var index = 0
+            while (index < value.length) {
+                val character = value[index]
+                when {
+                    character.isHighSurrogate() -> {
+                        require(index + 1 < value.length && value[index + 1].isLowSurrogate()) {
+                            "$description contains malformed Unicode."
+                        }
+                        index += 2
+                    }
+                    character.isLowSurrogate() ->
+                        throw IllegalArgumentException("$description contains malformed Unicode.")
+                    else -> index++
+                }
+            }
+
+            val byteCount = value.toByteArray(Charsets.UTF_8).size.toLong()
+            require(byteCount <= limits.maxTextFieldBytes.toLong()) {
+                "$description exceeds maxTextFieldBytes."
+            }
+            require(totalBytes <= limits.maxMetadataBytes - byteCount) {
+                "The metadata input exceeds maxMetadataBytes."
+            }
+            totalBytes += byteCount
+            fieldCount++
+            require(fieldCount <= limits.maxTextFields.toLong()) {
+                "The metadata input exceeds maxTextFields."
+            }
+        }
+
+        properties.forEach { (key, values) ->
+            require(key.isNotEmpty()) { "Property keys must not be empty." }
+            validateText(key, "A property key")
+            require(canonicalKeys.add(key.uppercase(java.util.Locale.ROOT))) {
+                "Property keys must be unique without regard to case."
+            }
+            values.forEach { value -> validateText(value, "A property value") }
+        }
+    }
+
+    private fun validateTextEntries(values: Set<String>, limits: ResourceLimits) {
+        var fieldCount = 0L
+        var totalBytes = 0L
+        values.forEach { value ->
+            require(value.isNotEmpty()) { "Unsupported property identifiers must not be empty." }
+            require(value.length <= limits.maxTextFieldBytes) {
+                "An unsupported property identifier exceeds maxTextFieldBytes."
+            }
+            require('\u0000' !in value) { "Unsupported property identifiers must not contain a NUL character." }
+            var index = 0
+            while (index < value.length) {
+                val character = value[index]
+                when {
+                    character.isHighSurrogate() -> {
+                        require(index + 1 < value.length && value[index + 1].isLowSurrogate()) {
+                            "An unsupported property identifier contains malformed Unicode."
+                        }
+                        index += 2
+                    }
+                    character.isLowSurrogate() ->
+                        throw IllegalArgumentException(
+                            "An unsupported property identifier contains malformed Unicode."
+                        )
+                    else -> index++
+                }
+            }
+            val byteCount = value.toByteArray(Charsets.UTF_8).size.toLong()
+            require(byteCount <= limits.maxTextFieldBytes.toLong()) {
+                "An unsupported property identifier exceeds maxTextFieldBytes."
+            }
+            require(totalBytes <= limits.maxMetadataBytes - byteCount) {
+                "The unsupported property identifiers exceed maxMetadataBytes."
+            }
+            totalBytes += byteCount
+            fieldCount++
+            require(fieldCount <= limits.maxTextFields.toLong()) {
+                "The unsupported property identifiers exceed maxTextFields."
+            }
         }
     }
 }

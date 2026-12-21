@@ -5,7 +5,7 @@ An Android audio metadata library in Kotlin and C++ built on **TagLib 2.3.2**, d
 ## Design Principles
 
 * **Managed source descriptors:** The public API accepts `File`, filesystem paths, and supported Android `Uri` sources. Resolution, descriptor duplication, use, and closure are handled internally.
-* **Isolated write-capable sessions:** Openings with an Android `Context` create a private Working Copy and construct the native parser over its writable stream. The original source descriptor remains read-only and is retained for identity checks. Openings without `Context` remain read-only; public metadata mutation and publication are implemented in later phase 4.5 steps.
+* **Isolated write-capable sessions:** Openings with an Android `Context` create a private Working Copy and construct the native parser over its writable stream. The original source descriptor remains read-only and is retained for identity checks. Common textual metadata can be modified in the Working Copy; saving and publishing it to the original destination remain separate later phases. Openings without `Context` remain read-only.
 * **Checked native I/O (`CheckedFdIOStream`):** The native layer uses a POSIX-backed stream (`pread` / `pwrite` / `ftruncate`) with sticky error tracking to distinguish EOF from real I/O failures.
 * **Session serialization & source checks:** Each session serializes parser operations and closure, while source identity checks detect observable concurrent modifications.
 * **No `Context` retention:** The source resolver prepares Android descriptors and the private working-directory path before creating a native session; the session owns and closes its source and Working Copy resources.
@@ -28,7 +28,48 @@ TagLib.open(file).use { session ->
 }
 ```
 
-> **Performance note:** Opening and metadata extraction are synchronous. Run them off the Android main thread (for example, on `Dispatchers.IO`).
+## Common Metadata Mutation API (Phase 4.5.4)
+
+`TagSession` implements `AudioTag`. Common textual metadata can be modified
+only in sessions opened with an Android `Context`, because those sessions own
+a private writable Working Copy. A session opened without `Context` remains
+read-only and mutation calls fail with `IllegalStateException`.
+
+```kotlin
+TagLib.open(context, file).use { session ->
+    val result = session.setProperties(
+        mapOf(
+            "TITLE" to listOf("A new title"),
+            "ARTIST" to listOf("Artist One", "Artist Two"),
+            "ALBUM" to listOf("An album")
+        )
+    )
+
+    if (!result.isComplete) {
+        // Decide how to handle properties the active format did not apply.
+        println(result.unhandledProperties)
+    }
+
+    session.title = "A convenience-field update"
+    session.unsupportedData.firstOrNull()?.let { identifier ->
+        session.removeUnsupportedProperties(setOf(identifier))
+    }
+}
+```
+
+`setProperties()` replaces the complete common-property set represented by
+the supplied map. Values remain multi-valued lists, and properties TagLib
+cannot apply are returned in `TagWriteResult.unhandledProperties`. Unsupported
+metadata is not implicitly removed; callers must explicitly select entries
+from `unsupportedData`. TagLib 2.3.2 implements Shorten metadata as a
+non-writable stub, so those sessions do not advertise `COMMON_TAG_WRITE`.
+
+These operations modify TagLib's in-memory tag representation over the
+private Working Copy. They do not call `TagLib::File::save()`, persist the
+modified tag bytes, or publish anything to the original file. Saving and
+publication are intentionally deferred to later phase 4.5 steps.
+
+> **Performance note:** Opening, metadata access, and metadata mutation are synchronous. Run them off the Android main thread (for example, on `Dispatchers.IO`).
 
 ## Embedded Artwork Read API (Phase 4.4.1)
 
@@ -63,7 +104,7 @@ this phase does not claim a hard cap on every internal TagLib allocation.
 
 ## Layered API
 
-1. **Common tags (`audio.tag`):** Backed by `PropertyMap` (multi-value lists, explicit reporting of unhandled properties, and convenience fields such as `title`, `artist`, `album`, `year`, and `track`).
+1. **Common tags (`TagSession` / `AudioTag`):** Backed by `PropertyMap` (multi-value lists, explicit reporting of unhandled properties, and convenience fields such as `title`, `artist`, `album`, `year`, and `track`).
 2. **Complex structures (`TagSession.artwork()` / `getArtwork(index)`):** Embedded-picture metadata and detached bytes guarded by configurable per-image, count, and aggregate resource budgets.
 3. **Format-specific APIs (`audio.asMp3()`, `audio.asFlac()`, `audio.asMp4()`, etc.):** Typed access to `ID3v1` / `ID3v2` (`USLT`, `SYLT`, `POPM`, `UFID`), `XiphComment`, `MP4` items and chapters (Nero and QuickTime), `APE` items, and more.
 

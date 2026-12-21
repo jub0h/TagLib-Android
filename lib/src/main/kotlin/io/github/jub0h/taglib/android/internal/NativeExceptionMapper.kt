@@ -19,6 +19,23 @@ internal object NativeExceptionMapper {
                 cause.message ?: "The native resource configuration is invalid.", cause
             )
 
+            NativeErrorCode.READ_ONLY -> if (
+                cause.operation == "setProperties" ||
+                cause.operation == "removeUnsupportedProperties"
+            ) {
+                IllegalStateException(
+                    cause.message ?: "The native audio session is read-only.", cause
+                )
+            } else {
+                TagLibException(
+                    cause.message ?: "The native audio resource is read-only.", cause
+                )
+            }
+
+            NativeErrorCode.SESSION_CLOSED -> IllegalStateException(
+                cause.message ?: "The native audio session cannot be modified.", cause
+            )
+
             NativeErrorCode.UNSUPPORTED_FORMAT ->
                 TagLibUnsupportedFormatException(cause.message ?: "Unsupported audio format.", cause)
 

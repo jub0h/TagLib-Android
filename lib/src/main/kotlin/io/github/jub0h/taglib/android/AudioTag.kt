@@ -59,7 +59,8 @@ interface AudioTag {
      * @return The result describing properties that could not be applied.
      * @throws IllegalArgumentException If the supplied map contains invalid
      * arguments.
-     * @throws IllegalStateException If the owning session is closed.
+     * @throws IllegalStateException If the owning session is closed or does
+     * not have a writable Context-backed working copy.
      * @throws TagLibException If the metadata cannot be modified.
      */
     @Throws(TagLibException::class)
@@ -77,7 +78,8 @@ interface AudioTag {
      * @param keys Unsupported metadata entries to remove.
      * @throws IllegalArgumentException If an entry is not present in
      * [unsupportedData].
-     * @throws IllegalStateException If the owning session is closed.
+     * @throws IllegalStateException If the owning session is closed or does
+     * not have a writable Context-backed working copy.
      * @throws TagLibException If the metadata cannot be modified.
      */
     @Throws(TagLibException::class)

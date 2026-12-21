@@ -6,6 +6,7 @@ import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
 import io.github.jub0h.taglib.android.internal.WorkingCopy
 import java.io.Closeable
 import java.io.IOException
+import java.util.LinkedHashMap
 
 /**
  * Represents an opened audio source, its native TagLib parser, and an
@@ -13,15 +14,17 @@ import java.io.IOException
  *
  * Every operation is serialized with close(). Native code additionally
  * protects the opaque handle against calls that race with handle removal.
- * Metadata access is synchronous and must not run on the Android main thread.
+ * Metadata access and mutation are synchronous and must not run on the Android
+ * main thread. Mutations affect only a Context-backed private working copy.
  */
 class TagSession internal constructor(
     private val parcelFileDescriptor: ParcelFileDescriptor,
     options: OpenOptions,
     internal val workingCopy: WorkingCopy?
-) : Closeable {
+) : Closeable, AudioTag {
 
     private val lock = Any()
+    private val resourceLimits = options.resourceLimits
     private var closed = false
     private val nativeHandle: Long
 
@@ -79,9 +82,20 @@ class TagSession internal constructor(
      * Values remain lists because a property can contain multiple entries.
      */
     @Throws(TagLibException::class)
-    fun properties(): Map<String, List<String>> {
+    override fun properties(): Map<String, List<String>> {
         return withNativeSession { handle ->
             NativeSessionAdapter.tagSnapshot(handle).properties
+        }
+    }
+
+    /**
+     * Replaces the common textual metadata represented by [properties].
+     * Changes remain in the private working copy and are not saved or published.
+     */
+    @Throws(TagLibException::class)
+    override fun setProperties(properties: Map<String, List<String>>): TagWriteResult {
+        return withNativeSession { handle ->
+            NativeSessionAdapter.setProperties(handle, properties, resourceLimits)
         }
     }
 
@@ -118,10 +132,65 @@ class TagSession internal constructor(
      * textual properties.
      */
     @get:Throws(TagLibException::class)
-    val unsupportedData: List<String>
+    override val unsupportedData: List<String>
         get() = withNativeSession { handle ->
             NativeSessionAdapter.tagSnapshot(handle).unsupportedData
         }
+
+    @get:Throws(TagLibException::class)
+    @set:Throws(TagLibException::class)
+    override var title: String?
+        get() = properties()["TITLE"]?.firstOrNull()
+        set(value) = updateConvenienceProperty("TITLE", value)
+
+    @get:Throws(TagLibException::class)
+    @set:Throws(TagLibException::class)
+    override var artist: String?
+        get() = properties()["ARTIST"]?.firstOrNull()
+        set(value) = updateConvenienceProperty("ARTIST", value)
+
+    @get:Throws(TagLibException::class)
+    @set:Throws(TagLibException::class)
+    override var album: String?
+        get() = properties()["ALBUM"]?.firstOrNull()
+        set(value) = updateConvenienceProperty("ALBUM", value)
+
+    @get:Throws(TagLibException::class)
+    @set:Throws(TagLibException::class)
+    override var comment: String?
+        get() = properties()["COMMENT"]?.firstOrNull()
+        set(value) = updateConvenienceProperty("COMMENT", value)
+
+    @get:Throws(TagLibException::class)
+    @set:Throws(TagLibException::class)
+    override var genre: String?
+        get() = properties()["GENRE"]?.firstOrNull()
+        set(value) = updateConvenienceProperty("GENRE", value)
+
+    @get:Throws(TagLibException::class)
+    @set:Throws(TagLibException::class)
+    override var year: Int?
+        get() = properties()["DATE"]?.firstOrNull()?.toIntOrNull()
+        set(value) {
+            require(value == null || value > 0) { "Year must be positive or null." }
+            updateConvenienceProperty("DATE", value?.toString())
+        }
+
+    @get:Throws(TagLibException::class)
+    @set:Throws(TagLibException::class)
+    override var track: Int?
+        get() = properties()["TRACKNUMBER"]?.firstOrNull()?.toIntOrNull()
+        set(value) {
+            require(value == null || value > 0) { "Track number must be positive or null." }
+            updateConvenienceProperty("TRACKNUMBER", value?.toString())
+        }
+
+    @Throws(TagLibException::class)
+    override fun removeUnsupportedProperties(keys: Set<String>) {
+        withNativeSession { handle ->
+            NativeSessionAdapter.removeUnsupportedProperties(handle, keys, resourceLimits)
+        }
+    }
 
     internal fun ioMetricsSnapshot(): IoMetricsSnapshot {
         return withNativeSession(NativeSessionAdapter::ioMetrics)
@@ -135,6 +204,30 @@ class TagSession internal constructor(
                 "The TagLib session is already closed."
             }
             operation(nativeHandle)
+        }
+    }
+
+    private fun updateConvenienceProperty(key: String, value: String?) {
+        withNativeSession { handle ->
+            val updated = LinkedHashMap(
+                NativeSessionAdapter.tagSnapshot(handle).properties
+            )
+            if (value == null) {
+                updated.remove(key)
+            } else {
+                updated[key] = listOf(value)
+            }
+
+            val result = NativeSessionAdapter.setProperties(
+                handle,
+                updated,
+                resourceLimits
+            )
+            if (!result.isComplete) {
+                throw TagLibException(
+                    "The active audio format did not apply the $key convenience property."
+                )
+            }
         }
     }
 

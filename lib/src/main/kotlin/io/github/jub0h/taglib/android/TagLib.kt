@@ -36,7 +36,8 @@ object TagLib {
     /**
      * Opens a local file using a private writable working copy for native
      * parsing. The original source remains open read-only and is retained for
-     * source-identity checks; public metadata mutation is provided separately.
+     * source-identity checks; the returned session exposes common metadata
+     * mutation through [AudioTag].
      *
      * @param context Context used to resolve application-private storage.
      * @param file The source file.
@@ -82,7 +83,8 @@ object TagLib {
     /**
      * Opens a local filesystem path using a private writable working copy for
      * native parsing. The original source remains open read-only and is retained
-     * for source-identity checks; public metadata mutation is provided separately.
+     * for source-identity checks; the returned session exposes common metadata
+     * mutation through [AudioTag].
      *
      * @param context Context used to resolve application-private storage.
      * @param path The filesystem path.

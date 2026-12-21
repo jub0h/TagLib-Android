@@ -84,8 +84,6 @@ final class NativeBridge {
             int index
     ) throws NativeTagLibException;
 
-    // Mutation entry points remain reserved until the safe working-copy
-    // and publication pipeline is implemented.
     static native NativeWriteResult nativeSetProperties(
             long handle,
             String[] propertyKeys,
@@ -97,6 +95,7 @@ final class NativeBridge {
             String[] keys
     ) throws NativeTagLibException;
 
+    // Saving and publication remain reserved for later phase 4.5 steps.
     static native void nativeSave(
             long handle
     ) throws NativeTagLibException;
