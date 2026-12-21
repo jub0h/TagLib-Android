@@ -9,11 +9,26 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Resolves supported Android audio sources into owned parcel descriptors.
+ * Resolves supported Android audio sources into owned parcel descriptors and
+ * application-private storage locations.
  *
  * This class does not retain contexts or source objects after opening.
  */
 internal object FileSourceResolver {
+
+    /**
+     * Resolves the private working directory without creating it.
+     *
+     * Only the resulting filesystem location may be retained by a session;
+     * neither the supplied context nor its application context is retained.
+     */
+    fun workingDirectory(context: Context): File {
+        val applicationContext = context.applicationContext ?: context
+        return File(
+            File(applicationContext.noBackupFilesDir, "taglib-android"),
+            "work"
+        )
+    }
 
     /**
      * Opens a local filesystem file in read-only mode.
@@ -77,8 +92,9 @@ internal object FileSourceResolver {
         context: Context,
         uri: Uri
     ): ParcelFileDescriptor {
+        val applicationContext = context.applicationContext ?: context
         val descriptor = try {
-            context.contentResolver.openFileDescriptor(uri, "r")
+            applicationContext.contentResolver.openFileDescriptor(uri, "r")
         } catch (cause: SecurityException) {
             throw TagLibPermissionException(
                 message = "Permission denied while opening the content URI.",

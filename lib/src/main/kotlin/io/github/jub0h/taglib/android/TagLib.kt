@@ -2,6 +2,7 @@ package io.github.jub0h.taglib.android
 
 import android.content.Context
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import io.github.jub0h.taglib.android.internal.FileSourceResolver
 import java.io.File
 
@@ -32,6 +33,33 @@ object TagLib {
     }
 
     /**
+     * Opens a local file for read access and associates the session with the
+     * application's private working directory for future editing operations.
+     *
+     * The directory is resolved but is not created by this method. The source
+     * remains read-only; working-copy creation is handled by a later phase.
+     *
+     * @param context Context used to resolve application-private storage.
+     * @param file The source file.
+     * @param options Immutable resource policy captured by the session.
+     * @return An open session that owns the source descriptor and private
+     * working-directory location.
+     * @throws TagLibException If the source cannot be opened or parsed.
+     */
+    @JvmStatic
+    @JvmOverloads
+    @Throws(TagLibException::class)
+    fun open(
+        context: Context,
+        file: File,
+        options: OpenOptions = OpenOptions.DEFAULT
+    ): TagSession {
+        val workingDirectory = FileSourceResolver.workingDirectory(context)
+        val descriptor = FileSourceResolver.open(file)
+        return openResolved(descriptor, options, workingDirectory)
+    }
+
+    /**
      * Opens a local filesystem path for read access.
      *
      * @param path The filesystem path.
@@ -53,12 +81,41 @@ object TagLib {
     }
 
     /**
+     * Opens a local filesystem path for read access and associates the session
+     * with the application's private working directory for future editing
+     * operations.
+     *
+     * The directory is resolved but is not created by this method. The source
+     * remains read-only; working-copy creation is handled by a later phase.
+     *
+     * @param context Context used to resolve application-private storage.
+     * @param path The filesystem path.
+     * @param options Immutable resource policy captured by the session.
+     * @return An open session.
+     */
+    @JvmStatic
+    @JvmOverloads
+    @Throws(TagLibException::class)
+    fun open(
+        context: Context,
+        path: String,
+        options: OpenOptions = OpenOptions.DEFAULT
+    ): TagSession {
+        require(path.isNotEmpty()) {
+            "The source path must not be empty."
+        }
+
+        return open(context, File(path), options)
+    }
+
+    /**
      * Opens an Android URI for read access.
      *
      * Supported schemes are `content://` and `file://`. The supplied context
-     * is used only while resolving the descriptor and is not retained.
+     * is used only while resolving the descriptor and private working-directory
+     * location; neither the context nor its application context is retained.
      *
-     * @param context Context used to resolve the URI.
+     * @param context Context used to resolve the URI and application-private storage.
      * @param uri The Android URI identifying the source.
      * @param options Immutable resource policy captured by the session.
      * @return An open session.
@@ -71,13 +128,16 @@ object TagLib {
         uri: Uri,
         options: OpenOptions = OpenOptions.DEFAULT
     ): TagSession {
-        return openResolved(FileSourceResolver.open(context, uri), options)
+        val workingDirectory = FileSourceResolver.workingDirectory(context)
+        val descriptor = FileSourceResolver.open(context, uri)
+        return openResolved(descriptor, options, workingDirectory)
     }
 
     private fun openResolved(
-        descriptor: android.os.ParcelFileDescriptor,
-        options: OpenOptions
+        descriptor: ParcelFileDescriptor,
+        options: OpenOptions,
+        workingDirectory: File? = null
     ): TagSession {
-        return TagSession(descriptor, options)
+        return TagSession(descriptor, options, workingDirectory)
     }
 }

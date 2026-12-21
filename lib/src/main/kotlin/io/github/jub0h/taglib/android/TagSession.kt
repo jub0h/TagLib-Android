@@ -4,6 +4,7 @@ import android.os.ParcelFileDescriptor
 import io.github.jub0h.taglib.android.internal.IoMetricsSnapshot
 import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
 import java.io.Closeable
+import java.io.File
 import java.io.IOException
 
 /**
@@ -15,7 +16,8 @@ import java.io.IOException
  */
 class TagSession internal constructor(
     private val parcelFileDescriptor: ParcelFileDescriptor,
-    options: OpenOptions
+    options: OpenOptions,
+    internal val workingDirectory: File?
 ) : Closeable {
 
     private val lock = Any()
