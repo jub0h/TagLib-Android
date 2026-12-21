@@ -14,6 +14,7 @@ final class NativeTagLibException extends Exception {
     // -1 means that the native layer did not measure this value.
     final long actualValue;
     final long maximumValue;
+    final boolean destinationMayBeModified;
 
     NativeTagLibException(
             int code,
@@ -22,7 +23,8 @@ final class NativeTagLibException extends Exception {
             int nativeErrno,
             String resourceName,
             long actualValue,
-            long maximumValue
+            long maximumValue,
+            boolean destinationMayBeModified
     ) {
         super(Objects.requireNonNull(message, "message"));
         this.code = code;
@@ -31,5 +33,6 @@ final class NativeTagLibException extends Exception {
         this.resourceName = resourceName;
         this.actualValue = actualValue;
         this.maximumValue = maximumValue;
+        this.destinationMayBeModified = destinationMayBeModified;
     }
 }

@@ -84,3 +84,26 @@ class TagLibCleanupException @JvmOverloads constructor(
     message: String,
     cause: Throwable? = null
 ) : TagLibException(message, cause)
+
+
+/**
+ * Indicates that a content provider requires an explicit user-approved write
+ * permission flow before the publication can be retried.
+ *
+ * The application must launch [intentSender] from an Activity or Fragment.
+ */
+class TagLibWritePermissionException @JvmOverloads constructor(
+    message: String,
+    val intentSender: android.content.IntentSender,
+    cause: Throwable? = null
+) : TagLibPermissionException(message, cause)
+
+/**
+ * Indicates that publication failed. A content URI may already contain a
+ * partially written file when [destinationMayBeModified] is true.
+ */
+class TagLibPublishException @JvmOverloads constructor(
+    message: String,
+    val destinationMayBeModified: Boolean,
+    cause: Throwable? = null
+) : TagLibException(message, cause)

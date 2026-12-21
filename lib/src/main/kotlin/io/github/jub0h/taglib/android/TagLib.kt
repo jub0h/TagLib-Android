@@ -1,8 +1,13 @@
 package io.github.jub0h.taglib.android
 
+import android.content.ContentResolver
 import android.content.Context
+import android.content.IntentSender
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
+import io.github.jub0h.taglib.android.internal.ContentUriPublicationTarget
 import io.github.jub0h.taglib.android.internal.FileSourceResolver
 import io.github.jub0h.taglib.android.internal.LocalPublicationTarget
 import io.github.jub0h.taglib.android.internal.WorkingCopyManager
@@ -121,8 +126,10 @@ object TagLib {
      * Opens an Android URI using a private writable working copy for native parsing.
      *
      * Supported schemes are `content://` and `file://`. The supplied context
-     * is used only while resolving the descriptor and private working-directory
-     * location; neither the context nor its application context is retained.
+     * is used to resolve the descriptor and private working directory. For a
+     * content URI, only its application ContentResolver and the URI are retained
+     * so the session can open a fresh writable descriptor during publication;
+     * an Activity context is never retained.
      *
      * @param context Context used to resolve the URI and application-private storage.
      * @param uri The Android URI identifying the source.
@@ -139,14 +146,84 @@ object TagLib {
     ): TagSession {
         val workingDirectory = FileSourceResolver.workingDirectory(context)
         val descriptor = FileSourceResolver.open(context, uri)
-        return openResolved(descriptor, options, workingDirectory)
+        var localTarget: LocalPublicationTarget? = null
+        val contentTarget = try {
+            when {
+                uri.scheme.equals("content", ignoreCase = true) -> {
+                    val applicationContext = context.applicationContext ?: context
+                    ContentUriPublicationTarget(applicationContext.contentResolver, uri)
+                }
+                uri.scheme.equals("file", ignoreCase = true) -> {
+                    val path = requireNotNull(uri.path) {
+                        "The file URI must contain a valid filesystem path."
+                    }
+                    localTarget = FileSourceResolver.openPublicationTarget(File(path), descriptor)
+                    null
+                }
+                else -> null
+            }
+        } catch (failure: Throwable) {
+            try {
+                descriptor.close()
+            } catch (cleanupFailure: Throwable) {
+                failure.addSuppressed(cleanupFailure)
+            }
+            throw failure
+        }
+        return openResolved(
+            descriptor = descriptor,
+            options = options,
+            workingDirectory = workingDirectory,
+            publicationTarget = localTarget,
+            contentUriPublicationTarget = contentTarget
+        )
+    }
+
+    /**
+     * Creates a batch write-permission request for MediaStore content URIs.
+     * The returned sender must be launched by the consuming application; this
+     * library never displays permission UI itself. After approval, the caller
+     * retries [TagSession.publish] on the affected session.
+     *
+     * @throws UnsupportedOperationException on Android versions below API 30.
+     * @throws IllegalArgumentException if a URI is not a MediaStore content URI.
+     */
+    @JvmStatic
+    @Throws(TagLibException::class)
+    fun requestWritePermission(context: Context, uris: List<Uri>): IntentSender {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            throw UnsupportedOperationException(
+                "MediaStore write requests require Android 11 (API 30) or newer."
+            )
+        }
+        require(uris.isNotEmpty()) { "At least one MediaStore URI is required." }
+        require(uris.all { uri -> MediaStoreApi30.isMediaStoreUri(uri) }) {
+            "Every URI must identify an item indexed by MediaStore."
+        }
+        val applicationContext = context.applicationContext ?: context
+        return MediaStoreApi30.createWriteRequest(
+            applicationContext.contentResolver,
+            uris
+        )
+    }
+
+    @android.annotation.TargetApi(Build.VERSION_CODES.R)
+    private object MediaStoreApi30 {
+        fun isMediaStoreUri(uri: Uri): Boolean =
+            uri.scheme.equals("content", ignoreCase = true) && uri.authority == MediaStore.AUTHORITY
+
+        fun createWriteRequest(
+            contentResolver: ContentResolver,
+            uris: List<Uri>
+        ): IntentSender = MediaStore.createWriteRequest(contentResolver, uris).intentSender
     }
 
     private fun openResolved(
         descriptor: ParcelFileDescriptor,
         options: OpenOptions,
         workingDirectory: File? = null,
-        publicationTarget: LocalPublicationTarget? = null
+        publicationTarget: LocalPublicationTarget? = null,
+        contentUriPublicationTarget: ContentUriPublicationTarget? = null
     ): TagSession {
         val workingCopy = try {
             workingDirectory?.let { directory ->
@@ -167,9 +244,20 @@ object TagLib {
             } catch (cleanupFailure: Throwable) {
                 failure.addSuppressed(cleanupFailure)
             }
+            try {
+                contentUriPublicationTarget?.close()
+            } catch (cleanupFailure: Throwable) {
+                failure.addSuppressed(cleanupFailure)
+            }
             throw failure
         }
 
-        return TagSession(descriptor, options, workingCopy, publicationTarget)
+        return TagSession(
+            descriptor,
+            options,
+            workingCopy,
+            publicationTarget,
+            contentUriPublicationTarget
+        )
     }
 }

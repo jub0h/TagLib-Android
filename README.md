@@ -144,11 +144,26 @@ this phase does not claim a hard cap on every internal TagLib allocation.
 2. **Complex structures (`TagSession.artwork()` / `getArtwork(index)`):** Embedded-picture metadata and detached bytes guarded by configurable per-image, count, and aggregate resource budgets.
 3. **Format-specific APIs (`audio.asMp3()`, `audio.asFlac()`, `audio.asMp4()`, etc.):** Typed access to `ID3v1` / `ID3v2` (`USLT`, `SYLT`, `POPM`, `UFID`), `XiphComment`, `MP4` items and chapters (Nero and QuickTime), `APE` items, and more.
 
-## Android `content://` Write Permissions
+## Android `content://` Publication and Write Permissions
 
-* **API 24–28:** Standard permission model (`WRITE_EXTERNAL_STORAGE` or system picker `Uri` access).
-* **API 29+:** Throws `TagLibWritePermissionException` carrying the `IntentSender` when recoverable user permission is needed so your `Activity`/`Fragment` can launch it.
-* **API 30+:** Supports batch permission requests via `requestWritePermission(uris)` backed by `MediaStore.createWriteRequest()`.
+A Context-backed `TagLib.open(context, uri)` session edits only its private Working Copy.
+After `save()`, `publish()` opens the original content URI in `rw` mode and checks
+that the provider exposes a regular, seekable destination with explicit truncation
+support before writing. Publication is sequential and **not atomic**: a provider or
+process failure after the first write can leave the destination partially modified.
+`TagLibPublishException.destinationMayBeModified` reports whether that risk was
+reached. The Working Copy remains available while the session stays open; a retry
+is accepted only when the destination still passes the source/version preflight.
+
+* **API 24–28:** Uses the standard permission model (system-picker URI grants or the
+  permissions applicable to the source). A denied write is reported as a permission
+  failure; no recoverable IntentSender flow exists on these versions.
+* **API 29+:** Throws `TagLibWritePermissionException` carrying the recoverable
+  `IntentSender` when the provider requests user approval while opening the writable
+  descriptor. The consuming Activity/Fragment launches it and retries `publish()`.
+* **API 30+:** `TagLib.requestWritePermission(context, uris)` creates a batch request
+  for MediaStore URIs and returns its `IntentSender`; the application launches it.
+  This helper does not apply to Storage Access Framework URIs.
 
 ## Compatibility & Tooling
 

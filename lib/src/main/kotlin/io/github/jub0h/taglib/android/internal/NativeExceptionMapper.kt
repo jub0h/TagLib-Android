@@ -3,6 +3,7 @@ package io.github.jub0h.taglib.android.internal
 import io.github.jub0h.taglib.android.TagLibException
 import io.github.jub0h.taglib.android.TagLibInvalidAudioFileException
 import io.github.jub0h.taglib.android.TagLibReadException
+import io.github.jub0h.taglib.android.TagLibPublishException
 import io.github.jub0h.taglib.android.TagLibResourceLimitException
 import io.github.jub0h.taglib.android.TagLibSourceChangedException
 import io.github.jub0h.taglib.android.TagLibSourceException
@@ -15,7 +16,9 @@ internal object NativeExceptionMapper {
 
     fun toPublic(cause: NativeTagLibException): Exception {
         return when (cause.code) {
-            NativeErrorCode.INVALID_ARGUMENT -> if (cause.operation == "publish") {
+            NativeErrorCode.INVALID_ARGUMENT -> if (
+                cause.operation == "publish" || cause.operation == "publishContentUri"
+            ) {
                 IllegalStateException(
                     cause.message ?: "The Working Copy must be saved before publication.", cause
                 )
@@ -25,7 +28,13 @@ internal object NativeExceptionMapper {
                 )
             }
 
-            NativeErrorCode.READ_ONLY -> if (
+            NativeErrorCode.READ_ONLY -> if (cause.operation == "publishContentUri") {
+                TagLibPublishException(
+                    cause.message ?: "The content provider returned a read-only destination.",
+                    destinationMayBeModified = false,
+                    cause = cause
+                )
+            } else if (
                 cause.operation == "setProperties" ||
                 cause.operation == "removeUnsupportedProperties" ||
                 cause.operation == "save" ||
@@ -67,21 +76,46 @@ internal object NativeExceptionMapper {
                 TagLibReadException(cause.message ?: "Failed to read audio metadata.", cause)
 
             NativeErrorCode.WRITE_FAILED,
-            NativeErrorCode.SAVE_REJECTED -> TagLibException(
-                cause.message ?: "The metadata changes could not be saved or published.", cause
-            )
+            NativeErrorCode.SAVE_REJECTED -> if (cause.operation == "publishContentUri") {
+                TagLibPublishException(
+                    cause.message ?: "The content destination could not be published.",
+                    cause.destinationMayBeModified,
+                    cause
+                )
+            } else {
+                TagLibException(
+                    cause.message ?: "The metadata changes could not be saved or published.", cause
+                )
+            }
 
-            NativeErrorCode.NO_SPACE -> TagLibResourceLimitException(
-                resource = "writeAvailableBytes",
-                message = cause.message ?: "Insufficient storage is available for the write operation.",
-                cause = cause
-            )
+            NativeErrorCode.NO_SPACE -> if (cause.operation == "publishContentUri") {
+                TagLibPublishException(
+                    cause.message ?: "The content destination ran out of storage during publication.",
+                    cause.destinationMayBeModified,
+                    cause
+                )
+            } else {
+                TagLibResourceLimitException(
+                    resource = "writeAvailableBytes",
+                    message = cause.message ?: "Insufficient storage is available for the write operation.",
+                    cause = cause
+                )
+            }
 
-            NativeErrorCode.SOURCE_PERMISSION_DENIED ->
+            NativeErrorCode.SOURCE_PERMISSION_DENIED -> if (
+                cause.operation == "publishContentUri" && cause.destinationMayBeModified
+            ) {
+                TagLibPublishException(
+                    cause.message ?: "Permission was denied during content publication.",
+                    destinationMayBeModified = true,
+                    cause = cause
+                )
+            } else {
                 io.github.jub0h.taglib.android.TagLibPermissionException(
                     cause.message ?: "Access to the audio source was denied.",
                     cause
                 )
+            }
 
             NativeErrorCode.SOURCE_OPEN_FAILED ->
                 TagLibSourceException(cause.message ?: "Failed to open the audio source.", cause)

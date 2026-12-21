@@ -269,6 +269,15 @@ internal object NativeSessionAdapter {
         }
     }
 
+    fun publishContentUri(handle: Long, destinationFileDescriptor: Int): Int {
+        require(destinationFileDescriptor >= 0) {
+            "The content destination descriptor must be valid."
+        }
+        return translate {
+            NativeBridge.nativePublishContentUri(handle, destinationFileDescriptor)
+        }
+    }
+
     fun close(handle: Long) {
         translate {
             NativeBridge.nativeClose(handle)

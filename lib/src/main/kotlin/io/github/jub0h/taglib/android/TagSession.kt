@@ -1,9 +1,10 @@
 package io.github.jub0h.taglib.android
 
 import android.os.ParcelFileDescriptor
+import io.github.jub0h.taglib.android.internal.ContentUriPublicationTarget
 import io.github.jub0h.taglib.android.internal.IoMetricsSnapshot
-import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
 import io.github.jub0h.taglib.android.internal.LocalPublicationTarget
+import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
 import io.github.jub0h.taglib.android.internal.WorkingCopy
 import java.io.Closeable
 import java.io.IOException
@@ -11,20 +12,22 @@ import java.util.LinkedHashMap
 import java.util.UUID
 
 /**
- * Represents an opened audio source, its native TagLib parser, and an
- * optional private working copy created for Context-based openings.
+ * Represents an opened audio source, its native TagLib parser, an optional
+ * private working copy created for Context-based openings, and the publication
+ * strategy associated with the original source.
  *
  * Every operation is serialized with close(). Native code additionally
  * protects the opaque handle against calls that race with handle removal.
  * Metadata access, mutation, saving, and publication are synchronous and must
  * not run on the Android main thread. Mutations and save affect only a private
- * Working Copy; publish is an explicit local destination replacement.
+ * Working Copy; publish explicitly writes that copy to the original destination.
  */
 class TagSession internal constructor(
     private val parcelFileDescriptor: ParcelFileDescriptor,
     options: OpenOptions,
     internal val workingCopy: WorkingCopy?,
-    private val publicationTarget: LocalPublicationTarget?
+    private val publicationTarget: LocalPublicationTarget?,
+    private val contentUriPublicationTarget: ContentUriPublicationTarget?
 ) : Closeable, AudioTag {
 
     private val lock = Any()
@@ -55,6 +58,11 @@ class TagSession internal constructor(
             }
             try {
                 publicationTarget?.close()
+            } catch (cleanupFailure: Throwable) {
+                failure.addSuppressed(cleanupFailure)
+            }
+            try {
+                contentUriPublicationTarget?.close()
             } catch (cleanupFailure: Throwable) {
                 failure.addSuppressed(cleanupFailure)
             }
@@ -119,35 +127,68 @@ class TagSession internal constructor(
     }
 
     /**
-     * Atomically publishes a previously saved Working Copy over a local
-     * File/path destination. Call [save] before this method. Sessions opened
-     * through the URI overload or without Context do not expose local publication.
-     *
-     * A durability-unconfirmed result means rename succeeded and the new file
-     * is visible, but the parent-directory fsync did not complete successfully.
+     * Publishes a previously saved Working Copy to its original destination.
+     * Local File/path destinations use atomic replacement. Content URI
+     * destinations use provider-backed sequential writes and are not atomic.
+     * Call [save] before this method.
      */
     @Throws(TagLibException::class)
     fun publish(): TagPublicationResult {
         return withNativeSession { handle ->
-            val target = publicationTarget ?: throw IllegalStateException(
-                "This session does not have a publishable local File/path destination."
-            )
             check(workingCopy != null) {
-                "Local publication requires a Context-backed Working Copy."
+                "Publication requires a Context-backed Working Copy."
             }
-            val nativeStatus = NativeSessionAdapter.publish(
-                handle = handle,
-                directoryFileDescriptor = target.directoryDescriptor.fd,
-                destinationName = target.destinationName,
-                temporaryName = ".taglib-publish-${UUID.randomUUID()}.tmp"
-            )
-            TagPublicationResult(
-                if (nativeStatus == 0) {
-                    TagPublicationResult.Status.PUBLISHED_DURABLE
-                } else {
-                    TagPublicationResult.Status.PUBLISHED_DURABILITY_UNCONFIRMED
+            when {
+                publicationTarget != null -> {
+                    val nativeStatus = NativeSessionAdapter.publish(
+                        handle = handle,
+                        directoryFileDescriptor = publicationTarget.directoryDescriptor.fd,
+                        destinationName = publicationTarget.destinationName,
+                        temporaryName = ".taglib-publish-${UUID.randomUUID()}.tmp"
+                    )
+                    TagPublicationResult(
+                        if (nativeStatus == 0) TagPublicationResult.Status.PUBLISHED_DURABLE
+                        else TagPublicationResult.Status.PUBLISHED_DURABILITY_UNCONFIRMED
+                    )
                 }
-            )
+                contentUriPublicationTarget != null -> {
+                    val descriptor = contentUriPublicationTarget.openWritableDescriptor()
+                    var primaryFailure: Throwable? = null
+                    try {
+                        val nativeStatus = NativeSessionAdapter.publishContentUri(
+                            handle,
+                            descriptor.fd
+                        )
+                        TagPublicationResult(
+                            if (nativeStatus == 0) {
+                                TagPublicationResult.Status.PUBLISHED_CONTENT_URI_DURABLE
+                            } else {
+                                TagPublicationResult.Status.PUBLISHED_CONTENT_URI_DURABILITY_UNCONFIRMED
+                            }
+                        )
+                    } catch (failure: Throwable) {
+                        primaryFailure = failure
+                        throw failure
+                    } finally {
+                        try {
+                            descriptor.close()
+                        } catch (cleanupFailure: Throwable) {
+                            if (primaryFailure != null) {
+                                primaryFailure.addSuppressed(cleanupFailure)
+                            } else {
+                                throw TagLibPublishException(
+                                    "Content publication completed, but its provider descriptor could not be closed.",
+                                    destinationMayBeModified = true,
+                                    cause = cleanupFailure
+                                )
+                            }
+                        }
+                    }
+                }
+                else -> throw IllegalStateException(
+                    "This session does not have a publishable destination."
+                )
+            }
         }
     }
 
@@ -340,6 +381,15 @@ class TagSession internal constructor(
             } catch (cause: Throwable) {
                 val cleanupFailure = TagLibCleanupException(
                     "Failed to close the local publication directory descriptor.", cause
+                )
+                if (failure == null) failure = cleanupFailure else failure.addSuppressed(cleanupFailure)
+            }
+
+            try {
+                contentUriPublicationTarget?.close()
+            } catch (cause: Throwable) {
+                val cleanupFailure = TagLibCleanupException(
+                    "Failed to release the content URI publication target.", cause
                 )
                 if (failure == null) failure = cleanupFailure else failure.addSuppressed(cleanupFailure)
             }

@@ -122,7 +122,8 @@ struct NativeFailure final : std::runtime_error {
             jint posixError = 0,
             std::string budget = {},
             jlong actual = -1,
-            jlong maximum = -1
+            jlong maximum = -1,
+            bool mayModifyDestination = false
     )
             : std::runtime_error(std::move(detail)),
               code(errorCode),
@@ -130,7 +131,8 @@ struct NativeFailure final : std::runtime_error {
               nativeErrno(posixError),
               resourceName(std::move(budget)),
               actualValue(actual),
-              maximumValue(maximum) {}
+              maximumValue(maximum),
+              destinationMayBeModified(mayModifyDestination) {}
 
     jint code;
     std::string operation;
@@ -138,6 +140,7 @@ struct NativeFailure final : std::runtime_error {
     std::string resourceName;
     jlong actualValue;
     jlong maximumValue;
+    bool destinationMayBeModified;
 };
 
 [[noreturn]] void throwStreamFailure(
@@ -387,7 +390,8 @@ void throwNativeException(
         jint nativeErrno = 0,
         const std::string &resourceName = {},
         jlong actualValue = -1,
-        jlong maximumValue = -1
+        jlong maximumValue = -1,
+        bool destinationMayBeModified = false
 ) {
     if (environment == nullptr || environment->ExceptionCheck()) {
         return;
@@ -403,7 +407,7 @@ void throwNativeException(
     jmethodID constructor = environment->GetMethodID(
             exceptionClass,
             "<init>",
-            "(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;JJ)V"
+            "(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;JJZ)V"
     );
     if (constructor == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(exceptionClass);
@@ -449,7 +453,8 @@ void throwNativeException(
             nativeErrno,
             resourceString,
             actualValue,
-            maximumValue
+            maximumValue,
+            static_cast<jboolean>(destinationMayBeModified)
     );
 
     if (!environment->ExceptionCheck() && exception != nullptr) {
@@ -476,7 +481,8 @@ void throwFailure(JNIEnv *environment, const NativeFailure &failure) {
             failure.nativeErrno,
             failure.resourceName,
             failure.actualValue,
-            failure.maximumValue
+            failure.maximumValue,
+            failure.destinationMayBeModified
     );
 }
 
@@ -727,6 +733,8 @@ public:
               streamSeekCallsBase_(0U),
               artworkCount_(0U),
               artworkBytesTransferred_(0U),
+              contentPublished_(false),
+              contentPublicationStatus_{},
               closed_(false) {}
 
     ~NativeSession() {
@@ -953,6 +961,7 @@ public:
     void saveAndVerify();
     jint publishLocal(int directoryDescriptor, const std::string &destinationName,
                       const std::string &temporaryName);
+    jint publishContentUri(int destinationDescriptor);
 
     std::vector<std::string> presentTagTypes() {
         ensureOpen("formatInfo");
@@ -1277,6 +1286,8 @@ private:
     uint64_t streamSeekCallsBase_;
     uint64_t artworkCount_;
     uint64_t artworkBytesTransferred_;
+    bool contentPublished_;
+    struct stat contentPublicationStatus_;
     bool closed_;
 };
 
@@ -2010,6 +2021,219 @@ jint NativeSession::publishLocal(
 
     do { syncResult = ::fsync(directoryDescriptor); }
     while (syncResult != 0 && errno == EINTR);
+    return syncResult == 0 ? 0 : 1;
+}
+
+jint NativeSession::publishContentUri(int destinationDescriptor) {
+    ensureWritable("publishContentUri");
+    if (!saved_) {
+        throw NativeFailure(kInvalidArgument, "publishContentUri",
+                "The working copy must be saved and validated before publication.");
+    }
+    if (destinationDescriptor < 0
+            || destinationDescriptor == sourceDescriptor_.get()
+            || destinationDescriptor == stream_->descriptor()) {
+        throw NativeFailure(kInvalidArgument, "publishContentUri",
+                "The content destination descriptor is invalid or aliases a session-owned descriptor.");
+    }
+
+    verifySourceUnchanged("publishContentUri");
+
+    struct stat destinationStatus {};
+    if (::fstat(destinationDescriptor, &destinationStatus) != 0) {
+        const int error = errno;
+        throw NativeFailure(writeFailureCode(error), "publishContentUri",
+                "Unable to inspect the content destination before publication.", error);
+    }
+    if (!S_ISREG(destinationStatus.st_mode) || destinationStatus.st_size < 0) {
+        throw NativeFailure(kWriteFailed, "publishContentUri",
+                "The content provider did not expose a seekable regular-file destination.");
+    }
+
+    const int accessFlags = ::fcntl(destinationDescriptor, F_GETFL);
+    if (accessFlags < 0) {
+        const int error = errno;
+        throw NativeFailure(writeFailureCode(error), "publishContentUri",
+                "Unable to inspect the content destination access mode.", error);
+    }
+    if ((accessFlags & O_ACCMODE) == O_RDONLY) {
+        throw NativeFailure(kReadOnly, "publishContentUri",
+                "The content provider returned a read-only destination descriptor.");
+    }
+
+    const struct stat &expectedDestinationStatus = contentPublished_
+            ? contentPublicationStatus_ : initialStatus_;
+    if (destinationStatus.st_size != expectedDestinationStatus.st_size) {
+        throw NativeFailure(kSourceChanged, "publishContentUri",
+                "The content destination size changed since it was opened or last published.");
+    }
+    if (destinationStatus.st_dev == expectedDestinationStatus.st_dev
+            && destinationStatus.st_ino == expectedDestinationStatus.st_ino
+            && (destinationStatus.st_mtim.tv_sec != expectedDestinationStatus.st_mtim.tv_sec
+                || destinationStatus.st_mtim.tv_nsec != expectedDestinationStatus.st_mtim.tv_nsec
+                || destinationStatus.st_ctim.tv_sec != expectedDestinationStatus.st_ctim.tv_sec
+                || destinationStatus.st_ctim.tv_nsec != expectedDestinationStatus.st_ctim.tv_nsec)) {
+        throw NativeFailure(kSourceChanged, "publishContentUri",
+                "The content destination changed since it was opened or last published.");
+    }
+
+    // Probe random access and truncation without changing the file's logical size.
+    off_t currentOffset;
+    do { currentOffset = ::lseek(destinationDescriptor, 0, SEEK_CUR); }
+    while (currentOffset < 0 && errno == EINTR);
+    if (currentOffset < 0) {
+        const int error = errno;
+        throw NativeFailure(writeFailureCode(error), "publishContentUri",
+                "The content provider does not support random-access positioning.", error);
+    }
+    int truncateProbe;
+    do { truncateProbe = ::ftruncate(destinationDescriptor, destinationStatus.st_size); }
+    while (truncateProbe != 0 && errno == EINTR);
+    if (truncateProbe != 0) {
+        const int error = errno;
+        throw NativeFailure(writeFailureCode(error), "publishContentUri",
+                "The content provider does not support explicit file truncation.", error);
+    }
+    struct stat preWriteStatus {};
+    if (::fstat(destinationDescriptor, &preWriteStatus) != 0) {
+        const int error = errno;
+        throw NativeFailure(writeFailureCode(error), "publishContentUri",
+                "Unable to recheck the content destination after capability validation.", error);
+    }
+    if (preWriteStatus.st_size != destinationStatus.st_size
+            || preWriteStatus.st_dev != destinationStatus.st_dev
+            || preWriteStatus.st_ino != destinationStatus.st_ino) {
+        throw NativeFailure(kSourceChanged, "publishContentUri",
+                "The content destination changed during capability validation.");
+    }
+    off_t resetOffset;
+    do { resetOffset = ::lseek(destinationDescriptor, 0, SEEK_SET); }
+    while (resetOffset < 0 && errno == EINTR);
+    if (resetOffset < 0) {
+        const int error = errno;
+        throw NativeFailure(writeFailureCode(error), "publishContentUri",
+                "Unable to position the content destination at its beginning.", error);
+    }
+
+    struct stat workingStatus {};
+    if (::fstat(stream_->descriptor(), &workingStatus) != 0
+            || !S_ISREG(workingStatus.st_mode) || workingStatus.st_size < 0) {
+        const int error = errno;
+        throw NativeFailure(kWriteFailed, "publishContentUri",
+                "Unable to inspect the saved working copy.", error);
+    }
+    if (destinationBeforeWrite.st_dev == workingStatus.st_dev
+            && destinationBeforeWrite.st_ino == workingStatus.st_ino) {
+        throw NativeFailure(kInvalidArgument, "publishContentUri",
+                "The content provider returned the session's private Working Copy instead of the original destination.");
+    }
+
+    int syncResult;
+    do { syncResult = ::fsync(stream_->descriptor()); }
+    while (syncResult != 0 && errno == EINTR);
+    if (syncResult != 0) {
+        const int error = errno;
+        throw NativeFailure(writeFailureCode(error), "publishContentUri",
+                "Unable to synchronize the saved working copy before publication.", error);
+    }
+
+    struct stat destinationBeforeWrite {};
+    if (::fstat(destinationDescriptor, &destinationBeforeWrite) != 0) {
+        const int error = errno;
+        throw NativeFailure(writeFailureCode(error), "publishContentUri",
+                "Unable to verify the content destination immediately before writing.", error);
+    }
+    if (destinationBeforeWrite.st_size != preWriteStatus.st_size
+            || destinationBeforeWrite.st_dev != preWriteStatus.st_dev
+            || destinationBeforeWrite.st_ino != preWriteStatus.st_ino
+            || destinationBeforeWrite.st_mtim.tv_sec != preWriteStatus.st_mtim.tv_sec
+            || destinationBeforeWrite.st_mtim.tv_nsec != preWriteStatus.st_mtim.tv_nsec
+            || destinationBeforeWrite.st_ctim.tv_sec != preWriteStatus.st_ctim.tv_sec
+            || destinationBeforeWrite.st_ctim.tv_nsec != preWriteStatus.st_ctim.tv_nsec) {
+        throw NativeFailure(kSourceChanged, "publishContentUri",
+                "The content destination changed immediately before publication.");
+    }
+
+    std::array<char, 64U * 1024U> buffer{};
+    off_t offset = 0;
+    bool destinationMayBeModified = false;
+    while (offset < workingStatus.st_size) {
+        const size_t requested = static_cast<size_t>(std::min<off_t>(
+                static_cast<off_t>(buffer.size()), workingStatus.st_size - offset));
+        ssize_t count;
+        do { count = ::pread(stream_->descriptor(), buffer.data(), requested, offset); }
+        while (count < 0 && errno == EINTR);
+        if (count <= 0) {
+            const int error = count == 0 ? EIO : errno;
+            throw NativeFailure(writeFailureCode(error), "publishContentUri",
+                    "Unable to read the complete saved working copy.", error,
+                    {}, -1, -1, destinationMayBeModified);
+        }
+
+        ssize_t written = 0;
+        while (written < count) {
+            destinationMayBeModified = true;
+            ssize_t result;
+            do {
+                result = ::write(destinationDescriptor, buffer.data() + written,
+                                 static_cast<size_t>(count - written));
+            } while (result < 0 && errno == EINTR);
+            if (result <= 0) {
+                const int error = result == 0 ? EIO : errno;
+                throw NativeFailure(writeFailureCode(error), "publishContentUri",
+                        "The content provider failed while writing the saved audio file.", error,
+                        {}, -1, -1, destinationMayBeModified);
+            }
+            written += result;
+        }
+        offset += count;
+    }
+
+    if (workingStatus.st_size < destinationStatus.st_size) {
+        destinationMayBeModified = true;
+        int truncateResult;
+        do { truncateResult = ::ftruncate(destinationDescriptor, workingStatus.st_size); }
+        while (truncateResult != 0 && errno == EINTR);
+        if (truncateResult != 0) {
+            const int error = errno;
+            throw NativeFailure(writeFailureCode(error), "publishContentUri",
+                    "The content provider failed to truncate the previous trailing bytes.", error,
+                    {}, -1, -1, destinationMayBeModified);
+        }
+    }
+
+    do { syncResult = ::fsync(destinationDescriptor); }
+    while (syncResult != 0 && errno == EINTR);
+    const int syncError = syncResult == 0 ? 0 : errno;
+    const bool durabilityUnsupported = syncError == EINVAL || syncError == ENOTSUP
+            || syncError == EOPNOTSUPP;
+    if (syncResult != 0 && !durabilityUnsupported) {
+        throw NativeFailure(writeFailureCode(syncError), "publishContentUri",
+                "The content provider could not synchronize the published destination.",
+                syncError, {}, -1, -1, destinationMayBeModified);
+    }
+
+    struct stat finalDestinationStatus {};
+    if (::fstat(destinationDescriptor, &finalDestinationStatus) != 0) {
+        const int error = errno;
+        throw NativeFailure(writeFailureCode(error), "publishContentUri",
+                "Unable to verify the content provider's published destination.",
+                error, {}, -1, -1, destinationMayBeModified);
+    }
+    if (finalDestinationStatus.st_size != workingStatus.st_size) {
+        throw NativeFailure(kWriteFailed, "publishContentUri",
+                "The content provider did not expose the complete published file size.",
+                EIO, {}, -1, -1, destinationMayBeModified);
+    }
+
+    contentPublicationStatus_ = finalDestinationStatus;
+    contentPublished_ = true;
+
+    struct stat refreshedSourceStatus {};
+    if (::fstat(sourceDescriptor_.get(), &refreshedSourceStatus) == 0) {
+        initialStatus_ = refreshedSourceStatus;
+    }
+
     return syncResult == 0 ? 0 : 1;
 }
 
@@ -3070,6 +3294,23 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativePublish(
         return session->publishLocal(directoryDescriptor, destination, temporary);
     } catch (...) {
         throwCurrentException(environment, "publish");
+        return -1;
+    }
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativePublishContentUri(
+        JNIEnv *environment, jclass bridgeClass, jlong handle,
+        jint destinationFileDescriptor
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return -1;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        return session->publishContentUri(destinationFileDescriptor);
+    } catch (...) {
+        throwCurrentException(environment, "publishContentUri");
         return -1;
     }
 }

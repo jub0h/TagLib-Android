@@ -5,8 +5,8 @@ package io.github.jub0h.taglib.android.internal;
  *
  * Native handles are opaque identifiers and must never expose native pointers
  * to Kotlin. Native code duplicates borrowed source and working-copy descriptors
- * before retaining them; the publication directory descriptor is borrowed only
- * for the duration of one native publication call.
+ * before retaining them; local publication directory descriptors and content
+ * destination descriptors are borrowed only for the duration of one call.
  */
 final class NativeBridge {
 
@@ -105,6 +105,11 @@ final class NativeBridge {
             int directoryFileDescriptor,
             String destinationName,
             String temporaryName
+    ) throws NativeTagLibException;
+
+    static native int nativePublishContentUri(
+            long handle,
+            int destinationFileDescriptor
     ) throws NativeTagLibException;
 
     static native void nativeClose(
