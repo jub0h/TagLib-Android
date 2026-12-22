@@ -94,6 +94,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | File | Responsibility |
 |---|---|
 | `docs/architecture/FILES.md` | Maintains this source-of-truth inventory of project files and their responsibilities. |
+| `docs/architecture/TAGLIB-2.3.2-PUBLIC-API-INVENTORY.md` | Records the installed public headers, public class/struct and enum declarations, member signatures, CMake feature gates, upstream implementation evidence, current Kotlin/JNI/native coverage, Android exposure decisions, safety constraints, and roadmap traceability for TagLib 2.3.2. |
 | `docs/architecture/PHASE-4.4.5-MIGRATION.md` | Records constructor compatibility, the new grouped resource policies, nullable measured error values, and internal metrics changes introduced in phase 4.4.5. |
 | `docs/architecture/PHASE-4.5.7-RECOVERY-CONCURRENCY.md` | Documents session failure states, in-process destination coordination, source-version checks, orphan recovery, lock ordering, and the limits of descriptor-based identity. |
 | `docs/architecture/PHASE-4.5.7-C-CONTENT-URI-HARDENING.md` | Documents FAST/VERIFIED content URI publication, pre-publication Working Copy hashing, read-back verification outcomes, provider limitations, and failure semantics. |
@@ -234,12 +235,10 @@ Internal metrics include stream bytes/read/seek counters; container elements and
 
 ## Planned Structure and Remaining Work
 
+Phases 4.5.6 and 4.5.7, including provider-specific `content://` publication, Working Copy orphan recovery, cross-session coordination, and advanced concurrency handling, are implemented. Phase 4.5.7-C Content URI Publication Hardening is also implemented; FAST/VERIFIED publication and read-back integrity outcomes are documented in `PHASE-4.5.7-C-CONTENT-URI-HARDENING.md`. The former phase 4.5.8 write regression and adversarial campaign is deferred to the comprehensive phase 4.19 validation campaign in the coverage roadmap.
+
 The following areas remain planned or incomplete:
 
-- Working-copy orphan cleanup and advanced concurrency handling.
-- Provider-specific `content://` publication (phase 4.5.6).
-- Recovery, cross-session coordination, and advanced concurrency handling (phase 4.5.7).
-- Write regression and adversarial coverage (phase 4.5.8).
 - Adversarial regression coverage for all resource-budget domains (phase 4.4.6); the policy plumbing and internal metrics integration are implemented in phase 4.4.5.
 - Format-specific parser admission for Matroska, DSDIFF, and tracker modules (MOD, IT, S3M, XM), after bounded container/item handling and reliable signature detection are designed.
 - A stable diagnostic API for exposing resource-policy snapshots, if required by the public contract.
