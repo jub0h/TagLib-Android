@@ -95,6 +95,7 @@ It must be updated whenever the project structure or file responsibilities chang
 |---|---|
 | `docs/architecture/FILES.md` | Maintains this source-of-truth inventory of project files and their responsibilities. |
 | `docs/architecture/TAGLIB-2.3.2-PUBLIC-API-INVENTORY.md` | Records the installed public headers, public class/struct and enum declarations, member signatures, CMake feature gates, upstream implementation evidence, current Kotlin/JNI/native coverage, Android exposure decisions, safety constraints, and roadmap traceability for TagLib 2.3.2. |
+| `docs/architecture/TAGLIB-2.3.2-FORMAT-CAPABILITY-MATRIX.md` | Audits the 22 roadmap format families and 14 metadata/audio operations across TagLib 2.3.2, the native C++/JNI binding, and the public Kotlin API; records parser admission, format-specific limitations, unsupported structures, and implementation gaps for later roadmap phases. |
 | `docs/architecture/PHASE-4.4.5-MIGRATION.md` | Records constructor compatibility, the new grouped resource policies, nullable measured error values, and internal metrics changes introduced in phase 4.4.5. |
 | `docs/architecture/PHASE-4.5.7-RECOVERY-CONCURRENCY.md` | Documents session failure states, in-process destination coordination, source-version checks, orphan recovery, lock ordering, and the limits of descriptor-based identity. |
 | `docs/architecture/PHASE-4.5.7-C-CONTENT-URI-HARDENING.md` | Documents FAST/VERIFIED content URI publication, pre-publication Working Copy hashing, read-back verification outcomes, provider limitations, and failure semantics. |

@@ -1,0 +1,384 @@
+# TagLib 2.3.2 — Format Capability Matrix
+
+## 1. Purpose and scope
+
+This document audits the 22 format families named by the TagLib-Android coverage roadmap. It records the status of each operation at three independent layers:
+
+1. **TagLib 2.3.2** — the upstream format implementation and its public C++ API.
+2. **Native binding (C++/JNI)** — parser admission, native dispatch, and operations actually transported through `NativeBridge`.
+3. **Public Kotlin API** — operations callers can invoke through the public Kotlin surface.
+
+A capability at one layer does not imply availability at the next layer. In particular, a public TagLib header, compiled source file, or Kotlin enum value does not establish that the Android parser admits the format or exposes the operation.
+
+This is a source-level audit of the supplied TagLib `v2.3.2` source and the repository snapshot at the 4.6.1 commit. It is not a runtime conformance test and does not claim that every valid or malformed media file will behave identically.
+
+## 2. Status vocabulary
+
+| Status | Meaning |
+|---|---|
+| `IMPLEMENTADO` | The layer has a concrete implementation for the operation. This does not guarantee success for every file. |
+| `PARCIAL` | Only a subset, read-only form, conditional form, or normalized/common representation is available. The limitation is described in the format notes. |
+| `NO IMPLEMENTADO` | No corresponding operation is connected or exposed at this layer. |
+| `NO APLICA` | The operation is not part of the format's relevant model. |
+| `LIMITACIÓN DE TAGLIB` | TagLib 2.3.2 itself does not implement the operation or explicitly rejects it. |
+
+The matrix abbreviations are `I`, `P`, `N`, `A`, and `L`, respectively. For compactness, `N` means `NO IMPLEMENTADO` and `L` means `LIMITACIÓN DE TAGLIB`.
+
+### 2.1 Operation columns
+
+| Code | Roadmap operation | Audit interpretation |
+|---|---|---|
+| `DET` | Detection | Format recognition/admission. At the TagLib layer this means a concrete recognition mechanism exists; at the binding layer it means `createParser()` dispatches to it. |
+| `GR` | Generic metadata read | `File::properties()` / common `Tag` representation. |
+| `GW` | Generic metadata write | `File::setProperties()` and the format's ability to apply common properties. |
+| `TF` | Tag families | Identification of concrete tag families present, not merely the generic `tag()` pointer. |
+| `SP` | Specific tags | Typed access to format-specific frames, items, attributes, comments, or tag structures. |
+| `AP` | Audio properties | Technical properties supplied by the format's `AudioProperties` implementation. |
+| `CP` | Complex structures | Format-specific structures beyond the common text map, such as frames, items, metadata blocks, atoms, chunks, EBML elements, or module data. |
+| `AW` | Artwork | Embedded picture/cover-art operations, distinguishing read and write where necessary. |
+| `CH` | Chapters | Chapter structures and chapter operations. |
+| `AT` | Attachments | Embedded files/attachments distinct from artwork. |
+| `BC` | Blocks / atoms / chunks | Direct container-level metadata structure access. |
+| `SS` | Save / strip | Persistence and selective or complete metadata removal. |
+| `UP` | Unknown-data preservation | Preservation/reporting/removal of metadata that cannot be represented as common properties. |
+| `RS` | Restrictions | Material limitations, conditional behavior, or operations that are not supported. |
+
+`CP`, `AW`, and `BC` overlap intentionally: for example, a FLAC picture is both artwork and a metadata block, while a Matroska attachment may contain artwork but is represented by the attachment model. They are separate roadmap questions, not interchangeable claims.
+
+## 3. Current TagLib-Android binding baseline
+
+### 3.1 Parser admission
+
+The current `createParser()` in `lib/src/main/cpp/native_bridge.cpp` registers exactly these 16 parser classes:
+
+- `MPEG::File`
+- `FLAC::File`
+- `Ogg::Opus::File`
+- `Ogg::Vorbis::File`
+- `Ogg::FLAC::File`
+- `MP4::File`
+- `APE::File`
+- `ASF::File`
+- `RIFF::WAV::File`
+- `RIFF::AIFF::File`
+- `DSF::File`
+- `MPC::File`
+- `Ogg::Speex::File`
+- `Shorten::File`
+- `TrueAudio::File`
+- `WavPack::File`
+
+The Kotlin `AudioFormat` enum additionally declares `MOD`, `IT`, `S3M`, and `XM`, but the native `Format` enum and parser dispatch do not admit them. DSDIFF and Matroska are compiled by the configured TagLib build but are not admitted by the native parser. Therefore, the current binding admits 16 of the 22 roadmap formats.
+
+### 3.2 Public Kotlin and JNI operations
+
+The current public Kotlin surface exposes:
+
+- Common textual properties and multi-value properties through `AudioTag.properties()`.
+- Common-property replacement through `AudioTag.setProperties()`.
+- Explicit removal of selected unsupported-data identifiers through `removeUnsupportedProperties()`.
+- The convenience properties title, artist, album, comment, genre, year, and track.
+- A detached common audio-property snapshot: duration, bitrate, sample rate, and channels.
+- Read-only detached artwork metadata and bytes.
+- Format information, a MIME type, a capability set, and detected tag-family identifiers.
+- Save and publication operations through the session API.
+
+`NativeBridge` has no typed operations for ID3 frames, APE items, ASF attributes, FLAC metadata blocks, MP4 atoms/items/chapters, RIFF chunks, DSDIFF chunks, Matroska tags/chapters/attachments, or tracker patterns/instruments/samples.
+
+`NativeSession::capabilities()` currently announces only `COMMON_TAG_READ`, `MULTI_VALUE_PROPERTIES`, and conditionally `COMMON_TAG_WRITE`. It does not announce artwork, chapter, or typed format-specific capabilities. The artwork read methods exist, but that does not make the broader `EMBEDDED_PICTURES_READ` capability currently advertised by the session.
+
+### 3.3 Common save and preservation behavior
+
+For admitted formats, common metadata mutation requires a writable Working Copy, a non-null common tag, and a format other than Shorten. `saveAndVerify()` invokes TagLib `save()`, synchronizes the Working Copy, reopens it through the parser, and validates that the format and audio properties remain readable. It also performs explicit FLAC/Ogg FLAC preflight checks to avoid known metadata-block loss cases.
+
+The binding reads `File::properties()` and its `unsupportedData()`, and exposes explicit removal of selected unsupported-data entries. This is not a universal promise that every unknown frame, item, block, atom, or chunk is preserved by every format writer.
+
+## 4. Format matrix — TagLib 2.3.2
+
+The following table records upstream capability, independently of whether TagLib-Android currently connects it. Format-specific details and caveats follow in Section 6.
+
+| Format | DET | GR | GW | TF | SP | AP | CP | AW | CH | AT | BC | SS | UP | RS |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| MPEG | I | I | I | I | I | I | I | I | I | P | A | I | P | P |
+| FLAC | I | I | I | I | I | I | I | I | A | A | I | I | P | P |
+| Ogg Vorbis | I | I | I | I | I | I | P | P | A | A | P | I | P | P |
+| Ogg Opus | I | I | I | I | I | I | P | P | A | A | P | I | P | P |
+| Ogg Speex | I | I | I | I | I | I | P | P | A | A | P | I | P | P |
+| Ogg FLAC | I | I | P | I | I | I | P | P | A | A | P | P | P | L |
+| MP4 | I | I | I | I | I | I | I | I | I | A | I | I | P | P |
+| APE | I | I | I | I | I | I | I | P | A | A | A | I | P | P |
+| ASF | I | I | I | I | I | I | I | I | A | A | A | I | P | P |
+| WAV | I | I | I | I | I | I | I | P | A | A | I | I | P | P |
+| AIFF | I | I | I | I | I | I | I | P | A | A | I | I | P | P |
+| DSF | I | I | I | I | I | I | P | P | A | A | P | I | P | P |
+| DSDIFF | I | I | I | I | I | I | I | P | A | A | I | I | P | P |
+| MPC | I | I | I | I | I | I | P | P | A | A | A | I | P | P |
+| TrueAudio | I | I | I | I | I | I | P | P | A | A | A | I | P | P |
+| WavPack | I | I | I | I | I | I | P | P | A | A | A | I | P | P |
+| Shorten | I | P | L | L | L | I | N | A | A | A | A | L | P | L |
+| Matroska | I | I | I | I | I | I | I | I | I | I | I | I | P | P |
+| MOD | P | I | L | I | I | I | I | A | A | A | A | L | P | L |
+| IT | P | I | L | I | I | I | I | A | A | A | A | L | P | L |
+| S3M | P | I | L | I | I | I | I | A | A | A | A | L | P | L |
+| XM | P | I | L | I | I | I | I | A | A | A | A | L | P | L |
+
+**Interpretation note:** `IMPLEMENTADO` at the TagLib layer refers to an upstream C++ implementation/API family, not a guarantee that all optional metadata is present in every file. `PARCIAL` indicates that the API or implementation covers only part of the operation or that the format uses a generic representation with format-specific caveats. For Tracker modules, detection is partial because the file classes expose validity and parsing through constructors but do not follow the same static `isSupported(IOStream*)` admission pattern used by the other listed file classes.
+
+## 5. Format matrix — current TagLib-Android JNI and Kotlin binding
+
+This table answers a different question: what is reachable through the current Android binding. The `GR`, `GW`, and `AP` columns refer to the generic/common operations currently transported through JNI, not full typed access to each format's structures. `AW=P` means read-only normalized artwork extraction exists where the active parser supplies `PICTURE`; no artwork write API is exposed. `TF=P` means tag-family reporting is incomplete or inferred from a non-empty generic tag rather than typed enumeration.
+
+| Format | DET | GR | GW | TF | SP | AP | CP | AW | CH | AT | BC | SS | UP | RS |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| MPEG | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
+| FLAC | I | I | I | I | N | P | P | P | N | N | N | I | P | P |
+| Ogg Vorbis | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
+| Ogg Opus | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
+| Ogg Speex | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
+| Ogg FLAC | I | I | I | P | N | P | N | P | N | N | N | P | P | P |
+| MP4 | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
+| APE | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
+| ASF | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
+| WAV | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
+| AIFF | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
+| DSF | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
+| DSDIFF | N | N | N | N | N | N | N | N | N | N | N | N | N | I |
+| MPC | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
+| TrueAudio | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
+| WavPack | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
+| Shorten | I | P | L | N | N | P | N | N | N | N | N | L | P | L |
+| Matroska | N | N | N | N | N | N | N | N | N | N | N | N | N | I |
+| MOD | N | N | N | N | N | N | N | A | A | A | N | N | N | I |
+| IT | N | N | N | N | N | N | N | A | A | A | N | N | N | I |
+| S3M | N | N | N | N | N | N | N | A | A | A | N | N | N | I |
+| XM | N | N | N | N | N | N | N | A | A | A | N | N | N | I |
+
+For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is not admitted by the current Android parser. It does not mean TagLib lacks the upstream implementation. `RS=I` records this binding-level admission restriction.
+
+## 6. Format-specific findings and evidence
+
+### 6.1 MPEG
+
+- **TagLib:** `MPEG::File` supports ID3v1, ID3v2, and APE tags, MPEG audio properties, typed ID3v2 frames, attached-picture frames, chapter/table-of-contents frames, and save/strip operations.
+- **Binding:** parser admission, generic property read/write, common audio snapshot, present ID3v1/ID3v2/APE family detection, normalized artwork read, save, and unsupported-data reporting/removal are connected.
+- **Not exposed:** typed ID3 frame enumeration/mutation, chapter frames, table-of-contents frames, GEOB objects, MPEG header/Xing details, and selective tag-version operations.
+- **Classification:** generic audio properties are `PARCIAL` because Kotlin returns only duration, bitrate, sample rate, and channels, not the complete MPEG properties/header surface.
+
+### 6.2 FLAC
+
+- **TagLib:** `FLAC::File` supports ID3v1, ID3v2, Xiph comments, FLAC metadata blocks, `FLAC::Picture`, normalized `PICTURE` complex properties, BEXT and iXML data, and metadata save/strip operations.
+- **Binding:** parser admission, common properties, tag-family presence, common audio snapshot, normalized artwork read, and guarded save are connected.
+- **Safety caveat:** the native save path checks Xiph-comment and picture/BEXT/iXML block sizes before calling `save()`; this is a guard against known upstream block-size/data-loss behavior, not a full FLAC block editing API.
+- **Not exposed:** typed metadata-block enumeration/mutation, picture creation/replacement/removal, BEXT/iXML access, and typed ID3 operations.
+
+### 6.3 Ogg Vorbis and Ogg Opus
+
+- **TagLib:** each file class exposes Xiph comment properties and format-specific audio properties. Ogg page/container APIs exist, but they are not a general-purpose Android editing interface.
+- **Binding:** both parsers are admitted; common properties, audio snapshots, save, and generic `PICTURE` extraction are routed through the common `File` interface.
+- **Not exposed:** typed Xiph comments, Ogg page/packet operations, codec-specific property classes, and direct page/chunk editing.
+- **Tag-family reporting:** current code reports `XIPH_COMMENT` only when the generic tag exists and is non-empty. This does not enumerate all possible comment packet states.
+
+### 6.4 Ogg Speex
+
+- **TagLib:** `Ogg::Speex::File` exposes Xiph comments and Speex-specific audio properties; the Ogg page/container layer is also available upstream.
+- **Binding:** parser admission, common metadata operations, common audio snapshot, save, and normalized artwork extraction are connected through the common file interface.
+- **Not exposed:** typed Xiph comment operations, Speex-specific properties beyond the common snapshot, and Ogg page/packet operations. Tag-family reporting is based on a non-empty generic tag.
+
+### 6.5 Ogg FLAC
+
+- **TagLib:** common Xiph comment access and save are implemented, but upstream save has a critical limitation: if the rendered comment packet exceeds the 24-bit metadata-block limit, the writer removes all pictures and retries; save can still fail.
+- **Binding:** parser and generic metadata operations are connected. The native save preflight rejects an oversized rendered comment packet before invoking the upstream writer, specifically to avoid the known picture-removal path.
+- **Classification:** generic write/save is `PARCIAL`, and the writer limitation is `LIMITACIÓN DE TAGLIB`. There is no typed Ogg-FLAC block/packet API in Kotlin/JNI.
+
+### 6.6 MP4
+
+- **TagLib:** `MP4::File`, `MP4::Tag`, item/value types, atoms, cover art, stems, Nero chapters, and QuickTime chapters are implemented in the upstream source.
+- **Binding:** parser admission, common properties, common audio snapshot, generic artwork read, and save are connected. Tag-family detection currently checks only whether the generic tag is non-empty before reporting `MP4_ITEM_LIST`.
+- **Not exposed:** item-key enumeration and mutation, typed cover-art write, atom traversal/editing, Nero/QuickTime chapter read/write, and stem APIs.
+
+### 6.7 APE
+
+- **TagLib:** APE files expose APE tags and typed items, common properties, audio properties, save/strip behavior, and a normalized `PICTURE` complex-property path on `APE::Tag`. Binary APE items and the normalized picture view are distinct from a general-purpose attachment model.
+- **Binding:** parser admission, APE tag-family detection, common properties, common audio snapshot, and save are connected.
+- **Not exposed:** typed APE item enumeration/mutation, item flags/types, and direct binary-item operations. The binding's generic artwork read must not be interpreted as complete APE artwork support.
+
+### 6.8 ASF
+
+- **TagLib:** ASF exposes typed attributes, tag operations, audio properties, and picture structures.
+- **Binding:** parser admission, common properties, audio snapshot, generic artwork extraction, and save are connected. Tag-family reporting currently checks only whether the generic tag is non-empty before reporting `ASF_TAG`.
+- **Not exposed:** typed attribute enumeration/mutation, attribute data types, picture write, and ASF object-level structures.
+
+### 6.9 WAV
+
+- **TagLib:** `RIFF::WAV::File` supports ID3v2 and RIFF INFO tags, audio properties, BEXT/iXML raw data access, and save/strip operations. The RIFF base exposes chunk-oriented structures.
+- **Binding:** WAV parser admission, ID3v2/RIFF INFO family detection, common properties, audio snapshot, normalized artwork read when available through the active tag, and save are connected.
+- **Not exposed:** BEXT/iXML getters/setters, raw chunk enumeration/mutation, broadcast metadata DTOs, and typed ID3v2 frames.
+
+### 6.10 AIFF
+
+- **TagLib:** `RIFF::AIFF::File` supports ID3v2 tags, AIFF audio properties, and save operations; RIFF chunk infrastructure is available upstream.
+- **Binding:** parser admission, common properties, common audio snapshot, normalized artwork read when available through ID3v2, and save are connected. The current tag-family detector reports `AIFF_TAG` when the AIFF ID3v2 tag is present.
+- **Not exposed:** AIFF chunk traversal/editing, typed ID3v2 frames, and AIFF-specific property details beyond the common snapshot.
+
+### 6.11 DSF
+
+- **TagLib:** `DSF::File` exposes a common tag and DSF audio properties; the tag is based on ID3v2. The upstream DSF parser is distinct from DSDIFF.
+- **Binding:** DSF is admitted and supports common metadata operations, common audio snapshot, save, and generic artwork read when supplied by the tag.
+- **Not exposed:** typed ID3v2 frame operations and DSF-specific structure access. Current tag-family reporting identifies ID3v2 only when the generic tag is non-empty.
+
+### 6.12 DSDIFF
+
+- **TagLib:** `DSDIFF::File` has a concrete `isSupported()` recognizer, a DIIN/ID3v2-backed tag, common property read/write, audio properties, and save/strip operations. DSDIFF chunk and DIIN structures are present upstream.
+- **Build:** DSDIFF sources are included by the enabled `WITH_DSF` family gate.
+- **Binding:** no DSDIFF parser class is included in `native_bridge.cpp`; no native format enum or Kotlin `AudioFormat.DSDIFF` value exists. No JNI/Kotlin operation is currently reachable.
+
+### 6.13 MPC (Musepack)
+
+- **TagLib:** `MPC::File` supports ID3v1 and APE tags, common properties, audio properties, and save/strip operations.
+- **Binding:** parser admission, ID3v1/APE tag-family detection, common metadata read/write, common audio snapshot, and save are connected.
+- **Not exposed:** typed APE items, typed ID3v1 details, and Musepack-specific properties beyond the common audio snapshot.
+
+### 6.14 TrueAudio
+
+- **TagLib:** `TrueAudio::File` supports ID3v1/ID3v2 tags, common properties, technical audio properties, and save/strip operations.
+- **Binding:** parser admission, ID3v1/ID3v2 family detection, common metadata operations, common audio snapshot, normalized artwork read when available, and save are connected.
+- **Not exposed:** typed ID3v2 frames or TrueAudio-specific property structures.
+
+### 6.15 WavPack
+
+- **TagLib:** `WavPack::File` supports ID3v1 and APE tags, common properties, audio properties, and save/strip operations.
+- **Binding:** parser admission, ID3v1/APE family detection, common metadata operations, common audio snapshot, generic artwork read when available, and save are connected.
+- **Not exposed:** typed APE items, block-level WavPack metadata, and detailed codec properties.
+
+### 6.16 Shorten
+
+- **TagLib:** `Shorten::File` exposes an audio-property path, but its `Shorten::Tag` is explicitly documented as a stub: standard fields always read as empty/zero, setters are ignored, `properties()` returns an empty map, and `setProperties()` returns all supplied properties as unhandled. `Shorten::File::save()` is an explicit stub that logs that saving is unsupported and returns `false`.
+- **Binding:** parser admission and a common snapshot path exist, but metadata reads return the upstream empty stub representation. The native bridge explicitly excludes Shorten from `supportsCommonTagWrite()` and rejects mutation/save.
+- **Classification:** write and save are `LIMITACIÓN DE TAGLIB`; the binding must not advertise `COMMON_TAG_WRITE` for Shorten.
+
+### 6.17 Matroska (MKV/MKA)
+
+- **TagLib:** `Matroska::File` exposes common tag/property operations, audio properties, normalized complex properties for pictures/chapters/attachments, typed `Attachments`, `Chapters`, `Tag`, `SimpleTag`, EBML element structures, and save.
+- **Build:** `WITH_MATROSKA` is enabled and the Matroska implementation sources are compiled.
+- **Binding:** not admitted. `native_bridge.cpp` does not include `matroska/matroskafile.h`, and `createParser()` has no Matroska branch. No typed JNI or Kotlin APIs exist.
+- **Security dependency:** future admission must first define and enforce bounded EBML traversal, nesting, element counts, attachment sizes, and chapter counts before exposing the nested structures.
+
+### 6.18 MOD
+
+- **TagLib:** `Mod::File` / `Mod::FileBase` and `Mod::Tag` expose limited module metadata and module structures. The common tag map is deliberately narrow (title/comment, plus tracker name for XM); other common fields are unsupported. The upstream `Mod::File` documentation explicitly states that saving ProTracker tags is not supported. Tracker module data structures are distinct from ordinary audio tags.
+- **Build:** `WITH_MOD` is enabled.
+- **Detection caveat:** the MOD class does not expose the same static `isSupported(IOStream*)` function used by the audio/container file classes. Admission requires a deliberate validity/detection strategy rather than assuming the class is wired by its existence.
+- **Write limitation:** `File::save()` is documented upstream as unsupported for this module format; `setProperties()` is not evidence of persistent write support.
+- **Binding:** no native parser, enum value, JNI operation, or public Kotlin format value is connected.
+
+### 6.19 IT
+
+- **TagLib:** `IT::File` derives from `Mod::FileBase`, exposes a `Mod::Tag`, technical module properties, and a `save()` entry point. Its upstream documentation explicitly states that saving Impulse Tracker tags is not supported.
+- **Build:** `WITH_MOD` is enabled.
+- **Detection caveat:** no common static `isSupported(IOStream*)` recognizer is declared on `IT::File`.
+- **Write limitation:** `File::save()` is documented upstream as unsupported for this module format; `setProperties()` is not evidence of persistent write support.
+- **Binding:** not admitted and not exposed through JNI/Kotlin.
+
+### 6.20 S3M
+
+- **TagLib:** `S3M::File` exposes a `Mod::Tag`, common properties, module properties, and a `save()` entry point. Its upstream documentation explicitly states that saving ScreamTracker III tags is not supported.
+- **Build:** `WITH_MOD` is enabled.
+- **Detection caveat:** no common static `isSupported(IOStream*)` recognizer is declared on `S3M::File`.
+- **Write limitation:** `File::save()` is documented upstream as unsupported for this module format; `setProperties()` is not evidence of persistent write support.
+- **Binding:** not admitted and not exposed through JNI/Kotlin.
+
+### 6.21 XM
+
+- **TagLib:** `XM::File` exposes a `Mod::Tag`, common properties, module properties, and a `save()` entry point. Its upstream documentation explicitly states that saving Extended Module tags is not supported.
+- **Build:** `WITH_MOD` is enabled.
+- **Detection caveat:** no common static `isSupported(IOStream*)` recognizer is declared on `XM::File`.
+- **Write limitation:** `File::save()` is documented upstream as unsupported for this module format; `setProperties()` is not evidence of persistent write support.
+- **Binding:** Kotlin declares `AudioFormat.XM`, but native `Format` and `createParser()` do not admit XM. No JNI/Kotlin metadata operations are reachable for XM.
+
+## 7. Cross-format capability conclusions
+
+### 7.1 What is genuinely implemented end-to-end today
+
+For the 16 admitted formats, the current binding provides the common `TagLib::File` property path, common audio-property snapshot, format identity, and save/publication workflow subject to per-format constraints. It also provides normalized artwork read as a separate read-only path. This is not equivalent to complete format-specific metadata coverage.
+
+### 7.2 What remains upstream-only
+
+The following TagLib API families are present in the 2.3.2 source but do not have typed JNI/Kotlin operations in the current repository:
+
+- ID3v1/ID3v2 typed frames, frame factories, chapter frames, and table-of-contents frames.
+- APE item structures and ASF attribute structures.
+- FLAC metadata blocks, typed picture mutation, BEXT and iXML access.
+- Ogg page/packet structures and complete Xiph comment operations.
+- MP4 item/atom APIs, typed cover-art writes, Nero/QuickTime chapters, and stem structures.
+- RIFF chunk traversal and WAV BEXT/iXML operations.
+- DSDIFF DIIN and chunk structures.
+- Matroska tags, chapters, attachments, and EBML elements.
+- Tracker module-specific data structures.
+
+### 7.3 Capability declarations must remain conservative
+
+`AudioCapability` currently declares values that `NativeSession::capabilities()` does not return. The matrix records the actual backend announcement rather than treating enum membership as an implemented feature. A later capability-registry phase (4.6.3 and 4.18.1) must reconcile these declarations with per-format and per-session behavior.
+
+### 7.4 Preservation is not universal
+
+The binding can report unsupported property identifiers and remove selected entries explicitly. Save-time preservation depends on each format writer. The Ogg FLAC caveat is concrete and guarded; other formats still require format-specific regression tests before any universal preservation guarantee is made. The matrix therefore does not mark unknown-data preservation as universally implemented.
+
+## 8. Implementation gaps for subsequent phases
+
+| Gap | Relevant roadmap phases |
+|---|---|
+| Add DSDIFF parser admission, format identity, tag-family reporting, and bounded chunk handling | 4.15.1–4.15.2 |
+| Add MOD, IT, S3M, and XM safe detection/admission and module metadata adapters | 4.15.1, 4.15.3–4.15.4 |
+| Add Matroska admission and bounded EBML, tags, chapters, and attachments | 4.16.1–4.16.6 |
+| Replace broad capability declarations with truthful per-format/per-session capability results | 4.6.3, 4.18.1 |
+| Add typed format-specific JNI/Kotlin operations and detached DTOs | 4.6.4 and format phases 4.9–4.17 |
+| Add artwork write and format-specific artwork adapters | 4.8 |
+| Add typed chapter and attachment operations | 4.11.3, 4.15.2, 4.16.3–4.16.4 |
+| Add regression fixtures for every admitted format and every operation | 4.19 |
+
+## 9. Evidence and audit references
+
+### 9.1 TagLib 2.3.2 source
+
+The audit uses the supplied TagLib 2.3.2 source archive. Relevant upstream implementation and public-header families include:
+
+- `taglib/mpeg/` — MPEG, ID3v1, ID3v2, frames, and MPEG properties.
+- `taglib/flac/` — FLAC file, metadata blocks, pictures, and properties.
+- `taglib/ogg/` — Ogg, Xiph comments, Vorbis, Opus, Speex, and Ogg FLAC.
+- `taglib/mp4/` — MP4 file, tag, item, atom, cover art, chapters, and properties.
+- `taglib/ape/`, `taglib/asf/`, `taglib/riff/` — APE items, ASF attributes/pictures, RIFF/WAV/AIFF structures.
+- `taglib/dsf/`, `taglib/dsdiff/`, `taglib/mpc/`, `taglib/trueaudio/`, `taglib/wavpack/`, `taglib/shorten/` — remaining audio formats.
+- `taglib/matroska/` — Matroska file, tags, chapters, attachments, and EBML structures.
+- `taglib/mod/`, `taglib/it/`, `taglib/s3m/`, `taglib/xm/` — Tracker module families.
+
+### 9.2 TagLib-Android source
+
+- `lib/src/main/cpp/CMakeLists.txt` — enabled TagLib format-family build gates.
+- `lib/src/main/cpp/native_bridge.cpp` — native `Format`, `describeFormat()`, `createParser()`, `NativeSession::capabilities()`, `presentTagTypes()`, common property snapshots/mutation, artwork extraction, and save preflight/validation.
+- `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` — actual JNI method declarations.
+- `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` — public format, capability, and tag-family enums.
+- `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` — common metadata read/write and unsupported-data removal contract.
+- `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioProperties.kt` — detached common audio-property model.
+- `lib/src/main/kotlin/io/github/jub0h/taglib/android/Artwork.kt` — detached artwork models.
+- `docs/architecture/TAGLIB-2.3.2-PUBLIC-API-INVENTORY.md` — public upstream API catalogue and implementation/exposure decisions.
+
+## 10. Verification status and limitations
+
+- The repository snapshot used for this audit is the clean `main` snapshot at commit `6ce2226` (4.6.1 inventory delivery).
+- The TagLib source inspected is the supplied `v2.3.2` archive, matching the CMake `GIT_TAG v2.3.2` pin.
+- The audit compares upstream declarations/implementations, CMake format gates, native parser dispatch, JNI declarations, and public Kotlin models.
+- No Android build, native test suite, media fixture suite, fuzzing campaign, or device test was run for this documentation-only phase.
+- Runtime acceptance, preservation of arbitrary unknown metadata, and malformed-file behavior remain to be validated by the format-specific implementation and 4.19 test phases.
+- The status `IMPLEMENTADO` must never be read as a guarantee that every optional structure exists in a given file or that a write is accepted for every input.
+
+## 11. Completion criteria
+
+- [x] All 22 roadmap formats are listed individually.
+- [x] All 14 roadmap operations are represented in the matrix.
+- [x] TagLib 2.3.2 and TagLib-Android are audited in separate matrices.
+- [x] JNI and public Kotlin availability are distinguished in the binding matrix and explanatory sections.
+- [x] The six formats not admitted by the current native parser are explicitly identified.
+- [x] Shorten and Ogg FLAC upstream limitations are recorded.
+- [x] Artwork read-only behavior is distinguished from artwork write support.
+- [x] Chapter, attachment, block/atom/chunk, and typed metadata gaps are identified.
+- [x] Source-level verification limitations are stated; no build/test success is claimed.
