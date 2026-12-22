@@ -871,24 +871,78 @@ public:
         return saturatedMetricSum(streamSeekCallsBase_, stream_->seekCalls());
     }
 
-    std::vector<std::string> capabilities() const {
+    std::vector<std::string> formatCapabilities() const {
+        std::vector<std::string> result;
+        switch (format_) {
+            case Format::MPEG:
+            case Format::FLAC:
+            case Format::OGG_OPUS:
+            case Format::OGG_VORBIS:
+            case Format::OGG_FLAC:
+            case Format::MP4:
+            case Format::APE:
+            case Format::ASF:
+            case Format::WAV:
+            case Format::AIFF:
+            case Format::DSF:
+            case Format::MPC:
+            case Format::OGG_SPEEX:
+            case Format::SHORTEN:
+            case Format::TRUEAUDIO:
+            case Format::WAVPACK:
+                result.emplace_back("COMMON_TAG_READ");
+                result.emplace_back("MULTI_VALUE_PROPERTIES");
+                break;
+        }
+
+        // Keep write and artwork support explicit and fail closed for formats
+        // that may be admitted by a future parser expansion.
+        switch (format_) {
+            case Format::MPEG:
+            case Format::FLAC:
+            case Format::OGG_OPUS:
+            case Format::OGG_VORBIS:
+            case Format::OGG_FLAC:
+            case Format::MP4:
+            case Format::APE:
+            case Format::ASF:
+            case Format::WAV:
+            case Format::AIFF:
+            case Format::DSF:
+            case Format::MPC:
+            case Format::OGG_SPEEX:
+            case Format::TRUEAUDIO:
+            case Format::WAVPACK:
+                result.emplace_back("COMMON_TAG_WRITE");
+                result.emplace_back("EMBEDDED_PICTURES_READ");
+                break;
+            case Format::SHORTEN:
+                // TagLib's Shorten tag is a read-only stub without picture support.
+                break;
+        }
+        return result;
+    }
+
+    std::vector<std::string> sessionCapabilities() const {
+        // These operations are available in an open session. The Kotlin model
+        // intersects this set with formatCapabilities() before exposing them.
         std::vector<std::string> result{
                 "COMMON_TAG_READ",
-                "MULTI_VALUE_PROPERTIES"
+                "MULTI_VALUE_PROPERTIES",
+                "EMBEDDED_PICTURES_READ"
         };
-        if (supportsCommonTagWrite()) {
+        if (hasWritableTagSession()) {
             result.emplace_back("COMMON_TAG_WRITE");
         }
         return result;
     }
 
-    bool supportsCommonTagWrite() const {
+    bool hasWritableTagSession() const {
         return file_ != nullptr
                 && stream_ != nullptr
                 && file_->tag() != nullptr
                 && !file_->readOnly()
-                && !stream_->readOnly()
-                && format_ != Format::SHORTEN;
+                && !stream_->readOnly();
     }
 
     void ensureWritable(const char *operation) const {
@@ -2543,22 +2597,26 @@ jobject newAudioProperties(
 
 jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
     const FormatDescription description = session.formatDescription();
-    const std::vector<std::string> capabilities = session.capabilities();
+    const std::vector<std::string> formatCapabilities = session.formatCapabilities();
+    const std::vector<std::string> sessionCapabilities = session.sessionCapabilities();
     const std::vector<std::string> tagTypes = session.presentTagTypes();
 
     jstring formatName = newUtf8String(environment, description.name);
     jstring mimeType = newUtf8String(environment, description.mimeType);
-    jobjectArray capabilityArray = newStringArray(environment, capabilities);
+    jobjectArray formatCapabilityArray = newStringArray(environment, formatCapabilities);
+    jobjectArray sessionCapabilityArray = newStringArray(environment, sessionCapabilities);
     jobjectArray tagTypeArray = newStringArray(environment, tagTypes);
 
     if (environment->ExceptionCheck()
             || formatName == nullptr
             || mimeType == nullptr
-            || capabilityArray == nullptr
+            || formatCapabilityArray == nullptr
+            || sessionCapabilityArray == nullptr
             || tagTypeArray == nullptr) {
         if (formatName != nullptr) environment->DeleteLocalRef(formatName);
         if (mimeType != nullptr) environment->DeleteLocalRef(mimeType);
-        if (capabilityArray != nullptr) environment->DeleteLocalRef(capabilityArray);
+        if (formatCapabilityArray != nullptr) environment->DeleteLocalRef(formatCapabilityArray);
+        if (sessionCapabilityArray != nullptr) environment->DeleteLocalRef(sessionCapabilityArray);
         if (tagTypeArray != nullptr) environment->DeleteLocalRef(tagTypeArray);
         return nullptr;
     }
@@ -2569,7 +2627,8 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
     if (dtoClass == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(formatName);
         environment->DeleteLocalRef(mimeType);
-        environment->DeleteLocalRef(capabilityArray);
+        environment->DeleteLocalRef(formatCapabilityArray);
+        environment->DeleteLocalRef(sessionCapabilityArray);
         environment->DeleteLocalRef(tagTypeArray);
         return nullptr;
     }
@@ -2577,7 +2636,8 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
     jmethodID constructor = environment->GetMethodID(
             dtoClass,
             "<init>",
-            "(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)V"
+            "(Ljava/lang/String;Ljava/lang/String;"
+            "[Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)V"
     );
     jobject result = nullptr;
     if (constructor != nullptr && !environment->ExceptionCheck()) {
@@ -2586,7 +2646,8 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
                 constructor,
                 formatName,
                 mimeType,
-                capabilityArray,
+                formatCapabilityArray,
+                sessionCapabilityArray,
                 tagTypeArray
         );
     }
@@ -2594,7 +2655,8 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
     environment->DeleteLocalRef(dtoClass);
     environment->DeleteLocalRef(formatName);
     environment->DeleteLocalRef(mimeType);
-    environment->DeleteLocalRef(capabilityArray);
+    environment->DeleteLocalRef(formatCapabilityArray);
+    environment->DeleteLocalRef(sessionCapabilityArray);
     environment->DeleteLocalRef(tagTypeArray);
     return result;
 }

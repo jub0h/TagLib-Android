@@ -5,27 +5,33 @@ import java.util.Objects;
 /**
  * Immutable Java transport snapshot for detected format information.
  *
- * Format, capability, and tag-type names must match the corresponding public
+ * Format and session capability names must match the corresponding public
  * Kotlin enum entry names. MIME type may be null when it is unknown.
  */
 final class NativeFormatInfo {
 
     final String formatName;
     final String mimeType;
-    final String[] capabilityNames;
+    final String[] formatCapabilityNames;
+    final String[] sessionCapabilityNames;
     final String[] presentTagTypeNames;
 
     NativeFormatInfo(
             String formatName,
             String mimeType,
-            String[] capabilityNames,
+            String[] formatCapabilityNames,
+            String[] sessionCapabilityNames,
             String[] presentTagTypeNames
     ) {
         this.formatName = Objects.requireNonNull(formatName, "formatName");
         this.mimeType = mimeType;
-        this.capabilityNames = copyStrings(
-                capabilityNames,
-                "capabilityNames"
+        this.formatCapabilityNames = copyStrings(
+                formatCapabilityNames,
+                "formatCapabilityNames"
+        );
+        this.sessionCapabilityNames = copyStrings(
+                sessionCapabilityNames,
+                "sessionCapabilityNames"
         );
         this.presentTagTypeNames = copyStrings(
                 presentTagTypeNames,

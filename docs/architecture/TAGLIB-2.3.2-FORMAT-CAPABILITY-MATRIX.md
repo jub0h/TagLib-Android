@@ -85,11 +85,17 @@ The current public Kotlin surface exposes:
 
 `NativeBridge` has no typed operations for ID3 frames, APE items, ASF attributes, FLAC metadata blocks, MP4 atoms/items/chapters, RIFF chunks, DSDIFF chunks, Matroska tags/chapters/attachments, or tracker patterns/instruments/samples.
 
-`NativeSession::capabilities()` currently announces only `COMMON_TAG_READ`, `MULTI_VALUE_PROPERTIES`, and conditionally `COMMON_TAG_WRITE`. It does not announce artwork, chapter, or typed format-specific capabilities. The artwork read methods exist, but that does not make the broader `EMBEDDED_PICTURES_READ` capability currently advertised by the session.
+At the 4.6.1 audit baseline, `NativeSession::capabilities()` announced only `COMMON_TAG_READ`, `MULTI_VALUE_PROPERTIES`, and conditionally `COMMON_TAG_WRITE`. Phase 4.6.3 replaces that single mixed set with two independently transported sets:
+
+- `formatCapabilities()` reports operations supported by the admitted format through the current public API. It includes common reads and multi-value property transport; common writes and normalized artwork reads are included for admitted formats other than Shorten.
+- `sessionCapabilities()` reports operations enabled by the opened session. It includes common reads, multi-value property transport, and the artwork-read operation; common writes are included only when the current session has a writable tag and Working Copy.
+- Kotlin exposes `capabilities` as the intersection of those sets. This prevents a writable-session condition from making a format advertise an unsupported writer, and prevents format-level write support from appearing on a read-only session.
+
+The normalized artwork read path is now advertised as `EMBEDDED_PICTURES_READ` for the admitted formats covered by the matrix, excluding Shorten. No artwork write, chapter, attachment, or typed format-specific metadata operation is advertised. The additional enum identifiers introduced in 4.6.3 are vocabulary only until their end-to-end Kotlin/JNI operations exist.
 
 ### 3.3 Common save and preservation behavior
 
-For admitted formats, common metadata mutation requires a writable Working Copy, a non-null common tag, and a format other than Shorten. `saveAndVerify()` invokes TagLib `save()`, synchronizes the Working Copy, reopens it through the parser, and validates that the format and audio properties remain readable. It also performs explicit FLAC/Ogg FLAC preflight checks to avoid known metadata-block loss cases.
+For admitted formats, common metadata mutation requires a writable Working Copy, a non-null common tag, and a format other than Shorten. Partial common-property writes are reported through `TagWriteResult.unhandledProperties`; capability availability does not promise that every supplied property is accepted. `saveAndVerify()` invokes TagLib `save()`, synchronizes the Working Copy, reopens it through the parser, and validates that the format and audio properties remain readable. It also performs explicit FLAC/Ogg FLAC preflight checks to avoid known metadata-block loss cases.
 
 The binding reads `File::properties()` and its `unsupportedData()`, and exposes explicit removal of selected unsupported-data entries. This is not a universal promise that every unknown frame, item, block, atom, or chunk is preserved by every format writer.
 
@@ -317,7 +323,7 @@ The following TagLib API families are present in the 2.3.2 source but do not hav
 
 ### 7.3 Capability declarations must remain conservative
 
-`AudioCapability` currently declares values that `NativeSession::capabilities()` does not return. The matrix records the actual backend announcement rather than treating enum membership as an implemented feature. A later capability-registry phase (4.6.3 and 4.18.1) must reconcile these declarations with per-format and per-session behavior.
+`AudioCapability` contains stable identifiers for both implemented and planned operations. Phase 4.6.3 now separates format support from session availability and exposes only their intersection through `AudioFormatInfo.capabilities`. Enum membership alone is never evidence that an operation is implemented. Phase 4.18.1 remains responsible for extending and refining the registry as the typed format-specific APIs are added.
 
 ### 7.4 Preservation is not universal
 
@@ -330,7 +336,7 @@ The binding can report unsupported property identifiers and remove selected entr
 | Add DSDIFF parser admission, format identity, tag-family reporting, and bounded chunk handling | 4.15.1–4.15.2 |
 | Add MOD, IT, S3M, and XM safe detection/admission and module metadata adapters | 4.15.1, 4.15.3–4.15.4 |
 | Add Matroska admission and bounded EBML, tags, chapters, and attachments | 4.16.1–4.16.6 |
-| Replace broad capability declarations with truthful per-format/per-session capability results | 4.6.3, 4.18.1 |
+| Extend and refine the capability registry as typed operations are added | 4.18.1 |
 | Add typed format-specific JNI/Kotlin operations and detached DTOs | 4.6.4 and format phases 4.9–4.17 |
 | Add artwork write and format-specific artwork adapters | 4.8 |
 | Add typed chapter and attachment operations | 4.11.3, 4.15.2, 4.16.3–4.16.4 |
@@ -354,7 +360,7 @@ The audit uses the supplied TagLib 2.3.2 source archive. Relevant upstream imple
 ### 9.2 TagLib-Android source
 
 - `lib/src/main/cpp/CMakeLists.txt` — enabled TagLib format-family build gates.
-- `lib/src/main/cpp/native_bridge.cpp` — native `Format`, `describeFormat()`, `createParser()`, `NativeSession::capabilities()`, `presentTagTypes()`, common property snapshots/mutation, artwork extraction, and save preflight/validation.
+- `lib/src/main/cpp/native_bridge.cpp` — native `Format`, `describeFormat()`, `createParser()`, `NativeSession::formatCapabilities()`, `NativeSession::sessionCapabilities()`, `presentTagTypes()`, common property snapshots/mutation, artwork extraction, and save preflight/validation.
 - `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` — actual JNI method declarations.
 - `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` — public format, capability, and tag-family enums.
 - `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` — common metadata read/write and unsupported-data removal contract.

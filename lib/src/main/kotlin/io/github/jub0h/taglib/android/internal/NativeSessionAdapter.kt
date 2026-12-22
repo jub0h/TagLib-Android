@@ -98,10 +98,12 @@ internal object NativeSessionAdapter {
     fun formatInfo(handle: Long): AudioFormatInfo {
         return translate {
             val native = NativeBridge.nativeGetFormatInfo(handle)
-            AudioFormatInfo(
+            AudioFormatInfo.fromNative(
                 format = AudioFormat.valueOf(native.formatName),
                 mimeType = native.mimeType,
-                capabilities = native.capabilityNames
+                formatCapabilities = native.formatCapabilityNames
+                    .mapTo(LinkedHashSet()) { AudioCapability.valueOf(it) },
+                sessionCapabilities = native.sessionCapabilityNames
                     .mapTo(LinkedHashSet()) { AudioCapability.valueOf(it) },
                 presentTagTypes = native.presentTagTypeNames
                     .mapTo(LinkedHashSet()) { AudioTagType.valueOf(it) }

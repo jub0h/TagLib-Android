@@ -3,6 +3,9 @@ package io.github.jub0h.taglib.android
 import java.util.Collections
 import java.util.LinkedHashSet
 
+private fun <T> immutableSet(values: Set<T>): Set<T> =
+    Collections.unmodifiableSet(LinkedHashSet(values))
+
 /**
  * Identifies the audio format recognized by the parser.
  *
@@ -33,13 +36,16 @@ enum class AudioFormat {
 }
 
 /**
- * Describes an operation or metadata feature available for an opened source.
+ * Identifies a metadata operation understood by the capability contract.
  *
- * A capability indicates that the library exposes the corresponding operation
- * for the detected format and session. It does not guarantee that every
- * operation will succeed for every individual file.
+ * Enum membership only defines a stable operation identifier. An identifier
+ * is available to callers only when it appears in [AudioFormatInfo.capabilities].
+ * Format and session support are reported separately, and the effective set
+ * contains only their intersection. Operations without an end-to-end Kotlin/JNI
+ * implementation are deliberately never advertised.
  */
 enum class AudioCapability {
+    // Keep the original identifiers and ordinals stable for compatibility.
     COMMON_TAG_READ,
     COMMON_TAG_WRITE,
     MULTI_VALUE_PROPERTIES,
@@ -49,7 +55,48 @@ enum class AudioCapability {
     FORMAT_SPECIFIC_METADATA_WRITE,
     CHAPTERS_READ,
     CHAPTERS_WRITE,
-    UNKNOWN_METADATA_PRESERVATION
+    UNKNOWN_METADATA_PRESERVATION,
+
+    // Granular operation identifiers. They are not advertised until the
+    // corresponding public Kotlin and JNI operations are implemented.
+    COMMON_TAG_CREATE,
+    ADVANCED_PROPERTIES_READ,
+    ADVANCED_PROPERTIES_WRITE,
+    EMBEDDED_PICTURES_CREATE,
+    EMBEDDED_PICTURES_REPLACE,
+    EMBEDDED_PICTURES_REMOVE,
+    FORMAT_SPECIFIC_METADATA_CREATE,
+    FORMAT_SPECIFIC_METADATA_REMOVE,
+    ID3_FRAMES_READ,
+    ID3_FRAMES_CREATE,
+    ID3_FRAMES_WRITE,
+    ID3_FRAMES_REMOVE,
+    APE_ITEMS_READ,
+    APE_ITEMS_CREATE,
+    APE_ITEMS_WRITE,
+    APE_ITEMS_REMOVE,
+    ASF_ATTRIBUTES_READ,
+    ASF_ATTRIBUTES_CREATE,
+    ASF_ATTRIBUTES_WRITE,
+    ASF_ATTRIBUTES_REMOVE,
+    MP4_ITEMS_READ,
+    MP4_ITEMS_CREATE,
+    MP4_ITEMS_WRITE,
+    MP4_ITEMS_REMOVE,
+    CHAPTERS_CREATE,
+    CHAPTERS_REMOVE,
+    ATTACHMENTS_READ,
+    ATTACHMENTS_CREATE,
+    ATTACHMENTS_WRITE,
+    ATTACHMENTS_REMOVE,
+    CONTAINER_CHUNKS_READ,
+    CONTAINER_CHUNKS_CREATE,
+    CONTAINER_CHUNKS_WRITE,
+    CONTAINER_CHUNKS_REMOVE,
+    RAW_METADATA_READ,
+    RAW_METADATA_WRITE,
+    RAW_METADATA_REMOVE,
+    RAW_METADATA_PRESERVATION
 }
 
 /**
@@ -75,31 +122,92 @@ enum class AudioTagType {
  * Immutable description of the detected audio format and its available
  * metadata capabilities.
  *
+ * [formatCapabilities] describes operations supported by the detected format
+ * through the current public Android API, independently of the current session
+ * state. [sessionCapabilities] describes operations available in the opened
+ * session, independently of format-specific support. [capabilities] is the
+ * effective intersection and is the set callers should use before invoking an
+ * operation. None of these sets promises that a particular file contains the
+ * corresponding optional metadata or that a write will accept every value.
+ *
  * The supplied collections are defensively copied and exposed as unmodifiable
  * sets. This prevents changes to the caller's original collections from
  * modifying this snapshot.
  *
  * @property format Format family recognized by the parser.
  * @property mimeType MIME type reported by the parser, when available.
- * @property capabilities Capabilities available for this format and session.
+ * @property capabilities Operations available for both this format and session.
+ * @property formatCapabilities Operations supported by this format through the
+ * current public Android API.
+ * @property sessionCapabilities Operations enabled by the current session state.
  * @property presentTagTypes Metadata tag families actually found in the source.
  */
-class AudioFormatInfo(
+class AudioFormatInfo private constructor(
     val format: AudioFormat,
     val mimeType: String?,
     capabilities: Set<AudioCapability>,
-    presentTagTypes: Set<AudioTagType>
+    presentTagTypes: Set<AudioTagType>,
+    formatCapabilities: Set<AudioCapability>,
+    sessionCapabilities: Set<AudioCapability>
 ) {
 
     /**
-     * Available metadata capabilities.
+     * Creates a snapshot using one capability set for both format and session.
+     *
+     * This constructor is retained for compatibility with the original public
+     * API. New internal snapshots should use the separated capability sets.
      */
-    val capabilities: Set<AudioCapability> =
-        Collections.unmodifiableSet(LinkedHashSet(capabilities))
+    constructor(
+        format: AudioFormat,
+        mimeType: String?,
+        capabilities: Set<AudioCapability>,
+        presentTagTypes: Set<AudioTagType>
+    ) : this(
+        format,
+        mimeType,
+        capabilities,
+        presentTagTypes,
+        capabilities,
+        capabilities
+    )
+
+    /**
+     * Available operations after intersecting format and session support.
+     */
+    val capabilities: Set<AudioCapability> = immutableSet(capabilities)
+
+    /**
+     * Operations supported by the detected format through the current API.
+     */
+    val formatCapabilities: Set<AudioCapability> = immutableSet(formatCapabilities)
+
+    /**
+     * Operations enabled by the current session state.
+     */
+    val sessionCapabilities: Set<AudioCapability> = immutableSet(sessionCapabilities)
 
     /**
      * Metadata tag families detected in the source.
      */
-    val presentTagTypes: Set<AudioTagType> =
-        Collections.unmodifiableSet(LinkedHashSet(presentTagTypes))
+    val presentTagTypes: Set<AudioTagType> = immutableSet(presentTagTypes)
+
+    companion object {
+        /**
+         * Builds a native snapshot while keeping format and session support separate.
+         */
+        internal fun fromNative(
+            format: AudioFormat,
+            mimeType: String?,
+            formatCapabilities: Set<AudioCapability>,
+            sessionCapabilities: Set<AudioCapability>,
+            presentTagTypes: Set<AudioTagType>
+        ): AudioFormatInfo = AudioFormatInfo(
+            format = format,
+            mimeType = mimeType,
+            capabilities = formatCapabilities intersect sessionCapabilities,
+            presentTagTypes = presentTagTypes,
+            formatCapabilities = formatCapabilities,
+            sessionCapabilities = sessionCapabilities
+        )
+    }
 }
