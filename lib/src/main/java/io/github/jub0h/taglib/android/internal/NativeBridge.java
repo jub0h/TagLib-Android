@@ -85,6 +85,21 @@ final class NativeBridge {
             int index
     ) throws NativeTagLibException;
 
+    static native String[] nativeGetComplexPropertyKeys(
+            long handle
+    ) throws NativeTagLibException;
+
+    static native NativeComplexProperty[] nativeGetComplexProperties(
+            long handle,
+            String key
+    ) throws NativeTagLibException;
+
+    static native boolean nativeSetComplexProperties(
+            long handle,
+            String key,
+            NativeComplexProperty[] values
+    ) throws NativeTagLibException;
+
     static native NativeWriteResult nativeSetProperties(
             long handle,
             String[] propertyKeys,

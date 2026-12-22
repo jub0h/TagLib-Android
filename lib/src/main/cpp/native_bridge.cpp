@@ -31,6 +31,7 @@
 #include "tstring.h"
 #include "tvariant.h"
 #include "tbytevector.h"
+#include "tbytevectorlist.h"
 
 #include "mpeg/mpegfile.h"
 #include "flac/flacfile.h"
@@ -575,6 +576,268 @@ jobjectArray newStringArray(
     return array;
 }
 
+jobject newNativeComplexValue(JNIEnv *environment, const TagLib::Variant &value) {
+    jclass dtoClass = environment->FindClass(
+            "io/github/jub0h/taglib/android/internal/NativeComplexValue");
+    if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
+    jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
+            "(IZJDLjava/lang/String;[Ljava/lang/String;[B[[B"
+            "[Lio/github/jub0h/taglib/android/internal/NativeComplexValue;"
+            "[Ljava/lang/String;[Lio/github/jub0h/taglib/android/internal/NativeComplexValue;)V");
+    if (constructor == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(dtoClass);
+        return nullptr;
+    }
+
+    jint type = static_cast<jint>(value.type());
+    jboolean booleanValue = JNI_FALSE;
+    jlong integerValue = 0;
+    jdouble decimalValue = 0.0;
+    jstring stringValue = nullptr;
+    jobjectArray stringValues = nullptr;
+    jbyteArray bytesValue = nullptr;
+    jobjectArray bytesValues = nullptr;
+    jobjectArray listValues = nullptr;
+    jobjectArray mapKeys = nullptr;
+    jobjectArray mapValues = nullptr;
+
+    switch (value.type()) {
+        case TagLib::Variant::Void:
+            break;
+        case TagLib::Variant::Bool:
+            booleanValue = value.toBool() ? JNI_TRUE : JNI_FALSE;
+            break;
+        case TagLib::Variant::Int:
+            integerValue = static_cast<jlong>(value.toInt());
+            break;
+        case TagLib::Variant::UInt:
+            integerValue = static_cast<jlong>(value.toUInt());
+            break;
+        case TagLib::Variant::LongLong:
+            integerValue = static_cast<jlong>(value.toLongLong());
+            break;
+        case TagLib::Variant::ULongLong: {
+            const unsigned long long nativeValue = value.toULongLong();
+            static_assert(sizeof(integerValue) == sizeof(nativeValue),
+                    "JNI and TagLib unsigned long long widths must match.");
+            std::memcpy(&integerValue, &nativeValue, sizeof(integerValue));
+            break;
+        }
+        case TagLib::Variant::Double:
+            decimalValue = static_cast<jdouble>(value.toDouble());
+            break;
+        case TagLib::Variant::String: {
+            const std::string utf8 = value.toString().to8Bit(true);
+            stringValue = newUtf8String(environment, utf8);
+            break;
+        }
+        case TagLib::Variant::StringList: {
+            std::vector<std::string> values;
+            const TagLib::StringList list = value.toStringList();
+            values.reserve(static_cast<size_t>(list.size()));
+            for (const TagLib::String &item : list) values.push_back(item.to8Bit(true));
+            stringValues = newStringArray(environment, values);
+            break;
+        }
+        case TagLib::Variant::ByteVector: {
+            const TagLib::ByteVector bytes = value.toByteVector();
+            if (bytes.size() > static_cast<unsigned int>(std::numeric_limits<jsize>::max())) {
+                environment->DeleteLocalRef(dtoClass);
+                throw NativeFailure(kResourceLimit, "complexProperties",
+                        "A complex-property binary value exceeds the JNI array limit.");
+            }
+            bytesValue = environment->NewByteArray(static_cast<jsize>(bytes.size()));
+            if (bytesValue != nullptr && bytes.size() > 0U) {
+                environment->SetByteArrayRegion(bytesValue, 0, static_cast<jsize>(bytes.size()),
+                        reinterpret_cast<const jbyte *>(bytes.data()));
+            }
+            break;
+        }
+        case TagLib::Variant::ByteVectorList: {
+            const TagLib::ByteVectorList list = value.toByteVectorList();
+            jclass byteArrayClass = environment->FindClass("[B");
+            if (byteArrayClass == nullptr || environment->ExceptionCheck()) break;
+            bytesValues = environment->NewObjectArray(static_cast<jsize>(list.size()), byteArrayClass, nullptr);
+            environment->DeleteLocalRef(byteArrayClass);
+            if (bytesValues == nullptr || environment->ExceptionCheck()) break;
+            jsize index = 0;
+            for (const TagLib::ByteVector &bytes : list) {
+                if (bytes.size() > static_cast<unsigned int>(std::numeric_limits<jsize>::max())) {
+                    environment->DeleteLocalRef(bytesValues);
+                    environment->DeleteLocalRef(dtoClass);
+                    throw NativeFailure(kResourceLimit, "complexProperties",
+                            "A complex-property binary list item exceeds the JNI array limit.");
+                }
+                jbyteArray item = environment->NewByteArray(static_cast<jsize>(bytes.size()));
+                if (item == nullptr || environment->ExceptionCheck()) break;
+                if (bytes.size() > 0U) {
+                    environment->SetByteArrayRegion(item, 0, static_cast<jsize>(bytes.size()),
+                            reinterpret_cast<const jbyte *>(bytes.data()));
+                }
+                environment->SetObjectArrayElement(bytesValues, index++, item);
+                environment->DeleteLocalRef(item);
+                if (environment->ExceptionCheck()) break;
+            }
+            break;
+        }
+        case TagLib::Variant::VariantList: {
+            const TagLib::VariantList list = value.toList();
+            jclass valueClass = environment->FindClass(
+                    "io/github/jub0h/taglib/android/internal/NativeComplexValue");
+            if (valueClass == nullptr || environment->ExceptionCheck()) break;
+            listValues = environment->NewObjectArray(static_cast<jsize>(list.size()), valueClass, nullptr);
+            environment->DeleteLocalRef(valueClass);
+            if (listValues == nullptr || environment->ExceptionCheck()) break;
+            jsize index = 0;
+            for (const TagLib::Variant &item : list) {
+                jobject nativeItem = newNativeComplexValue(environment, item);
+                if (nativeItem == nullptr || environment->ExceptionCheck()) break;
+                environment->SetObjectArrayElement(listValues, index++, nativeItem);
+                environment->DeleteLocalRef(nativeItem);
+                if (environment->ExceptionCheck()) break;
+            }
+            break;
+        }
+        case TagLib::Variant::VariantMap: {
+            const TagLib::VariantMap map = value.toMap();
+            std::vector<std::string> keys;
+            keys.reserve(static_cast<size_t>(map.size()));
+            for (auto iterator = map.cbegin(); iterator != map.cend(); ++iterator) {
+                keys.push_back(iterator->first.to8Bit(true));
+            }
+            mapKeys = newStringArray(environment, keys);
+            jclass valueClass = environment->FindClass(
+                    "io/github/jub0h/taglib/android/internal/NativeComplexValue");
+            if (valueClass == nullptr || environment->ExceptionCheck()) break;
+            mapValues = environment->NewObjectArray(static_cast<jsize>(map.size()), valueClass, nullptr);
+            environment->DeleteLocalRef(valueClass);
+            if (mapValues == nullptr || environment->ExceptionCheck()) break;
+            jsize index = 0;
+            for (auto iterator = map.cbegin(); iterator != map.cend(); ++iterator) {
+                jobject nativeItem = newNativeComplexValue(environment, iterator->second);
+                if (nativeItem == nullptr || environment->ExceptionCheck()) break;
+                environment->SetObjectArrayElement(mapValues, index++, nativeItem);
+                environment->DeleteLocalRef(nativeItem);
+                if (environment->ExceptionCheck()) break;
+            }
+            break;
+        }
+        default:
+            environment->DeleteLocalRef(dtoClass);
+            throw NativeFailure(kInvalidArgument, "complexProperties",
+                    "TagLib returned an unknown complex-property Variant type.");
+    }
+
+    if (environment->ExceptionCheck()) {
+        if (stringValue != nullptr) environment->DeleteLocalRef(stringValue);
+        if (stringValues != nullptr) environment->DeleteLocalRef(stringValues);
+        if (bytesValue != nullptr) environment->DeleteLocalRef(bytesValue);
+        if (bytesValues != nullptr) environment->DeleteLocalRef(bytesValues);
+        if (listValues != nullptr) environment->DeleteLocalRef(listValues);
+        if (mapKeys != nullptr) environment->DeleteLocalRef(mapKeys);
+        if (mapValues != nullptr) environment->DeleteLocalRef(mapValues);
+        environment->DeleteLocalRef(dtoClass);
+        return nullptr;
+    }
+
+    jobject result = environment->NewObject(dtoClass, constructor, type, booleanValue,
+            integerValue, decimalValue, stringValue, stringValues, bytesValue,
+            bytesValues, listValues, mapKeys, mapValues);
+    if (stringValue != nullptr) environment->DeleteLocalRef(stringValue);
+    if (stringValues != nullptr) environment->DeleteLocalRef(stringValues);
+    if (bytesValue != nullptr) environment->DeleteLocalRef(bytesValue);
+    if (bytesValues != nullptr) environment->DeleteLocalRef(bytesValues);
+    if (listValues != nullptr) environment->DeleteLocalRef(listValues);
+    if (mapKeys != nullptr) environment->DeleteLocalRef(mapKeys);
+    if (mapValues != nullptr) environment->DeleteLocalRef(mapValues);
+    environment->DeleteLocalRef(dtoClass);
+    return result;
+}
+
+jobject newNativeComplexProperty(JNIEnv *environment, const TagLib::VariantMap &property) {
+    std::vector<std::string> keys;
+    keys.reserve(static_cast<size_t>(property.size()));
+    for (auto iterator = property.cbegin(); iterator != property.cend(); ++iterator) {
+        keys.push_back(iterator->first.to8Bit(true));
+    }
+    jobjectArray keyArray = newStringArray(environment, keys);
+    jclass valueClass = environment->FindClass(
+            "io/github/jub0h/taglib/android/internal/NativeComplexValue");
+    if (keyArray == nullptr || valueClass == nullptr || environment->ExceptionCheck()) {
+        if (keyArray != nullptr) environment->DeleteLocalRef(keyArray);
+        if (valueClass != nullptr) environment->DeleteLocalRef(valueClass);
+        return nullptr;
+    }
+    jobjectArray valueArray = environment->NewObjectArray(
+            static_cast<jsize>(property.size()), valueClass, nullptr);
+    environment->DeleteLocalRef(valueClass);
+    if (valueArray == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(keyArray);
+        return nullptr;
+    }
+    jsize index = 0;
+    for (auto iterator = property.cbegin(); iterator != property.cend(); ++iterator) {
+        jobject value = newNativeComplexValue(environment, iterator->second);
+        if (value == nullptr || environment->ExceptionCheck()) {
+            if (value != nullptr) environment->DeleteLocalRef(value);
+            environment->DeleteLocalRef(keyArray);
+            environment->DeleteLocalRef(valueArray);
+            return nullptr;
+        }
+        environment->SetObjectArrayElement(valueArray, index++, value);
+        environment->DeleteLocalRef(value);
+        if (environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(keyArray);
+            environment->DeleteLocalRef(valueArray);
+            return nullptr;
+        }
+    }
+    jclass dtoClass = environment->FindClass(
+            "io/github/jub0h/taglib/android/internal/NativeComplexProperty");
+    if (dtoClass == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(keyArray);
+        environment->DeleteLocalRef(valueArray);
+        return nullptr;
+    }
+    jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
+            "([Ljava/lang/String;[Lio/github/jub0h/taglib/android/internal/NativeComplexValue;)V");
+    jobject result = constructor == nullptr || environment->ExceptionCheck()
+            ? nullptr : environment->NewObject(dtoClass, constructor, keyArray, valueArray);
+    environment->DeleteLocalRef(dtoClass);
+    environment->DeleteLocalRef(keyArray);
+    environment->DeleteLocalRef(valueArray);
+    return result;
+}
+
+jobjectArray newNativeComplexProperties(
+        JNIEnv *environment,
+        const TagLib::List<TagLib::VariantMap> &properties
+) {
+    jclass dtoClass = environment->FindClass(
+            "io/github/jub0h/taglib/android/internal/NativeComplexProperty");
+    if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
+    jobjectArray result = environment->NewObjectArray(static_cast<jsize>(properties.size()),
+            dtoClass, nullptr);
+    environment->DeleteLocalRef(dtoClass);
+    if (result == nullptr || environment->ExceptionCheck()) return nullptr;
+    jsize index = 0;
+    for (const TagLib::VariantMap &property : properties) {
+        jobject item = newNativeComplexProperty(environment, property);
+        if (item == nullptr || environment->ExceptionCheck()) {
+            if (item != nullptr) environment->DeleteLocalRef(item);
+            environment->DeleteLocalRef(result);
+            return nullptr;
+        }
+        environment->SetObjectArrayElement(result, index++, item);
+        environment->DeleteLocalRef(item);
+        if (environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(result);
+            return nullptr;
+        }
+    }
+    return result;
+}
+
 jobjectArray newStringMatrix(
         JNIEnv *environment,
         const std::vector<std::vector<std::string>> &rows
@@ -974,6 +1237,71 @@ public:
     uint64_t maxMetadataBytes() const { return maxMetadataBytes_; }
     uint64_t maxTextFieldBytes() const { return maxTextFieldBytes_; }
     uint64_t maxTextFields() const { return maxTextFields_; }
+    unsigned int maxContainerDepth() const { return containerBudget_.limits.maxContainerDepth; }
+    unsigned int maxContainerItemsPerLevel() const { return containerBudget_.limits.maxContainerItemsPerLevel; }
+    unsigned int maxTotalContainerItems() const { return containerBudget_.limits.maxTotalContainerItems; }
+
+    TagLib::StringList complexPropertyKeys(const char *operation) {
+        ensureOpen(operation);
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState(operation);
+        const TagLib::StringList keys = file_->complexPropertyKeys();
+        verifyStream(operation);
+        if (static_cast<uint64_t>(keys.size()) > maxContainerItemsPerLevel()) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "Complex-property keys exceed maxContainerItemsPerLevel.", 0,
+                    "maxContainerItemsPerLevel", static_cast<jlong>(keys.size()),
+                    static_cast<jlong>(maxContainerItemsPerLevel()));
+        }
+        return keys;
+    }
+
+    TagLib::List<TagLib::VariantMap> complexProperties(
+            const TagLib::String &key,
+            const char *operation
+    ) {
+        ensureOpen(operation);
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState(operation);
+        ensureSupportedComplexKey(key, operation);
+        const TagLib::List<TagLib::VariantMap> values = file_->complexProperties(key);
+        verifyStream(operation);
+        if (static_cast<uint64_t>(values.size()) > maxContainerItemsPerLevel()) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "Complex-property records exceed maxContainerItemsPerLevel.", 0,
+                    "maxContainerItemsPerLevel", static_cast<jlong>(values.size()),
+                    static_cast<jlong>(maxContainerItemsPerLevel()));
+        }
+        return values;
+    }
+
+    bool setComplexProperties(
+            const TagLib::String &key,
+            const TagLib::List<TagLib::VariantMap> &values
+    ) {
+        ensureWritable("setComplexProperties");
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState("setComplexProperties");
+        ensureSupportedComplexKey(key, "setComplexProperties");
+        if (static_cast<uint64_t>(values.size()) > maxContainerItemsPerLevel()) {
+            throw NativeFailure(kResourceLimit, "setComplexProperties",
+                    "Complex-property records exceed maxContainerItemsPerLevel.", 0,
+                    "maxContainerItemsPerLevel", static_cast<jlong>(values.size()),
+                    static_cast<jlong>(maxContainerItemsPerLevel()));
+        }
+        saved_ = false;
+        try {
+            const bool applied = file_->setComplexProperties(key, values);
+            verifyStream("setComplexProperties");
+            return applied;
+        } catch (...) {
+            writeFailed_ = true;
+            throw;
+        }
+    }
 
     TagLib::PropertyMap setProperties(const TagLib::PropertyMap &properties) {
         ensureWritable("setProperties");
@@ -1047,6 +1375,44 @@ public:
         if (!changed) return TagLib::PropertyMap();
         validatePropertyMap(updated, "removeProperties");
         return applyProperties("removeProperties", updated);
+    }
+
+    void ensureSupportedComplexKey(const TagLib::String &key, const char *operation) const {
+        if (key.isEmpty()) {
+            throw NativeFailure(kInvalidArgument, operation, "Complex-property keys must not be empty.");
+        }
+        const TagLib::String normalized = key.upper();
+        bool supported = false;
+        switch (format_) {
+            case Format::MPEG:
+            case Format::WAV:
+            case Format::AIFF:
+            case Format::DSF:
+            case Format::TRUEAUDIO:
+                supported = normalized == "PICTURE" || normalized == "GENERALOBJECT";
+                break;
+            case Format::FLAC:
+            case Format::OGG_OPUS:
+            case Format::OGG_VORBIS:
+            case Format::OGG_FLAC:
+            case Format::APE:
+            case Format::ASF:
+            case Format::MPC:
+            case Format::OGG_SPEEX:
+            case Format::WAVPACK:
+                supported = normalized == "PICTURE";
+                break;
+            case Format::MP4:
+                supported = normalized == "PICTURE" || normalized == "STEM";
+                break;
+            case Format::SHORTEN:
+                supported = false;
+                break;
+        }
+        if (!supported) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "The requested complex-property key is not supported by the active TagLib format.");
+        }
     }
 
     void validatePropertyMap(
@@ -1561,6 +1927,492 @@ void validateMetadataText(
                 static_cast<jlong>(*fieldCount),
                 static_cast<jlong>(session.maxTextFields())
         );
+    }
+}
+
+struct ComplexTransportBudget final {
+    uint64_t totalBytes = 0U;
+    uint64_t textFields = 0U;
+    uint64_t totalItems = 0U;
+
+    void addText(
+            const std::string &value,
+            const char *fieldName,
+            const char *operation,
+            const NativeSession &session
+    ) {
+        if (value.find('\0') != std::string::npos) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    std::string(fieldName) + " must not contain a NUL character.");
+        }
+        validateMetadataText(value, fieldName, operation, session, &totalBytes, &textFields);
+    }
+
+    void addBytes(
+            uint64_t count,
+            const char *operation,
+            const NativeSession &session
+    ) {
+        if (count > session.maxMetadataBytes() - std::min(totalBytes, session.maxMetadataBytes())) {
+            const uint64_t attempted = count > std::numeric_limits<uint64_t>::max() - totalBytes
+                    ? std::numeric_limits<uint64_t>::max() : totalBytes + count;
+            throw NativeFailure(kResourceLimit, operation,
+                    "Complex-property binary data exceeds maxMetadataBytes.", 0,
+                    "maxMetadataBytes", static_cast<jlong>(attempted),
+                    static_cast<jlong>(session.maxMetadataBytes()));
+        }
+        totalBytes += count;
+    }
+
+    void addItems(
+            uint64_t count,
+            unsigned int depth,
+            const char *operation,
+            const NativeSession &session
+    ) {
+        if (depth > session.maxContainerDepth()) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "Complex-property data exceeds maxContainerDepth.", 0,
+                    "maxContainerDepth", static_cast<jlong>(depth),
+                    static_cast<jlong>(session.maxContainerDepth()));
+        }
+        if (count > session.maxContainerItemsPerLevel()) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "A complex-property container exceeds maxContainerItemsPerLevel.", 0,
+                    "maxContainerItemsPerLevel", static_cast<jlong>(count),
+                    static_cast<jlong>(session.maxContainerItemsPerLevel()));
+        }
+        if (count > session.maxTotalContainerItems() - std::min(
+                totalItems, static_cast<uint64_t>(session.maxTotalContainerItems()))) {
+            const uint64_t attempted = count > std::numeric_limits<uint64_t>::max() - totalItems
+                    ? std::numeric_limits<uint64_t>::max() : totalItems + count;
+            throw NativeFailure(kResourceLimit, operation,
+                    "Complex-property data exceeds maxTotalContainerItems.", 0,
+                    "maxTotalContainerItems", static_cast<jlong>(attempted),
+                    static_cast<jlong>(session.maxTotalContainerItems()));
+        }
+        totalItems += count;
+    }
+};
+
+TagLib::Variant readNativeComplexValue(
+        JNIEnv *environment,
+        jobject object,
+        const NativeSession &session,
+        ComplexTransportBudget *budget,
+        unsigned int depth,
+        const char *operation
+);
+
+TagLib::VariantMap readNativeComplexProperty(
+        JNIEnv *environment,
+        jobject object,
+        const NativeSession &session,
+        ComplexTransportBudget *budget,
+        const char *operation
+) {
+    if (object == nullptr) {
+        throw NativeFailure(kInvalidArgument, operation, "A complex-property map must not be null.");
+    }
+    jclass type = environment->GetObjectClass(object);
+    if (type == nullptr || environment->ExceptionCheck()) {
+        throw NativeFailure(kNativeException, operation, "Unable to inspect a complex-property map.");
+    }
+    jfieldID keysField = environment->GetFieldID(type, "keys", "[Ljava/lang/String;");
+    jfieldID valuesField = environment->GetFieldID(type, "values",
+            "[Lio/github/jub0h/taglib/android/internal/NativeComplexValue;");
+    if (keysField == nullptr || valuesField == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(type);
+        throw NativeFailure(kNativeException, operation, "The complex-property map transport is invalid.");
+    }
+    auto keys = static_cast<jobjectArray>(environment->GetObjectField(object, keysField));
+    auto values = static_cast<jobjectArray>(environment->GetObjectField(object, valuesField));
+    environment->DeleteLocalRef(type);
+    if (keys == nullptr || values == nullptr || environment->ExceptionCheck()) {
+        if (keys != nullptr) environment->DeleteLocalRef(keys);
+        if (values != nullptr) environment->DeleteLocalRef(values);
+        throw NativeFailure(kInvalidArgument, operation, "Complex-property map arrays must not be null.");
+    }
+    const jsize keyCount = environment->GetArrayLength(keys);
+    const jsize valueCount = environment->GetArrayLength(values);
+    if (keyCount != valueCount || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(keys);
+        environment->DeleteLocalRef(values);
+        throw NativeFailure(kInvalidArgument, operation, "Complex-property map keys and values must match.");
+    }
+    budget->addItems(static_cast<uint64_t>(keyCount), 2U, operation, session);
+    TagLib::VariantMap result;
+    std::unordered_set<std::string> uniqueKeys;
+    for (jsize index = 0; index < keyCount; ++index) {
+        auto keyObject = static_cast<jstring>(environment->GetObjectArrayElement(keys, index));
+        jobject valueObject = environment->GetObjectArrayElement(values, index);
+        if (environment->ExceptionCheck()) {
+            if (keyObject != nullptr) environment->DeleteLocalRef(keyObject);
+            if (valueObject != nullptr) environment->DeleteLocalRef(valueObject);
+            environment->DeleteLocalRef(keys);
+            environment->DeleteLocalRef(values);
+            throw NativeFailure(kNativeException, operation, "Unable to read a complex-property map entry.");
+        }
+        std::string keyUtf8;
+        try {
+            keyUtf8 = readJavaString(environment, keyObject, "A complex-property map key",
+                    operation, session.maxTextFieldBytes());
+            budget->addText(keyUtf8, "A complex-property map key", operation, session);
+            if (!uniqueKeys.insert(keyUtf8).second) {
+                throw NativeFailure(kInvalidArgument, operation,
+                        "Complex-property map keys must be unique.");
+            }
+            const TagLib::String key(keyUtf8, TagLib::String::UTF8);
+            const TagLib::Variant value = readNativeComplexValue(
+                    environment, valueObject, session, budget, 3U, operation);
+            result.insert(key, value);
+        } catch (...) {
+            if (keyObject != nullptr) environment->DeleteLocalRef(keyObject);
+            if (valueObject != nullptr) environment->DeleteLocalRef(valueObject);
+            environment->DeleteLocalRef(keys);
+            environment->DeleteLocalRef(values);
+            throw;
+        }
+        if (keyObject != nullptr) environment->DeleteLocalRef(keyObject);
+        if (valueObject != nullptr) environment->DeleteLocalRef(valueObject);
+    }
+    environment->DeleteLocalRef(keys);
+    environment->DeleteLocalRef(values);
+    return result;
+}
+
+TagLib::Variant readNativeComplexValue(
+        JNIEnv *environment,
+        jobject object,
+        const NativeSession &session,
+        ComplexTransportBudget *budget,
+        unsigned int depth,
+        const char *operation
+) {
+    if (object == nullptr) {
+        throw NativeFailure(kInvalidArgument, operation, "A complex-property value must not be null.");
+    }
+    jclass type = environment->GetObjectClass(object);
+    if (type == nullptr || environment->ExceptionCheck()) {
+        throw NativeFailure(kNativeException, operation, "Unable to inspect a complex-property value.");
+    }
+    const jfieldID typeField = environment->GetFieldID(type, "type", "I");
+    const jfieldID booleanField = environment->GetFieldID(type, "booleanValue", "Z");
+    const jfieldID integerField = environment->GetFieldID(type, "integerValue", "J");
+    const jfieldID decimalField = environment->GetFieldID(type, "decimalValue", "D");
+    if (typeField == nullptr || booleanField == nullptr || integerField == nullptr
+            || decimalField == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(type);
+        throw NativeFailure(kNativeException, operation, "The complex-property value transport is invalid.");
+    }
+    const jint variantType = environment->GetIntField(object, typeField);
+    const jboolean booleanValue = environment->GetBooleanField(object, booleanField);
+    const jlong integerValue = environment->GetLongField(object, integerField);
+    const jdouble decimalValue = environment->GetDoubleField(object, decimalField);
+    if (environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(type);
+        throw NativeFailure(kNativeException, operation, "Unable to read a complex-property value.");
+    }
+    auto getObjectField = [&](const char *name, const char *signature) -> jobject {
+        const jfieldID field = environment->GetFieldID(type, name, signature);
+        if (field == nullptr || environment->ExceptionCheck()) return nullptr;
+        return environment->GetObjectField(object, field);
+    };
+    TagLib::Variant result;
+    switch (variantType) {
+        case 0:
+            result = TagLib::Variant();
+            break;
+        case 1:
+            result = TagLib::Variant(booleanValue == JNI_TRUE);
+            break;
+        case 2:
+            if (integerValue < std::numeric_limits<int>::min()
+                    || integerValue > std::numeric_limits<int>::max()) {
+                environment->DeleteLocalRef(type);
+                throw NativeFailure(kInvalidArgument, operation, "An Int complex value is out of range.");
+            }
+            result = TagLib::Variant(static_cast<int>(integerValue));
+            break;
+        case 3:
+            if (integerValue < 0
+                    || static_cast<uint64_t>(integerValue) > std::numeric_limits<unsigned int>::max()) {
+                environment->DeleteLocalRef(type);
+                throw NativeFailure(kInvalidArgument, operation, "A UInt complex value is out of range.");
+            }
+            result = TagLib::Variant(static_cast<unsigned int>(integerValue));
+            break;
+        case 4:
+            result = TagLib::Variant(static_cast<long long>(integerValue));
+            break;
+        case 5:
+            result = TagLib::Variant(static_cast<unsigned long long>(integerValue));
+            break;
+        case 6:
+            result = TagLib::Variant(static_cast<double>(decimalValue));
+            break;
+        case 7: {
+            auto value = static_cast<jstring>(getObjectField("stringValue", "Ljava/lang/String;"));
+            const std::string utf8 = readJavaString(environment, value,
+                    "A complex-property string", operation, session.maxTextFieldBytes());
+            budget->addText(utf8, "A complex-property string", operation, session);
+            result = TagLib::Variant(TagLib::String(utf8, TagLib::String::UTF8));
+            if (value != nullptr) environment->DeleteLocalRef(value);
+            break;
+        }
+        case 8: {
+            auto values = static_cast<jobjectArray>(getObjectField("stringValues", "[Ljava/lang/String;"));
+            if (values == nullptr || environment->ExceptionCheck()) {
+                environment->DeleteLocalRef(type);
+                throw NativeFailure(kInvalidArgument, operation, "A StringList value must not be null.");
+            }
+            const jsize count = environment->GetArrayLength(values);
+            budget->addItems(static_cast<uint64_t>(count), depth + 1U, operation, session);
+            TagLib::StringList list;
+            for (jsize index = 0; index < count; ++index) {
+                auto item = static_cast<jstring>(environment->GetObjectArrayElement(values, index));
+                const std::string utf8 = readJavaString(environment, item,
+                        "A complex-property string", operation, session.maxTextFieldBytes());
+                budget->addText(utf8, "A complex-property string", operation, session);
+                list.append(TagLib::String(utf8, TagLib::String::UTF8));
+                if (item != nullptr) environment->DeleteLocalRef(item);
+            }
+            environment->DeleteLocalRef(values);
+            result = TagLib::Variant(list);
+            break;
+        }
+        case 9: {
+            auto bytes = static_cast<jbyteArray>(getObjectField("bytesValue", "[B"));
+            if (bytes == nullptr || environment->ExceptionCheck()) {
+                environment->DeleteLocalRef(type);
+                throw NativeFailure(kInvalidArgument, operation, "A ByteVector value must not be null.");
+            }
+            const jsize count = environment->GetArrayLength(bytes);
+            budget->addBytes(static_cast<uint64_t>(count), operation, session);
+            std::vector<jbyte> data(static_cast<size_t>(count));
+            if (count > 0) environment->GetByteArrayRegion(bytes, 0, count, data.data());
+            environment->DeleteLocalRef(bytes);
+            if (environment->ExceptionCheck()) {
+                environment->DeleteLocalRef(type);
+                throw NativeFailure(kNativeException, operation, "Unable to read complex-property bytes.");
+            }
+            const TagLib::ByteVector nativeBytes = count == 0
+                    ? TagLib::ByteVector()
+                    : TagLib::ByteVector(reinterpret_cast<const char *>(data.data()),
+                            static_cast<unsigned int>(count));
+            result = TagLib::Variant(nativeBytes);
+            break;
+        }
+        case 10: {
+            auto rows = static_cast<jobjectArray>(getObjectField("bytesValues", "[[B"));
+            if (rows == nullptr || environment->ExceptionCheck()) {
+                environment->DeleteLocalRef(type);
+                throw NativeFailure(kInvalidArgument, operation, "A ByteVectorList value must not be null.");
+            }
+            const jsize count = environment->GetArrayLength(rows);
+            budget->addItems(static_cast<uint64_t>(count), depth + 1U, operation, session);
+            TagLib::ByteVectorList list;
+            for (jsize index = 0; index < count; ++index) {
+                auto bytes = static_cast<jbyteArray>(environment->GetObjectArrayElement(rows, index));
+                if (bytes == nullptr) {
+                    environment->DeleteLocalRef(rows);
+                    environment->DeleteLocalRef(type);
+                    throw NativeFailure(kInvalidArgument, operation, "A ByteVectorList item must not be null.");
+                }
+                const jsize byteCount = environment->GetArrayLength(bytes);
+                budget->addBytes(static_cast<uint64_t>(byteCount), operation, session);
+                std::vector<jbyte> data(static_cast<size_t>(byteCount));
+                if (byteCount > 0) environment->GetByteArrayRegion(bytes, 0, byteCount, data.data());
+                environment->DeleteLocalRef(bytes);
+                if (environment->ExceptionCheck()) {
+                    environment->DeleteLocalRef(rows);
+                    environment->DeleteLocalRef(type);
+                    throw NativeFailure(kNativeException, operation, "Unable to read complex-property byte list.");
+                }
+                list.append(byteCount == 0
+                        ? TagLib::ByteVector()
+                        : TagLib::ByteVector(reinterpret_cast<const char *>(data.data()),
+                                static_cast<unsigned int>(byteCount)));
+            }
+            environment->DeleteLocalRef(rows);
+            result = TagLib::Variant(list);
+            break;
+        }
+        case 11: {
+            auto values = static_cast<jobjectArray>(getObjectField("listValues",
+                    "[Lio/github/jub0h/taglib/android/internal/NativeComplexValue;"));
+            if (values == nullptr || environment->ExceptionCheck()) {
+                environment->DeleteLocalRef(type);
+                throw NativeFailure(kInvalidArgument, operation, "A VariantList value must not be null.");
+            }
+            const jsize count = environment->GetArrayLength(values);
+            budget->addItems(static_cast<uint64_t>(count), depth + 1U, operation, session);
+            TagLib::VariantList list;
+            for (jsize index = 0; index < count; ++index) {
+                jobject item = environment->GetObjectArrayElement(values, index);
+                list.append(readNativeComplexValue(environment, item, session, budget,
+                        depth + 1U, operation));
+                if (item != nullptr) environment->DeleteLocalRef(item);
+            }
+            environment->DeleteLocalRef(values);
+            result = TagLib::Variant(list);
+            break;
+        }
+        case 12: {
+            auto keys = static_cast<jobjectArray>(getObjectField("mapKeys", "[Ljava/lang/String;"));
+            auto values = static_cast<jobjectArray>(getObjectField("mapValues",
+                    "[Lio/github/jub0h/taglib/android/internal/NativeComplexValue;"));
+            if (keys == nullptr || values == nullptr || environment->ExceptionCheck()) {
+                if (keys != nullptr) environment->DeleteLocalRef(keys);
+                if (values != nullptr) environment->DeleteLocalRef(values);
+                environment->DeleteLocalRef(type);
+                throw NativeFailure(kInvalidArgument, operation, "A VariantMap value must not be null.");
+            }
+            const jsize count = environment->GetArrayLength(keys);
+            if (count != environment->GetArrayLength(values)) {
+                environment->DeleteLocalRef(keys);
+                environment->DeleteLocalRef(values);
+                environment->DeleteLocalRef(type);
+                throw NativeFailure(kInvalidArgument, operation, "VariantMap keys and values must match.");
+            }
+            budget->addItems(static_cast<uint64_t>(count), depth + 1U, operation, session);
+            TagLib::VariantMap map;
+            std::unordered_set<std::string> uniqueKeys;
+            for (jsize index = 0; index < count; ++index) {
+                auto keyObject = static_cast<jstring>(environment->GetObjectArrayElement(keys, index));
+                jobject valueObject = environment->GetObjectArrayElement(values, index);
+                const std::string utf8 = readJavaString(environment, keyObject,
+                        "A complex-property map key", operation, session.maxTextFieldBytes());
+                budget->addText(utf8, "A complex-property map key", operation, session);
+                if (!uniqueKeys.insert(utf8).second) {
+                    if (keyObject != nullptr) environment->DeleteLocalRef(keyObject);
+                    if (valueObject != nullptr) environment->DeleteLocalRef(valueObject);
+                    environment->DeleteLocalRef(keys);
+                    environment->DeleteLocalRef(values);
+                    environment->DeleteLocalRef(type);
+                    throw NativeFailure(kInvalidArgument, operation, "VariantMap keys must be unique.");
+                }
+                map.insert(TagLib::String(utf8, TagLib::String::UTF8),
+                        readNativeComplexValue(environment, valueObject, session, budget,
+                                depth + 1U, operation));
+                if (keyObject != nullptr) environment->DeleteLocalRef(keyObject);
+                if (valueObject != nullptr) environment->DeleteLocalRef(valueObject);
+            }
+            environment->DeleteLocalRef(keys);
+            environment->DeleteLocalRef(values);
+            result = TagLib::Variant(map);
+            break;
+        }
+        default:
+            environment->DeleteLocalRef(type);
+            throw NativeFailure(kInvalidArgument, operation, "The complex-property Variant type is unknown.");
+    }
+    environment->DeleteLocalRef(type);
+    if (environment->ExceptionCheck()) {
+        throw NativeFailure(kNativeException, operation, "Unable to decode a complex-property value.");
+    }
+    return result;
+}
+
+TagLib::List<TagLib::VariantMap> readNativeComplexProperties(
+        JNIEnv *environment,
+        jobjectArray values,
+        const NativeSession &session,
+        const char *operation
+) {
+    if (values == nullptr) {
+        throw NativeFailure(kInvalidArgument, operation, "Complex-property values must not be null.");
+    }
+    const jsize count = environment->GetArrayLength(values);
+    ComplexTransportBudget budget;
+    budget.addItems(static_cast<uint64_t>(count), 1U, operation, session);
+    TagLib::List<TagLib::VariantMap> result;
+    for (jsize index = 0; index < count; ++index) {
+        jobject item = environment->GetObjectArrayElement(values, index);
+        result.append(readNativeComplexProperty(environment, item, session, &budget, operation));
+        if (item != nullptr) environment->DeleteLocalRef(item);
+    }
+    return result;
+}
+
+void validateComplexVariant(
+        const TagLib::Variant &value,
+        const NativeSession &session,
+        ComplexTransportBudget *budget,
+        unsigned int depth,
+        const char *operation
+) {
+    switch (value.type()) {
+        case TagLib::Variant::Void:
+        case TagLib::Variant::Bool:
+        case TagLib::Variant::Int:
+        case TagLib::Variant::UInt:
+        case TagLib::Variant::LongLong:
+        case TagLib::Variant::ULongLong:
+        case TagLib::Variant::Double:
+            return;
+        case TagLib::Variant::String: {
+            const std::string text = value.toString().to8Bit(true);
+            budget->addText(text, "A complex-property string", operation, session);
+            return;
+        }
+        case TagLib::Variant::StringList: {
+            const TagLib::StringList values = value.toStringList();
+            budget->addItems(static_cast<uint64_t>(values.size()), depth + 1U, operation, session);
+            for (const TagLib::String &item : values) {
+                budget->addText(item.to8Bit(true), "A complex-property string", operation, session);
+            }
+            return;
+        }
+        case TagLib::Variant::ByteVector: {
+            budget->addBytes(static_cast<uint64_t>(value.toByteVector().size()), operation, session);
+            return;
+        }
+        case TagLib::Variant::ByteVectorList: {
+            const TagLib::ByteVectorList values = value.toByteVectorList();
+            budget->addItems(static_cast<uint64_t>(values.size()), depth + 1U, operation, session);
+            for (const TagLib::ByteVector &item : values) {
+                budget->addBytes(static_cast<uint64_t>(item.size()), operation, session);
+            }
+            return;
+        }
+        case TagLib::Variant::VariantList: {
+            const TagLib::VariantList values = value.toList();
+            budget->addItems(static_cast<uint64_t>(values.size()), depth + 1U, operation, session);
+            for (const TagLib::Variant &item : values) {
+                validateComplexVariant(item, session, budget, depth + 1U, operation);
+            }
+            return;
+        }
+        case TagLib::Variant::VariantMap: {
+            const TagLib::VariantMap values = value.toMap();
+            budget->addItems(static_cast<uint64_t>(values.size()), depth + 1U, operation, session);
+            for (auto iterator = values.cbegin(); iterator != values.cend(); ++iterator) {
+                budget->addText(iterator->first.to8Bit(true),
+                        "A complex-property map key", operation, session);
+                validateComplexVariant(iterator->second, session, budget, depth + 1U, operation);
+            }
+            return;
+        }
+    }
+    throw NativeFailure(kInvalidArgument, operation,
+            "TagLib returned an unknown complex-property Variant type.");
+}
+
+void validateComplexPropertiesSnapshot(
+        const TagLib::List<TagLib::VariantMap> &properties,
+        const NativeSession &session,
+        const char *operation
+) {
+    ComplexTransportBudget budget;
+    budget.addItems(static_cast<uint64_t>(properties.size()), 1U, operation, session);
+    for (const TagLib::VariantMap &property : properties) {
+        budget.addItems(static_cast<uint64_t>(property.size()), 2U, operation, session);
+        for (auto iterator = property.cbegin(); iterator != property.cend(); ++iterator) {
+            budget.addText(iterator->first.to8Bit(true),
+                    "A complex-property map key", operation, session);
+            validateComplexVariant(iterator->second, session, &budget, 3U, operation);
+        }
     }
 }
 
@@ -3539,6 +4391,90 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetArtwork(
     } catch (...) {
         throwCurrentException(environment, "getArtwork");
         return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetComplexPropertyKeys(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const TagLib::StringList keys = session->complexPropertyKeys("complexPropertyKeys");
+        ComplexTransportBudget budget;
+        budget.addItems(static_cast<uint64_t>(keys.size()), 1U, "complexPropertyKeys", *session);
+        std::vector<std::string> result;
+        result.reserve(static_cast<size_t>(keys.size()));
+        for (const TagLib::String &key : keys) {
+            const std::string utf8 = key.to8Bit(true);
+            budget.addText(utf8, "A complex-property key", "complexPropertyKeys", *session);
+            result.push_back(utf8);
+        }
+        return newStringArray(environment, result);
+    } catch (...) {
+        throwCurrentException(environment, "complexPropertyKeys");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetComplexProperties(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jlong handle,
+        jstring keyObject
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string keyUtf8 = readJavaString(environment, keyObject,
+                "A complex-property key", "complexProperties", session->maxTextFieldBytes());
+        ComplexTransportBudget keyBudget;
+        keyBudget.addText(keyUtf8, "A complex-property key", "complexProperties", *session);
+        const TagLib::String key(keyUtf8, TagLib::String::UTF8);
+        const TagLib::List<TagLib::VariantMap> values =
+                session->complexProperties(key, "complexProperties");
+        validateComplexPropertiesSnapshot(values, *session, "complexProperties");
+        return newNativeComplexProperties(environment, values);
+    } catch (...) {
+        throwCurrentException(environment, "complexProperties");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeSetComplexProperties(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jlong handle,
+        jstring keyObject,
+        jobjectArray values
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return JNI_FALSE;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        session->ensureWritable("setComplexProperties");
+        const std::string keyUtf8 = readJavaString(environment, keyObject,
+                "A complex-property key", "setComplexProperties", session->maxTextFieldBytes());
+        ComplexTransportBudget keyBudget;
+        keyBudget.addText(keyUtf8, "A complex-property key", "setComplexProperties", *session);
+        const TagLib::List<TagLib::VariantMap> properties =
+                readNativeComplexProperties(environment, values, *session, "setComplexProperties");
+        if (environment->ExceptionCheck()) return JNI_FALSE;
+        return session->setComplexProperties(
+                TagLib::String(keyUtf8, TagLib::String::UTF8), properties) ? JNI_TRUE : JNI_FALSE;
+    } catch (...) {
+        throwCurrentException(environment, "setComplexProperties");
+        return JNI_FALSE;
     }
 }
 

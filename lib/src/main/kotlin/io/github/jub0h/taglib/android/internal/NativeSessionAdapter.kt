@@ -8,6 +8,7 @@ import io.github.jub0h.taglib.android.AudioProperties
 import io.github.jub0h.taglib.android.AudioTagType
 import io.github.jub0h.taglib.android.ArtworkInfo
 import io.github.jub0h.taglib.android.EmbeddedPicture
+import io.github.jub0h.taglib.android.ComplexValue
 import io.github.jub0h.taglib.android.OpenOptions
 import io.github.jub0h.taglib.android.PictureType
 import io.github.jub0h.taglib.android.ResourceLimits
@@ -235,6 +236,272 @@ internal object NativeSessionAdapter {
         if (snapshot.isEmpty()) return
         translate {
             NativeBridge.nativeRemoveUnsupportedProperties(handle, snapshot.toTypedArray())
+        }
+    }
+
+    fun complexPropertyKeys(handle: Long): List<String> = translate {
+        Collections.unmodifiableList(NativeBridge.nativeGetComplexPropertyKeys(handle).toList())
+    }
+
+    fun complexProperties(
+        handle: Long,
+        key: String,
+        limits: ResourceLimits
+    ): List<Map<String, ComplexValue>> {
+        validateComplexKey(key, limits)
+        return translate {
+            val native = NativeBridge.nativeGetComplexProperties(handle, key)
+            val budget = ComplexValidationBudget(limits)
+            budget.addItems(native.size, 1)
+            Collections.unmodifiableList(native.map { property ->
+                val values = LinkedHashMap<String, ComplexValue>(property.keys.size)
+                budget.addItems(property.keys.size, 2)
+                property.keys.indices.forEach { index ->
+                    val mapKey = property.keys[index]
+                    budget.validateText(mapKey, "A complex-property map key")
+                    require(!values.containsKey(mapKey)) {
+                        "TagLib returned duplicate complex-property map keys."
+                    }
+                    values[mapKey] = fromNativeComplexValue(property.values[index], budget, 3)
+                }
+                Collections.unmodifiableMap(values)
+            })
+        }
+    }
+
+    fun setComplexProperties(
+        handle: Long,
+        key: String,
+        values: List<Map<String, ComplexValue>>,
+        limits: ResourceLimits
+    ): Boolean {
+        validateComplexKey(key, limits)
+        val budget = ComplexValidationBudget(limits)
+        budget.addItems(values.size, 1)
+        val snapshot = values.map { property ->
+            require(property.size <= limits.containerLimits.maxContainerItemsPerLevel) {
+                "A complex-property map exceeds maxContainerItemsPerLevel."
+            }
+            budget.addItems(property.size, 2)
+            val keys = ArrayList<String>(property.size)
+            val nativeValues = ArrayList<NativeComplexValue>(property.size)
+            property.forEach { (mapKey, value) ->
+                budget.validateText(mapKey, "A complex-property map key")
+                keys.add(mapKey)
+                nativeValues.add(toNativeComplexValue(value, budget, 3))
+            }
+            NativeComplexProperty(keys.toTypedArray(), nativeValues.toTypedArray())
+        }
+        return translate {
+            NativeBridge.nativeSetComplexProperties(handle, key, snapshot.toTypedArray())
+        }
+    }
+
+    private fun validateComplexKey(key: String, limits: ResourceLimits) {
+        require(key.isNotEmpty()) { "Complex-property keys must not be empty." }
+        ComplexValidationBudget(limits).validateText(key, "A complex-property key")
+    }
+
+    private class ComplexValidationBudget(private val limits: ResourceLimits) {
+        private var totalBytes = 0L
+        private var textFields = 0L
+        private var totalItems = 0L
+
+        fun validateText(value: String, description: String) {
+            require('\u0000' !in value) { "$description must not contain a NUL character." }
+            var index = 0
+            while (index < value.length) {
+                when {
+                    value[index].isHighSurrogate() -> {
+                        require(index + 1 < value.length && value[index + 1].isLowSurrogate()) {
+                            "$description contains malformed Unicode."
+                        }
+                        index += 2
+                    }
+                    value[index].isLowSurrogate() ->
+                        throw IllegalArgumentException("$description contains malformed Unicode.")
+                    else -> index++
+                }
+            }
+            val bytes = value.toByteArray(Charsets.UTF_8).size.toLong()
+            require(bytes <= limits.maxTextFieldBytes.toLong()) {
+                "$description exceeds maxTextFieldBytes."
+            }
+            require(bytes <= limits.maxMetadataBytes - totalBytes) {
+                "Complex-property data exceeds maxMetadataBytes."
+            }
+            totalBytes += bytes
+            textFields++
+            require(textFields <= limits.maxTextFields.toLong()) {
+                "Complex-property data exceeds maxTextFields."
+            }
+        }
+
+        fun addBytes(size: Int, description: String) {
+            val bytes = size.toLong()
+            require(bytes <= limits.maxMetadataBytes - totalBytes) {
+                "$description exceeds maxMetadataBytes."
+            }
+            totalBytes += bytes
+        }
+
+        fun addItems(count: Int, depth: Int) {
+            require(depth <= limits.containerLimits.maxContainerDepth) {
+                "Complex-property data exceeds maxContainerDepth."
+            }
+            require(count <= limits.containerLimits.maxContainerItemsPerLevel) {
+                "A complex-property container exceeds maxContainerItemsPerLevel."
+            }
+            totalItems += count.toLong()
+            require(totalItems <= limits.containerLimits.maxTotalContainerItems.toLong()) {
+                "Complex-property data exceeds maxTotalContainerItems."
+            }
+        }
+    }
+
+    private fun toNativeComplexValue(
+        value: ComplexValue,
+        budget: ComplexValidationBudget,
+        depth: Int
+    ): NativeComplexValue {
+        require(depth <= 256) { "Complex-property nesting is too deep." }
+        return when (value) {
+            ComplexValue.VoidValue -> NativeComplexValue(
+                NativeComplexValue.VOID, false, 0L, 0.0, null, null, null, null, null, null, null
+            )
+            is ComplexValue.BooleanValue -> NativeComplexValue(
+                NativeComplexValue.BOOLEAN, value.value, 0L, 0.0, null, null, null, null, null, null, null
+            )
+            is ComplexValue.IntValue -> NativeComplexValue(
+                NativeComplexValue.INT, false, value.value.toLong(), 0.0, null, null, null, null, null, null, null
+            )
+            is ComplexValue.UIntValue -> NativeComplexValue(
+                NativeComplexValue.UINT, false, value.value.toLong(), 0.0, null, null, null, null, null, null, null
+            )
+            is ComplexValue.LongValue -> NativeComplexValue(
+                NativeComplexValue.LONG, false, value.value, 0.0, null, null, null, null, null, null, null
+            )
+            is ComplexValue.ULongValue -> NativeComplexValue(
+                NativeComplexValue.ULONG, false, value.value.toLong(), 0.0, null, null, null, null, null, null, null
+            )
+            is ComplexValue.DoubleValue -> NativeComplexValue(
+                NativeComplexValue.DOUBLE, false, 0L, value.value, null, null, null, null, null, null, null
+            )
+            is ComplexValue.StringValue -> {
+                budget.validateText(value.value, "A complex-property string")
+                NativeComplexValue(
+                    NativeComplexValue.STRING, false, 0L, 0.0, value.value,
+                    null, null, null, null, null, null
+                )
+            }
+            is ComplexValue.StringListValue -> {
+                budget.addItems(value.values.size, depth + 1)
+                value.values.forEach { budget.validateText(it, "A complex-property string") }
+                NativeComplexValue(
+                    NativeComplexValue.STRING_LIST, false, 0L, 0.0, null,
+                    value.values.toTypedArray(), null, null, null, null, null
+                )
+            }
+            is ComplexValue.BytesValue -> {
+                val bytes = value.value
+                budget.addBytes(bytes.size, "A complex-property binary value")
+                NativeComplexValue(
+                    NativeComplexValue.BYTES, false, 0L, 0.0, null,
+                    null, bytes, null, null, null, null
+                )
+            }
+            is ComplexValue.BytesListValue -> {
+                val bytes = value.values
+                budget.addItems(bytes.size, depth + 1)
+                bytes.forEach { budget.addBytes(it.size, "A complex-property binary value") }
+                NativeComplexValue(
+                    NativeComplexValue.BYTES_LIST, false, 0L, 0.0, null,
+                    null, null, bytes.toTypedArray(), null, null, null
+                )
+            }
+            is ComplexValue.ListValue -> {
+                budget.addItems(value.values.size, depth + 1)
+                NativeComplexValue(
+                    NativeComplexValue.LIST, false, 0L, 0.0, null,
+                    null, null, null,
+                    value.values.map { toNativeComplexValue(it, budget, depth + 1) }.toTypedArray(),
+                    null, null
+                )
+            }
+            is ComplexValue.MapValue -> {
+                budget.addItems(value.values.size, depth + 1)
+                val keys = ArrayList<String>(value.values.size)
+                val mapped = ArrayList<NativeComplexValue>(value.values.size)
+                value.values.forEach { (mapKey, mapValue) ->
+                    budget.validateText(mapKey, "A complex-property map key")
+                    keys.add(mapKey)
+                    mapped.add(toNativeComplexValue(mapValue, budget, depth + 1))
+                }
+                NativeComplexValue(
+                    NativeComplexValue.MAP, false, 0L, 0.0, null,
+                    null, null, null, null, keys.toTypedArray(), mapped.toTypedArray()
+                )
+            }
+        }
+    }
+
+    private fun fromNativeComplexValue(
+        native: NativeComplexValue,
+        budget: ComplexValidationBudget,
+        depth: Int
+    ): ComplexValue {
+        require(depth <= 256) { "TagLib returned excessively nested complex-property data." }
+        return when (native.type) {
+            NativeComplexValue.VOID -> ComplexValue.VoidValue
+            NativeComplexValue.BOOLEAN -> ComplexValue.BooleanValue(native.booleanValue)
+            NativeComplexValue.INT -> ComplexValue.IntValue(native.integerValue.toInt())
+            NativeComplexValue.UINT -> ComplexValue.UIntValue(native.integerValue.toUInt())
+            NativeComplexValue.LONG -> ComplexValue.LongValue(native.integerValue)
+            NativeComplexValue.ULONG -> ComplexValue.ULongValue(native.integerValue.toULong())
+            NativeComplexValue.DOUBLE -> ComplexValue.DoubleValue(native.decimalValue)
+            NativeComplexValue.STRING -> {
+                val value = requireNotNull(native.stringValue)
+                budget.validateText(value, "A complex-property string")
+                ComplexValue.StringValue(value)
+            }
+            NativeComplexValue.STRING_LIST -> {
+                val values = requireNotNull(native.stringValues).toList()
+                budget.addItems(values.size, depth + 1)
+                values.forEach { budget.validateText(it, "A complex-property string") }
+                ComplexValue.StringListValue(values)
+            }
+            NativeComplexValue.BYTES -> {
+                val bytes = requireNotNull(native.bytesValue)
+                budget.addBytes(bytes.size, "A complex-property binary value")
+                ComplexValue.BytesValue(bytes)
+            }
+            NativeComplexValue.BYTES_LIST -> {
+                val values = requireNotNull(native.bytesValues).toList()
+                budget.addItems(values.size, depth + 1)
+                values.forEach { budget.addBytes(it.size, "A complex-property binary value") }
+                ComplexValue.BytesListValue(values)
+            }
+            NativeComplexValue.LIST -> {
+                val values = requireNotNull(native.listValues).toList()
+                budget.addItems(values.size, depth + 1)
+                ComplexValue.ListValue(values.map { fromNativeComplexValue(it, budget, depth + 1) })
+            }
+            NativeComplexValue.MAP -> {
+                val keys = requireNotNull(native.mapKeys)
+                val values = requireNotNull(native.mapValues)
+                require(keys.size == values.size) { "TagLib returned an invalid complex-property map." }
+                budget.addItems(keys.size, depth + 1)
+                val result = LinkedHashMap<String, ComplexValue>(keys.size)
+                keys.indices.forEach { index ->
+                    budget.validateText(keys[index], "A complex-property map key")
+                    require(!result.containsKey(keys[index])) {
+                        "TagLib returned duplicate complex-property map keys."
+                    }
+                    result[keys[index]] = fromNativeComplexValue(values[index], budget, depth + 1)
+                }
+                ComplexValue.MapValue(result)
+            }
+            else -> throw IllegalStateException("TagLib returned an unknown Variant type ${native.type}.")
         }
     }
 

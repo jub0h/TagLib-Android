@@ -283,6 +283,19 @@ single-read limits remain separate parser-side defenses. A hard pre-allocation
 artwork ceiling would require upstream parser instrumentation or a maintained
 TagLib patch and is not claimed by this phase.
 
+## Generic ComplexProperty API (Phase 4.7.2)
+
+| File | Responsibility |
+|---|---|
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ComplexProperty.kt` | Public typed `ComplexValue` hierarchy matching every TagLib 2.3.2 `Variant` type, with defensive binary copies and immutable nested collections. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes complex-property key enumeration, typed reads, and replacement writes while retaining session locking and Working Copy semantics. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates recursive values against existing text, metadata-byte, and container budgets and converts between public Kotlin values and JNI DTOs. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeComplexValue.java` | Immutable recursive JNI transport for scalar, string, binary, list, and map `Variant` values. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeComplexProperty.java` | Immutable JNI transport for one `VariantMap` record. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares native complex-property key, read, and write operations. |
+| `lib/src/main/cpp/native_bridge.cpp` | Validates supported keys and recursively transports TagLib `Variant` values under existing resource limits; delegates writes to `File::setComplexProperties()`. |
+| `docs/architecture/PHASE-4.7.2-COMPLEX-PROPERTY.md` | Documents the public API, exact Variant mapping, resource policy, write behavior, and scope boundary. |
+
 ## Native Adversarial Tests (Phase 4.4.6)
 
 | File | Responsibility |

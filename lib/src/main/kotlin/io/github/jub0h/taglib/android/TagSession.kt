@@ -156,6 +156,42 @@ class TagSession internal constructor(
     }
 
     /**
+     * Returns the complex-property keys currently present in the parsed file.
+     * This is not a complete list of keys the format can accept for writing.
+     * The returned list is a detached immutable snapshot.
+     */
+    @Throws(TagLibException::class)
+    fun complexPropertyKeys(): List<String> = withNativeSession { handle ->
+        NativeSessionAdapter.complexPropertyKeys(handle)
+    }
+
+    /**
+     * Returns the typed complex-property records for a key supported by the
+     * active format. [complexPropertyKeys] lists keys currently present; a
+     * supported key may still return an empty list. Returned maps, lists, and
+     * binary values are detached from the native parser.
+     */
+    @Throws(TagLibException::class)
+    fun complexProperties(key: String): List<Map<String, ComplexValue>> =
+        withNativeSession { handle ->
+            NativeSessionAdapter.complexProperties(handle, key, resourceLimits)
+        }
+
+    /**
+     * Replaces all complex-property records for a key supported by the active
+     * format, including a key that is not currently present. The return
+     * value is false when the active TagLib tag implementation declines the
+     * operation. Changes remain in the private Working Copy until [save].
+     */
+    @Throws(TagLibException::class)
+    fun setComplexProperties(
+        key: String,
+        values: List<Map<String, ComplexValue>>
+    ): Boolean = withNativeSession { handle ->
+        NativeSessionAdapter.setComplexProperties(handle, key, values, resourceLimits)
+    }
+
+    /**
      * Saves pending TagLib mutations to the private Working Copy and reparses
      * the saved bytes to verify that the audio file remains valid. The original
      * destination is never modified by this operation.
