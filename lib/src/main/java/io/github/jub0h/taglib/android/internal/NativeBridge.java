@@ -91,6 +91,23 @@ final class NativeBridge {
             String[][] propertyValues
     ) throws NativeTagLibException;
 
+    static native NativeWriteResult nativeUpdateProperties(
+            long handle,
+            String[] propertyKeys,
+            String[][] propertyValues
+    ) throws NativeTagLibException;
+
+    static native NativeWriteResult nativeMergeProperties(
+            long handle,
+            String[] propertyKeys,
+            String[][] propertyValues
+    ) throws NativeTagLibException;
+
+    static native NativeWriteResult nativeRemoveProperties(
+            long handle,
+            String[] propertyKeys
+    ) throws NativeTagLibException;
+
     static native void nativeRemoveUnsupportedProperties(
             long handle,
             String[] keys

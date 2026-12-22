@@ -25,6 +25,7 @@
 #include "taglib.h"
 #include "tfile.h"
 #include "tag.h"
+#include "tagunion.h"
 #include "audioproperties.h"
 #include "tpropertymap.h"
 #include "tstring.h"
@@ -979,11 +980,148 @@ public:
         taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
         taglib_android::ScopedContainerBudget containerScope(containerBudget_);
         verifyBudgetState("setProperties");
+        return applyProperties("setProperties", properties);
+    }
+
+    TagLib::PropertyMap updateProperties(const TagLib::PropertyMap &properties) {
+        ensureWritable("updateProperties");
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState("updateProperties");
+        if (properties.isEmpty()) return TagLib::PropertyMap();
+        ensureUnambiguousPropertyView("updateProperties");
+        TagLib::PropertyMap updated = file_->properties();
+        verifyStream("updateProperties");
+        for (auto iterator = properties.cbegin(); iterator != properties.cend(); ++iterator) {
+            if (iterator->second.isEmpty()) {
+                updated.erase(iterator->first);
+            } else {
+                updated.replace(iterator->first, iterator->second);
+            }
+        }
+        validatePropertyMap(updated, "updateProperties");
+        return applyProperties("updateProperties", updated);
+    }
+
+    TagLib::PropertyMap mergeProperties(const TagLib::PropertyMap &properties) {
+        ensureWritable("mergeProperties");
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState("mergeProperties");
+        bool hasValues = false;
+        for (auto iterator = properties.cbegin(); iterator != properties.cend(); ++iterator) {
+            if (!iterator->second.isEmpty()) {
+                hasValues = true;
+                break;
+            }
+        }
+        if (!hasValues) return TagLib::PropertyMap();
+        ensureUnambiguousPropertyView("mergeProperties");
+        TagLib::PropertyMap updated = file_->properties();
+        verifyStream("mergeProperties");
+        for (auto iterator = properties.cbegin(); iterator != properties.cend(); ++iterator) {
+            if (!iterator->second.isEmpty()) {
+                updated.insert(iterator->first, iterator->second);
+            }
+        }
+        validatePropertyMap(updated, "mergeProperties");
+        return applyProperties("mergeProperties", updated);
+    }
+
+    TagLib::PropertyMap removeProperties(const TagLib::StringList &keys) {
+        ensureWritable("removeProperties");
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState("removeProperties");
+        if (keys.isEmpty()) return TagLib::PropertyMap();
+        ensureUnambiguousPropertyView("removeProperties");
+        TagLib::PropertyMap updated = file_->properties();
+        verifyStream("removeProperties");
+        bool changed = false;
+        for (const TagLib::String &key : keys) {
+            if (updated.contains(key)) {
+                updated.erase(key);
+                changed = true;
+            }
+        }
+        if (!changed) return TagLib::PropertyMap();
+        validatePropertyMap(updated, "removeProperties");
+        return applyProperties("removeProperties", updated);
+    }
+
+    void validatePropertyMap(
+            const TagLib::PropertyMap &properties,
+            const char *operation
+    ) const {
+        uint64_t totalBytes = 0U;
+        uint64_t fieldCount = 0U;
+        auto validateText = [&](const TagLib::String &value) {
+            const std::string utf8 = value.to8Bit(true);
+            const uint64_t size = static_cast<uint64_t>(utf8.size());
+            if (size > maxTextFieldBytes_) {
+                throw NativeFailure(kResourceLimit, operation,
+                        "A metadata text value exceeded maxTextFieldBytes.", 0,
+                        "maxTextFieldBytes", static_cast<jlong>(size),
+                        static_cast<jlong>(maxTextFieldBytes_));
+            }
+            if (size > maxMetadataBytes_ - std::min(totalBytes, maxMetadataBytes_)) {
+                const uint64_t attempted = size > std::numeric_limits<uint64_t>::max() - totalBytes
+                        ? std::numeric_limits<uint64_t>::max() : totalBytes + size;
+                throw NativeFailure(kResourceLimit, operation,
+                        "The metadata map exceeded maxMetadataBytes.", 0,
+                        "maxMetadataBytes", static_cast<jlong>(attempted),
+                        static_cast<jlong>(maxMetadataBytes_));
+            }
+            totalBytes += size;
+            ++fieldCount;
+            if (fieldCount > maxTextFields_) {
+                throw NativeFailure(kResourceLimit, operation,
+                        "The metadata map exceeded maxTextFields.", 0,
+                        "maxTextFields", static_cast<jlong>(fieldCount),
+                        static_cast<jlong>(maxTextFields_));
+            }
+        };
+
+        for (auto iterator = properties.cbegin(); iterator != properties.cend(); ++iterator) {
+            validateText(iterator->first);
+            for (const TagLib::String &value : iterator->second) {
+                validateText(value);
+            }
+        }
+        for (const TagLib::String &unsupported : properties.unsupportedData()) {
+            validateText(unsupported);
+        }
+    }
+
+    void ensureUnambiguousPropertyView(const char *operation) const {
+        const auto *tagUnion = dynamic_cast<const TagLib::TagUnion *>(file_->tag());
+        if (tagUnion == nullptr) return;
+
+        unsigned int nonEmptyTags = 0U;
+        for (int index = 0; index < 3; ++index) {
+            const TagLib::Tag *tag = tagUnion->tag(index);
+            if (tag != nullptr && !tag->isEmpty()) {
+                ++nonEmptyTags;
+            }
+        }
+        if (nonEmptyTags > 1U) {
+            throw NativeFailure(
+                    kInvalidArgument,
+                    operation,
+                    "Partial PropertyMap operations are unavailable when multiple tag families contain metadata; use the tag-family-aware API when it becomes available."
+            );
+        }
+    }
+
+    TagLib::PropertyMap applyProperties(
+            const char *operation,
+            const TagLib::PropertyMap &properties
+    ) {
         // TagLib updates its in-memory tag model here; persistence is a separate phase.
         saved_ = false;
         try {
             TagLib::PropertyMap unhandled = file_->setProperties(properties);
-            verifyStream("setProperties");
+            verifyStream(operation);
             return unhandled;
         } catch (...) {
             writeFailed_ = true;
@@ -1430,24 +1568,25 @@ TagLib::PropertyMap readPropertyMap(
         JNIEnv *environment,
         jobjectArray propertyKeys,
         jobjectArray propertyValues,
-        const NativeSession &session
+        const NativeSession &session,
+        const char *operation
 ) {
     if (propertyKeys == nullptr || propertyValues == nullptr) {
-        throw NativeFailure(kInvalidArgument, "setProperties", "Property keys and values must not be null.");
+        throw NativeFailure(kInvalidArgument, operation, "Property keys and values must not be null.");
     }
 
     const jsize keyCount = environment->GetArrayLength(propertyKeys);
     const jsize rowCount = environment->GetArrayLength(propertyValues);
     if (environment->ExceptionCheck()) {
-        throw NativeFailure(kNativeException, "setProperties", "Unable to inspect the metadata arrays.");
+        throw NativeFailure(kNativeException, operation, "Unable to inspect the metadata arrays.");
     }
     if (keyCount != rowCount) {
-        throw NativeFailure(kInvalidArgument, "setProperties", "Property keys and value rows must have matching lengths.");
+        throw NativeFailure(kInvalidArgument, operation, "Property keys and value rows must have matching lengths.");
     }
     if (static_cast<uint64_t>(keyCount) > session.maxTextFields()) {
         throw NativeFailure(
                 kResourceLimit,
-                "setProperties",
+                operation,
                 "The metadata input exceeds maxTextFields.",
                 0,
                 "maxTextFields",
@@ -1467,7 +1606,7 @@ TagLib::PropertyMap readPropertyMap(
                 environment->GetObjectArrayElement(propertyKeys, index)
         );
         if (environment->ExceptionCheck()) {
-            throw NativeFailure(kNativeException, "setProperties", "Unable to read a metadata property key.");
+            throw NativeFailure(kNativeException, operation, "Unable to read a metadata property key.");
         }
         std::string keyUtf8;
         try {
@@ -1475,7 +1614,7 @@ TagLib::PropertyMap readPropertyMap(
                     environment,
                     keyObject,
                     "A property key",
-                    "setProperties",
+                    operation,
                     session.maxTextFieldBytes()
             );
         } catch (...) {
@@ -1484,9 +1623,9 @@ TagLib::PropertyMap readPropertyMap(
         }
         if (keyObject != nullptr) environment->DeleteLocalRef(keyObject);
         if (keyUtf8.empty()) {
-            throw NativeFailure(kInvalidArgument, "setProperties", "Property keys must not be empty.");
+            throw NativeFailure(kInvalidArgument, operation, "Property keys must not be empty.");
         }
-        validateMetadataText(keyUtf8, "A property key", "setProperties", session,
+        validateMetadataText(keyUtf8, "A property key", operation, session,
                 &totalBytes, &fieldCount);
 
         const TagLib::String key(keyUtf8, TagLib::String::UTF8);
@@ -1494,7 +1633,7 @@ TagLib::PropertyMap readPropertyMap(
         if (!canonicalKeys.insert(canonicalKey).second) {
             throw NativeFailure(
                     kInvalidArgument,
-                    "setProperties",
+                    operation,
                     "Property keys must be unique without regard to case."
             );
         }
@@ -1503,17 +1642,17 @@ TagLib::PropertyMap readPropertyMap(
                 environment->GetObjectArrayElement(propertyValues, index)
         );
         if (environment->ExceptionCheck()) {
-            throw NativeFailure(kNativeException, "setProperties", "Unable to read a metadata value row.");
+            throw NativeFailure(kNativeException, operation, "Unable to read a metadata value row.");
         }
         if (row == nullptr) {
-            throw NativeFailure(kInvalidArgument, "setProperties", "A property value row must not be null.");
+            throw NativeFailure(kInvalidArgument, operation, "A property value row must not be null.");
         }
 
         TagLib::StringList values;
         const jsize valueCount = environment->GetArrayLength(row);
         if (environment->ExceptionCheck()) {
             environment->DeleteLocalRef(row);
-            throw NativeFailure(kNativeException, "setProperties", "Unable to inspect a metadata value row.");
+            throw NativeFailure(kNativeException, operation, "Unable to inspect a metadata value row.");
         }
         for (jsize valueIndex = 0; valueIndex < valueCount; ++valueIndex) {
             auto valueObject = static_cast<jstring>(
@@ -1521,7 +1660,7 @@ TagLib::PropertyMap readPropertyMap(
             );
             if (environment->ExceptionCheck()) {
                 environment->DeleteLocalRef(row);
-                throw NativeFailure(kNativeException, "setProperties", "Unable to read a metadata property value.");
+                throw NativeFailure(kNativeException, operation, "Unable to read a metadata property value.");
             }
             std::string valueUtf8;
             try {
@@ -1529,7 +1668,7 @@ TagLib::PropertyMap readPropertyMap(
                         environment,
                         valueObject,
                         "A property value",
-                        "setProperties",
+                        operation,
                         session.maxTextFieldBytes()
                 );
             } catch (...) {
@@ -1538,7 +1677,7 @@ TagLib::PropertyMap readPropertyMap(
                 throw;
             }
             if (valueObject != nullptr) environment->DeleteLocalRef(valueObject);
-            validateMetadataText(valueUtf8, "A property value", "setProperties", session,
+            validateMetadataText(valueUtf8, "A property value", operation, session,
                     &totalBytes, &fieldCount);
             values.append(TagLib::String(valueUtf8, TagLib::String::UTF8));
         }
@@ -1546,6 +1685,59 @@ TagLib::PropertyMap readPropertyMap(
         result.replace(key, values);
     }
 
+    return result;
+}
+
+
+TagLib::StringList readPropertyKeys(
+        JNIEnv *environment,
+        jobjectArray keys,
+        const NativeSession &session,
+        const char *operation
+) {
+    if (keys == nullptr) {
+        throw NativeFailure(kInvalidArgument, operation, "Property keys must not be null.");
+    }
+    const jsize count = environment->GetArrayLength(keys);
+    if (environment->ExceptionCheck()) {
+        throw NativeFailure(kNativeException, operation, "Unable to inspect property keys.");
+    }
+    if (static_cast<uint64_t>(count) > session.maxTextFields()) {
+        throw NativeFailure(kResourceLimit, operation,
+                "The property keys exceed maxTextFields.", 0, "maxTextFields",
+                static_cast<jlong>(count), static_cast<jlong>(session.maxTextFields()));
+    }
+
+    TagLib::StringList result;
+    std::unordered_set<std::string> canonicalKeys;
+    uint64_t totalBytes = 0U;
+    uint64_t fieldCount = 0U;
+    for (jsize index = 0; index < count; ++index) {
+        auto keyObject = static_cast<jstring>(environment->GetObjectArrayElement(keys, index));
+        if (environment->ExceptionCheck()) {
+            throw NativeFailure(kNativeException, operation, "Unable to read a property key.");
+        }
+        std::string keyUtf8;
+        try {
+            keyUtf8 = readJavaString(environment, keyObject, "A property key", operation,
+                    session.maxTextFieldBytes());
+        } catch (...) {
+            if (keyObject != nullptr) environment->DeleteLocalRef(keyObject);
+            throw;
+        }
+        if (keyObject != nullptr) environment->DeleteLocalRef(keyObject);
+        if (keyUtf8.empty()) {
+            throw NativeFailure(kInvalidArgument, operation, "Property keys must not be empty.");
+        }
+        validateMetadataText(keyUtf8, "A property key", operation, session,
+                &totalBytes, &fieldCount);
+        const TagLib::String key(keyUtf8, TagLib::String::UTF8);
+        if (!canonicalKeys.insert(key.upper().to8Bit(true)).second) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "Property keys must be unique without regard to case.");
+        }
+        result.append(key);
+    }
     return result;
 }
 
@@ -3368,13 +3560,76 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeSetProperties(
                 environment,
                 propertyKeys,
                 propertyValues,
-                *session
+                *session,
+                "setProperties"
         );
         if (environment->ExceptionCheck()) return nullptr;
         const TagLib::PropertyMap unhandled = session->setProperties(properties);
         return newNativeWriteResult(environment, unhandled);
     } catch (...) {
         throwCurrentException(environment, "setProperties");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeUpdateProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle,
+        jobjectArray propertyKeys, jobjectArray propertyValues
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        session->ensureWritable("updateProperties");
+        const TagLib::PropertyMap properties = readPropertyMap(
+                environment, propertyKeys, propertyValues, *session, "updateProperties");
+        if (environment->ExceptionCheck()) return nullptr;
+        return newNativeWriteResult(environment, session->updateProperties(properties));
+    } catch (...) {
+        throwCurrentException(environment, "updateProperties");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeMergeProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle,
+        jobjectArray propertyKeys, jobjectArray propertyValues
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        session->ensureWritable("mergeProperties");
+        const TagLib::PropertyMap properties = readPropertyMap(
+                environment, propertyKeys, propertyValues, *session, "mergeProperties");
+        if (environment->ExceptionCheck()) return nullptr;
+        return newNativeWriteResult(environment, session->mergeProperties(properties));
+    } catch (...) {
+        throwCurrentException(environment, "mergeProperties");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeRemoveProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jobjectArray propertyKeys
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        session->ensureWritable("removeProperties");
+        const TagLib::StringList keys = readPropertyKeys(
+                environment, propertyKeys, *session, "removeProperties");
+        if (environment->ExceptionCheck()) return nullptr;
+        return newNativeWriteResult(environment, session->removeProperties(keys));
+    } catch (...) {
+        throwCurrentException(environment, "removeProperties");
         return nullptr;
     }
 }

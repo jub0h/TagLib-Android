@@ -12,7 +12,6 @@ import io.github.jub0h.taglib.android.internal.WorkingCopy
 import java.io.Closeable
 import java.io.IOException
 import java.security.MessageDigest
-import java.util.LinkedHashMap
 import java.util.UUID
 
 /**
@@ -117,6 +116,42 @@ class TagSession internal constructor(
     override fun setProperties(properties: Map<String, List<String>>): TagWriteResult {
         return withNativeSession { handle ->
             NativeSessionAdapter.setProperties(handle, properties, resourceLimits)
+        }
+    }
+
+    /**
+     * Replaces only the supplied common textual properties. Keys omitted from
+     * [properties] remain unchanged. An empty value list removes that key.
+     * Changes remain in the private Working Copy until [save] is called.
+     */
+    @Throws(TagLibException::class)
+    fun updateProperties(properties: Map<String, List<String>>): TagWriteResult {
+        return withNativeSession { handle ->
+            NativeSessionAdapter.updateProperties(handle, properties, resourceLimits)
+        }
+    }
+
+    /**
+     * Appends the supplied values to existing values for matching keys. Keys
+     * omitted from [properties] remain unchanged; empty value lists are no-ops.
+     * Changes remain in the private Working Copy until [save] is called.
+     */
+    @Throws(TagLibException::class)
+    fun mergeProperties(properties: Map<String, List<String>>): TagWriteResult {
+        return withNativeSession { handle ->
+            NativeSessionAdapter.mergeProperties(handle, properties, resourceLimits)
+        }
+    }
+
+    /**
+     * Removes the selected common textual property keys without replacing the
+     * rest of the metadata. Key matching is case-insensitive.
+     * Changes remain in the private Working Copy until [save] is called.
+     */
+    @Throws(TagLibException::class)
+    fun removeProperties(keys: Set<String>): TagWriteResult {
+        return withNativeSession { handle ->
+            NativeSessionAdapter.removeProperties(handle, keys, resourceLimits)
         }
     }
 
@@ -420,26 +455,15 @@ class TagSession internal constructor(
     }
 
     private fun updateConvenienceProperty(key: String, value: String?) {
-        withNativeSession { handle ->
-            val updated = LinkedHashMap(
-                NativeSessionAdapter.tagSnapshot(handle).properties
+        val result = if (value == null) {
+            removeProperties(setOf(key))
+        } else {
+            updateProperties(mapOf(key to listOf(value)))
+        }
+        if (!result.isComplete) {
+            throw TagLibException(
+                "The active audio format did not apply the $key convenience property."
             )
-            if (value == null) {
-                updated.remove(key)
-            } else {
-                updated[key] = listOf(value)
-            }
-
-            val result = NativeSessionAdapter.setProperties(
-                handle,
-                updated,
-                resourceLimits
-            )
-            if (!result.isComplete) {
-                throw TagLibException(
-                    "The active audio format did not apply the $key convenience property."
-                )
-            }
         }
     }
 

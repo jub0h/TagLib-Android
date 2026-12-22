@@ -137,6 +137,53 @@ internal object NativeSessionAdapter {
         handle: Long,
         properties: Map<String, List<String>>,
         limits: ResourceLimits
+    ): TagWriteResult = applyProperties(
+        handle, properties, limits,
+        { session, keys, values -> NativeBridge.nativeSetProperties(session, keys, values) }
+    )
+
+    fun updateProperties(
+        handle: Long,
+        properties: Map<String, List<String>>,
+        limits: ResourceLimits
+    ): TagWriteResult = applyProperties(
+        handle, properties, limits,
+        { session, keys, values -> NativeBridge.nativeUpdateProperties(session, keys, values) }
+    )
+
+    fun mergeProperties(
+        handle: Long,
+        properties: Map<String, List<String>>,
+        limits: ResourceLimits
+    ): TagWriteResult = applyProperties(
+        handle, properties, limits,
+        { session, keys, values -> NativeBridge.nativeMergeProperties(session, keys, values) }
+    )
+
+    fun removeProperties(
+        handle: Long,
+        keys: Set<String>,
+        limits: ResourceLimits
+    ): TagWriteResult {
+        require(keys.size <= limits.maxTextFields) {
+            "The property keys exceed maxTextFields."
+        }
+        val snapshot = LinkedHashSet<String>(keys.size)
+        keys.forEach { key ->
+            snapshot.add(requireNotNull(key) { "Property keys must not be null." })
+        }
+        validateProperties(snapshot.associateWith { emptyList() }, limits)
+        return translate {
+            val native = NativeBridge.nativeRemoveProperties(handle, snapshot.toTypedArray())
+            toTagWriteResult(native)
+        }
+    }
+
+    private fun applyProperties(
+        handle: Long,
+        properties: Map<String, List<String>>,
+        limits: ResourceLimits,
+        operation: (Long, Array<String>, Array<Array<String>>) -> NativeWriteResult
     ): TagWriteResult {
         require(properties.size <= limits.maxTextFields) {
             "The metadata input exceeds maxTextFields."
@@ -163,14 +210,17 @@ internal object NativeSessionAdapter {
             val entries = snapshot.entries.toList()
             val keys = Array(entries.size) { index -> entries[index].key }
             val values = Array(entries.size) { index -> entries[index].value.toTypedArray() }
-            val native = NativeBridge.nativeSetProperties(handle, keys, values)
-            val unhandled = LinkedHashMap<String, List<String>>(native.unhandledPropertyKeys.size)
-            native.unhandledPropertyKeys.indices.forEach { index ->
-                unhandled[native.unhandledPropertyKeys[index]] =
-                    Collections.unmodifiableList(native.unhandledPropertyValues[index].toList())
-            }
-            TagWriteResult(unhandled, emptyList())
+            toTagWriteResult(operation(handle, keys, values))
         }
+    }
+
+    private fun toTagWriteResult(native: NativeWriteResult): TagWriteResult {
+        val unhandled = LinkedHashMap<String, List<String>>(native.unhandledPropertyKeys.size)
+        native.unhandledPropertyKeys.indices.forEach { index ->
+            unhandled[native.unhandledPropertyKeys[index]] =
+                Collections.unmodifiableList(native.unhandledPropertyValues[index].toList())
+        }
+        return TagWriteResult(unhandled, emptyList())
     }
 
     fun removeUnsupportedProperties(handle: Long, keys: Set<String>, limits: ResourceLimits) {

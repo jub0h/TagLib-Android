@@ -9,6 +9,9 @@
 #include <string>
 #include <vector>
 
+#include "tpropertymap.h"
+#include "tstring.h"
+
 namespace {
 
 bool readFile(const std::filesystem::path &path, std::vector<uint8_t> *bytes) {
@@ -32,12 +35,67 @@ bool formatForDirectory(const std::string &directory,
     return true;
 }
 
+bool runPropertyMapRegression() {
+    TagLib::PropertyMap properties;
+    TagLib::StringList initialValues;
+    initialValues.append(TagLib::String("first"));
+    properties.insert(TagLib::String("title"), initialValues);
+
+    TagLib::StringList appendedValues;
+    appendedValues.append(TagLib::String("second"));
+    properties.insert(TagLib::String("TITLE"), appendedValues);
+    if (properties.size() != 1 || properties.begin()->first != TagLib::String("TITLE")
+            || properties.value(TagLib::String("title")).size() != 2U
+            || properties.value(TagLib::String("title")).front() != TagLib::String("first")
+            || properties.value(TagLib::String("title")).back() != TagLib::String("second")) {
+        return false;
+    }
+
+    TagLib::StringList replacementValues;
+    replacementValues.append(TagLib::String("replacement"));
+    properties.replace(TagLib::String("Title"), replacementValues);
+    if (properties.value(TagLib::String("TITLE")) != replacementValues) {
+        return false;
+    }
+
+    TagLib::PropertyMap incoming;
+    TagLib::StringList mergedValues;
+    mergedValues.append(TagLib::String("merged"));
+    incoming.insert(TagLib::String("title"), mergedValues);
+    incoming.addUnsupportedData(TagLib::String("OPAQUE_FRAME"));
+    properties.addUnsupportedData(TagLib::String("EXISTING_UNSUPPORTED"));
+    properties.merge(incoming);
+    if (properties.value(TagLib::String("TITLE")).size() != 2U
+            || properties.unsupportedData().size() != 2U) {
+        return false;
+    }
+
+    properties.erase(TagLib::String("tItLe"));
+    if (properties.contains(TagLib::String("TITLE"))) {
+        return false;
+    }
+
+    TagLib::StringList emptyValues;
+    properties.replace(TagLib::String("EMPTY"), emptyValues);
+    if (!properties.contains(TagLib::String("EMPTY"))) {
+        return false;
+    }
+    properties.removeEmpty();
+    return !properties.contains(TagLib::String("EMPTY"))
+            && properties.unsupportedData().size() == 2U;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
     if (argc != 2) {
         std::cerr << "Usage: taglib_android_regression <corpus-directory>\n";
         return 2;
+    }
+
+    if (!runPropertyMapRegression()) {
+        std::cerr << "TagLib PropertyMap semantics regression failed\n";
+        return 1;
     }
 
     if (!taglib_android::testing::runStreamBudgetRegression()) {
