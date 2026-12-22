@@ -9,6 +9,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | File | Responsibility |
 |---|---|
 | `docs/architecture/PHASE-4.6.4-JNI-TRANSPORT-CONTRACT.md` | Defines the Kotlin/Java/JNI/C++ layer responsibilities, detached DTO evolution rules, lossless TagLib 2.3.2 value transport, opaque native-handle ownership, JNI operation and error protocols, multi-stage cleanup, and integration checklist for future metadata families. |
+| `docs/architecture/PHASE-4.6.5-RESOURCE-SECURITY-POLICY.md` | Defines resource-security invariants, maps actual source/read/text/artwork/container/compression/scan limits to their enforcement points, audits the three TagLib 2.3.2 upstream patch scripts, and establishes unknown-metadata and admission rules for future metadata families. |
 
 ## Root Configuration
 
