@@ -4,6 +4,12 @@ This document records the responsibilities of the files currently present in the
 
 It must be updated whenever the project structure or file responsibilities change.
 
+## Architecture Documents
+
+| File | Responsibility |
+|---|---|
+| `docs/architecture/PHASE-4.6.4-JNI-TRANSPORT-CONTRACT.md` | Defines the Kotlin/Java/JNI/C++ layer responsibilities, detached DTO evolution rules, lossless TagLib 2.3.2 value transport, opaque native-handle ownership, JNI operation and error protocols, multi-stage cleanup, and integration checklist for future metadata families. |
+
 ## Root Configuration
 
 | File | Responsibility |
