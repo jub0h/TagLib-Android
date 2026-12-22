@@ -97,6 +97,113 @@ class TagSession internal constructor(
         get() = withNativeSession(NativeSessionAdapter::formatInfo)
 
     /**
+     * Returns one detached snapshot for every tag family addressable by the
+     * active parser. Families absent from the original source are represented
+     * by empty snapshots with [AudioTagSnapshot.presentInSource] set to false.
+     */
+    @Throws(TagLibException::class)
+    fun tagSnapshots(): List<AudioTagSnapshot> = withNativeSession { handle ->
+        NativeSessionAdapter.tagSnapshots(handle)
+    }
+
+    /**
+     * Checks whether [type] was present in the source when this session opened.
+     */
+    @Throws(TagLibException::class)
+    fun hasTag(type: AudioTagType): Boolean = withNativeSession { handle ->
+        NativeSessionAdapter.hasTag(handle, type)
+    }
+
+    /**
+     * Creates the in-memory tag object for [type] when the format exposes it.
+     * Empty tags are not guaranteed to be serialized until metadata is added
+     * and [save] is called.
+     */
+    @Throws(TagLibException::class)
+    fun createTag(type: AudioTagType) {
+        withNativeSession { handle -> NativeSessionAdapter.createTag(handle, type) }
+    }
+
+    /**
+     * Removes only [type] when the concrete TagLib file implementation
+     * exposes a selective strip operation for that family.
+     */
+    @Throws(TagLibException::class)
+    fun stripTag(type: AudioTagType) {
+        withNativeSession { handle -> NativeSessionAdapter.stripTag(handle, type) }
+    }
+
+    /**
+     * Reads common textual properties from one tag family without consulting
+     * the TagUnion's preferred family.
+     */
+    @Throws(TagLibException::class)
+    fun properties(type: AudioTagType): Map<String, List<String>> =
+        withNativeSession { handle -> NativeSessionAdapter.tagProperties(handle, type) }
+
+    @Throws(TagLibException::class)
+    fun setProperties(
+        type: AudioTagType,
+        properties: Map<String, List<String>>
+    ): TagWriteResult = withNativeSession { handle ->
+        NativeSessionAdapter.setTagProperties(handle, type, properties, resourceLimits)
+    }
+
+    @Throws(TagLibException::class)
+    fun updateProperties(
+        type: AudioTagType,
+        properties: Map<String, List<String>>
+    ): TagWriteResult = withNativeSession { handle ->
+        NativeSessionAdapter.updateTagProperties(handle, type, properties, resourceLimits)
+    }
+
+    @Throws(TagLibException::class)
+    fun mergeProperties(
+        type: AudioTagType,
+        properties: Map<String, List<String>>
+    ): TagWriteResult = withNativeSession { handle ->
+        NativeSessionAdapter.mergeTagProperties(handle, type, properties, resourceLimits)
+    }
+
+    @Throws(TagLibException::class)
+    fun removeProperties(type: AudioTagType, keys: Set<String>): TagWriteResult =
+        withNativeSession { handle ->
+            NativeSessionAdapter.removeTagProperties(handle, type, keys, resourceLimits)
+        }
+
+    @Throws(TagLibException::class)
+    fun removeUnsupportedProperties(type: AudioTagType, keys: Set<String>) {
+        withNativeSession { handle ->
+            NativeSessionAdapter.removeTagUnsupportedProperties(
+                handle, type, keys, resourceLimits
+            )
+        }
+    }
+
+    @Throws(TagLibException::class)
+    fun complexPropertyKeys(type: AudioTagType): List<String> =
+        withNativeSession { handle ->
+            NativeSessionAdapter.tagComplexPropertyKeys(handle, type)
+        }
+
+    @Throws(TagLibException::class)
+    fun complexProperties(
+        type: AudioTagType,
+        key: String
+    ): List<Map<String, ComplexValue>> = withNativeSession { handle ->
+        NativeSessionAdapter.tagComplexProperties(handle, type, key, resourceLimits)
+    }
+
+    @Throws(TagLibException::class)
+    fun setComplexProperties(
+        type: AudioTagType,
+        key: String,
+        values: List<Map<String, ComplexValue>>
+    ): Boolean = withNativeSession { handle ->
+        NativeSessionAdapter.setTagComplexProperties(handle, type, key, values, resourceLimits)
+    }
+
+    /**
      * Returns an immutable snapshot of common textual metadata.
      *
      * Values remain lists because a property can contain multiple entries.

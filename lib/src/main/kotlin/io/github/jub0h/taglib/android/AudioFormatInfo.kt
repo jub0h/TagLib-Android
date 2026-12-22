@@ -100,10 +100,10 @@ enum class AudioCapability {
 }
 
 /**
- * Identifies a metadata tag family found in an audio file.
+ * Identifies a metadata tag family understood by the public API.
  *
- * These values describe tags actually detected in the source, not every tag
- * type that the corresponding audio format could potentially support.
+ * Whether a family is present in a particular source or addressable by a
+ * detected parser is reported separately by [AudioFormatInfo].
  */
 enum class AudioTagType {
     ID3V1,
@@ -147,6 +147,8 @@ class AudioFormatInfo private constructor(
     val mimeType: String?,
     capabilities: Set<AudioCapability>,
     presentTagTypes: Set<AudioTagType>,
+    availableTagTypes: Set<AudioTagType>,
+    strippableTagTypes: Set<AudioTagType>,
     formatCapabilities: Set<AudioCapability>,
     sessionCapabilities: Set<AudioCapability>
 ) {
@@ -167,6 +169,8 @@ class AudioFormatInfo private constructor(
         mimeType,
         capabilities,
         presentTagTypes,
+        emptySet(),
+        emptySet(),
         capabilities,
         capabilities
     )
@@ -191,6 +195,17 @@ class AudioFormatInfo private constructor(
      */
     val presentTagTypes: Set<AudioTagType> = immutableSet(presentTagTypes)
 
+    /**
+     * Tag families that the detected parser can address individually.
+     */
+    val availableTagTypes: Set<AudioTagType> = immutableSet(availableTagTypes)
+
+    /**
+     * Tag families for which the active TagLib file implementation exposes
+     * a verified selective strip operation.
+     */
+    val strippableTagTypes: Set<AudioTagType> = immutableSet(strippableTagTypes)
+
     companion object {
         /**
          * Builds a native snapshot while keeping format and session support separate.
@@ -200,12 +215,16 @@ class AudioFormatInfo private constructor(
             mimeType: String?,
             formatCapabilities: Set<AudioCapability>,
             sessionCapabilities: Set<AudioCapability>,
-            presentTagTypes: Set<AudioTagType>
+            presentTagTypes: Set<AudioTagType>,
+            availableTagTypes: Set<AudioTagType>,
+            strippableTagTypes: Set<AudioTagType>
         ): AudioFormatInfo = AudioFormatInfo(
             format = format,
             mimeType = mimeType,
             capabilities = formatCapabilities intersect sessionCapabilities,
             presentTagTypes = presentTagTypes,
+            availableTagTypes = availableTagTypes,
+            strippableTagTypes = strippableTagTypes,
             formatCapabilities = formatCapabilities,
             sessionCapabilities = sessionCapabilities
         )

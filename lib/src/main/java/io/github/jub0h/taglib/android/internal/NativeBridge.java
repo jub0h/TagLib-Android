@@ -68,6 +68,55 @@ final class NativeBridge {
             long handle
     ) throws NativeTagLibException;
 
+    static native NativeTagFamilySnapshot[] nativeGetTagFamilySnapshots(
+            long handle
+    ) throws NativeTagLibException;
+
+    static native boolean nativeHasTag(long handle, String typeName)
+            throws NativeTagLibException;
+
+    static native void nativeCreateTag(long handle, String typeName)
+            throws NativeTagLibException;
+
+    static native void nativeStripTag(long handle, String typeName)
+            throws NativeTagLibException;
+
+    static native NativeTagSnapshot nativeGetTagProperties(
+            long handle, String typeName
+    ) throws NativeTagLibException;
+
+    static native NativeWriteResult nativeSetTagProperties(
+            long handle, String typeName, String[] keys, String[][] values
+    ) throws NativeTagLibException;
+
+    static native NativeWriteResult nativeUpdateTagProperties(
+            long handle, String typeName, String[] keys, String[][] values
+    ) throws NativeTagLibException;
+
+    static native NativeWriteResult nativeMergeTagProperties(
+            long handle, String typeName, String[] keys, String[][] values
+    ) throws NativeTagLibException;
+
+    static native NativeWriteResult nativeRemoveTagProperties(
+            long handle, String typeName, String[] keys
+    ) throws NativeTagLibException;
+
+    static native void nativeRemoveTagUnsupportedProperties(
+            long handle, String typeName, String[] keys
+    ) throws NativeTagLibException;
+
+    static native String[] nativeGetTagComplexPropertyKeys(
+            long handle, String typeName
+    ) throws NativeTagLibException;
+
+    static native NativeComplexProperty[] nativeGetTagComplexProperties(
+            long handle, String typeName, String key
+    ) throws NativeTagLibException;
+
+    static native boolean nativeSetTagComplexProperties(
+            long handle, String typeName, String key, NativeComplexProperty[] values
+    ) throws NativeTagLibException;
+
     static native NativeTagSnapshot nativeGetTagSnapshot(
             long handle
     ) throws NativeTagLibException;

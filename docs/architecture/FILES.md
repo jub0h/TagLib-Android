@@ -309,3 +309,18 @@ TagLib patch and is not claimed by this phase.
 | `tests/native/fuzz/parser_fuzzer.cpp` | Provides five libFuzzer entry points that exercise the complete checked-stream-to-parser path with bounded input and scan budgets. |
 | `tests/native/fuzz/stream_fault_fuzzer.cpp` | Fuzzes parser behavior with a test-only in-memory stream that injects short reads and early read failures. |
 | `tests/native/README.md` | Documents corpus maintenance, sanitizer/fuzzing behavior, resource ceilings, local host invocation, and the limits of host validation. |
+
+
+## Tag Families and TagUnion API (Phase 4.7.3)
+
+| File | Responsibility |
+|---|---|
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Adds immutable available and selectively strippable tag-family sets while retaining the existing public constructor. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTagSnapshot.kt` | Public detached immutable snapshot for one tag family, including properties, unsupported-data identifiers, complex keys, and source-presence state. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes family enumeration, presence, creation, selective stripping, and family-scoped common/complex property operations. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts family snapshots and validates family-scoped operations before JNI transport. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares JNI operations for family snapshots, presence, creation, stripping, and family-scoped property operations. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeFormatInfo.java` | Transports present, available, and selectively strippable tag-family identifiers. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagFamilySnapshot.java` | Immutable Java DTO for one concrete tag-family snapshot. |
+| `lib/src/main/cpp/native_bridge.cpp` | Resolves concrete TagLib tag objects through format-specific accessors, performs family-scoped operations, and reports only verified selective-strip support. |
+| `docs/architecture/PHASE-4.7.3-TAGS-AND-TAG-UNIONS.md` | Documents the public API, TagLib 2.3.2 family matrix, TagUnion behavior, mutation semantics, and limitations. |

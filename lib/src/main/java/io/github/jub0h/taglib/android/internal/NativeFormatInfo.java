@@ -15,13 +15,17 @@ final class NativeFormatInfo {
     final String[] formatCapabilityNames;
     final String[] sessionCapabilityNames;
     final String[] presentTagTypeNames;
+    final String[] availableTagTypeNames;
+    final String[] strippableTagTypeNames;
 
     NativeFormatInfo(
             String formatName,
             String mimeType,
             String[] formatCapabilityNames,
             String[] sessionCapabilityNames,
-            String[] presentTagTypeNames
+            String[] presentTagTypeNames,
+            String[] availableTagTypeNames,
+            String[] strippableTagTypeNames
     ) {
         this.formatName = Objects.requireNonNull(formatName, "formatName");
         this.mimeType = mimeType;
@@ -36,6 +40,14 @@ final class NativeFormatInfo {
         this.presentTagTypeNames = copyStrings(
                 presentTagTypeNames,
                 "presentTagTypeNames"
+        );
+        this.availableTagTypeNames = copyStrings(
+                availableTagTypeNames,
+                "availableTagTypeNames"
+        );
+        this.strippableTagTypeNames = copyStrings(
+                strippableTagTypeNames,
+                "strippableTagTypeNames"
         );
     }
 

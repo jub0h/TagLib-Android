@@ -32,6 +32,13 @@
 #include "tvariant.h"
 #include "tbytevector.h"
 #include "tbytevectorlist.h"
+#include "mpeg/id3v1/id3v1tag.h"
+#include "mpeg/id3v2/id3v2tag.h"
+#include "ape/apetag.h"
+#include "ogg/xiphcomment.h"
+#include "mp4/mp4tag.h"
+#include "asf/asftag.h"
+#include "riff/wav/infotag.h"
 
 #include "mpeg/mpegfile.h"
 #include "flac/flacfile.h"
@@ -937,6 +944,20 @@ struct NativeSnapshot {
     std::vector<std::string> unsupported;
 };
 
+struct NativeTagFamilyRecord {
+    std::string typeName;
+    NativeSnapshot metadata;
+    std::vector<std::string> complexPropertyKeys;
+    bool presentInSource = false;
+};
+
+class NativeSession;
+void validateComplexPropertiesSnapshot(
+        const TagLib::List<TagLib::VariantMap> &values,
+        const NativeSession &session,
+        const char *operation
+);
+
 struct NativeWriteSnapshot {
     std::vector<std::string> keys;
     std::vector<std::vector<std::string>> values;
@@ -1006,7 +1027,9 @@ public:
               contentPublished_(false),
               contentPublicationStatus_{},
               writeFailed_(false),
-              closed_(false) {}
+              closed_(false) {
+        sourcePresentTagTypes_ = detectPresentTagTypes();
+    }
 
     ~NativeSession() {
         closeResources();
@@ -1550,7 +1573,534 @@ public:
                       const std::shared_ptr<std::mutex> &resourceMutex);
     jint publishContentUri(int destinationDescriptor);
 
-    std::vector<std::string> presentTagTypes() {
+
+    std::vector<std::string> presentTagTypes() const {
+        return sourcePresentTagTypes_;
+    }
+
+    std::vector<std::string> availableTagTypes() const {
+        switch (format_) {
+            case Format::MPEG: return {"ID3V1", "ID3V2", "APE_V2"};
+            case Format::FLAC: return {"XIPH_COMMENT", "ID3V1", "ID3V2"};
+            case Format::OGG_OPUS:
+            case Format::OGG_VORBIS:
+            case Format::OGG_FLAC:
+            case Format::OGG_SPEEX: return {"XIPH_COMMENT"};
+            case Format::MP4: return {"MP4_ITEM_LIST"};
+            case Format::APE: return {"APE_V2", "ID3V1"};
+            case Format::ASF: return {"ASF_TAG"};
+            case Format::WAV: return {"ID3V2", "RIFF_INFO"};
+            case Format::AIFF: return {"AIFF_TAG"};
+            case Format::DSF: return {"ID3V2"};
+            case Format::MPC: return {"APE_V2", "ID3V1"};
+            case Format::TRUEAUDIO: return {"ID3V1", "ID3V2"};
+            case Format::WAVPACK: return {"ID3V1", "APE_V2"};
+            case Format::SHORTEN: return {};
+        }
+        return {};
+    }
+
+    std::vector<std::string> strippableTagTypes() const {
+        switch (format_) {
+            case Format::MPEG: return {"ID3V1", "ID3V2", "APE_V2"};
+            case Format::FLAC: return {"XIPH_COMMENT", "ID3V1", "ID3V2"};
+            case Format::MP4: return {"MP4_ITEM_LIST"};
+            case Format::APE: return {"APE_V2", "ID3V1"};
+            case Format::WAV: return {"ID3V2", "RIFF_INFO"};
+            case Format::MPC: return {"APE_V2", "ID3V1"};
+            case Format::TRUEAUDIO: return {"ID3V1", "ID3V2"};
+            case Format::WAVPACK: return {"ID3V1", "APE_V2"};
+            case Format::OGG_OPUS:
+            case Format::OGG_VORBIS:
+            case Format::OGG_FLAC:
+            case Format::OGG_SPEEX:
+            case Format::ASF:
+            case Format::AIFF:
+            case Format::DSF:
+            case Format::SHORTEN: return {};
+        }
+        return {};
+    }
+
+    bool hasTag(const std::string &typeName) const {
+        ensureOpen("hasTag");
+        return std::find(sourcePresentTagTypes_.begin(), sourcePresentTagTypes_.end(),
+                         typeName) != sourcePresentTagTypes_.end();
+    }
+
+    TagLib::Tag *tagForType(
+            const std::string &typeName,
+            bool create,
+            const char *operation
+    ) {
+        const std::vector<std::string> available = availableTagTypes();
+        if (std::find(available.begin(), available.end(), typeName) == available.end()) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "The requested tag family is not available for the detected format.");
+        }
+
+        switch (format_) {
+            case Format::MPEG: {
+                auto *file = dynamic_cast<TagLib::MPEG::File *>(file_.get());
+                if (file == nullptr) break;
+                if (typeName == "ID3V1") { if (auto *tag = file->ID3v1Tag(create)) return tag; break; }
+                if (typeName == "ID3V2") { if (auto *tag = file->ID3v2Tag(create)) return tag; break; }
+                if (typeName == "APE_V2") { if (auto *tag = file->APETag(create)) return tag; break; }
+                break;
+            }
+            case Format::FLAC: {
+                auto *file = dynamic_cast<TagLib::FLAC::File *>(file_.get());
+                if (file == nullptr) break;
+                if (typeName == "ID3V1") { if (auto *tag = file->ID3v1Tag(create)) return tag; break; }
+                if (typeName == "ID3V2") { if (auto *tag = file->ID3v2Tag(create)) return tag; break; }
+                if (typeName == "XIPH_COMMENT") { if (auto *tag = file->xiphComment(create)) return tag; break; }
+                break;
+            }
+            case Format::APE: {
+                auto *file = dynamic_cast<TagLib::APE::File *>(file_.get());
+                if (file == nullptr) break;
+                if (typeName == "ID3V1") { if (auto *tag = file->ID3v1Tag(create)) return tag; break; }
+                if (typeName == "APE_V2") { if (auto *tag = file->APETag(create)) return tag; break; }
+                break;
+            }
+            case Format::MPC: {
+                auto *file = dynamic_cast<TagLib::MPC::File *>(file_.get());
+                if (file == nullptr) break;
+                if (typeName == "ID3V1") { if (auto *tag = file->ID3v1Tag(create)) return tag; break; }
+                if (typeName == "APE_V2") { if (auto *tag = file->APETag(create)) return tag; break; }
+                break;
+            }
+            case Format::TRUEAUDIO: {
+                auto *file = dynamic_cast<TagLib::TrueAudio::File *>(file_.get());
+                if (file == nullptr) break;
+                if (typeName == "ID3V1") { if (auto *tag = file->ID3v1Tag(create)) return tag; break; }
+                if (typeName == "ID3V2") { if (auto *tag = file->ID3v2Tag(create)) return tag; break; }
+                break;
+            }
+            case Format::WAVPACK: {
+                auto *file = dynamic_cast<TagLib::WavPack::File *>(file_.get());
+                if (file == nullptr) break;
+                if (typeName == "ID3V1") { if (auto *tag = file->ID3v1Tag(create)) return tag; break; }
+                if (typeName == "APE_V2") { if (auto *tag = file->APETag(create)) return tag; break; }
+                break;
+            }
+            case Format::WAV: {
+                auto *file = dynamic_cast<TagLib::RIFF::WAV::File *>(file_.get());
+                if (file == nullptr) break;
+                if (typeName == "ID3V2") return file->ID3v2Tag();
+                if (typeName == "RIFF_INFO") return file->InfoTag();
+                break;
+            }
+            case Format::MP4:
+            case Format::ASF:
+            case Format::AIFF:
+            case Format::DSF:
+            case Format::OGG_OPUS:
+            case Format::OGG_VORBIS:
+            case Format::OGG_FLAC:
+            case Format::OGG_SPEEX:
+                if (file_->tag() != nullptr) return file_->tag();
+                break;
+            case Format::SHORTEN:
+                break;
+        }
+
+        throw NativeFailure(kInvalidArgument, operation,
+                create
+                    ? "TagLib could not create the requested tag family."
+                    : "The requested tag family is not present in the parsed file.");
+    }
+
+    TagLib::Tag *tagForTypeIfPresent(
+            const std::string &typeName,
+            const char *operation
+    ) {
+        const std::vector<std::string> available = availableTagTypes();
+        if (std::find(available.begin(), available.end(), typeName) == available.end()) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "The requested tag family is not available for the detected format.");
+        }
+        try {
+            return tagForType(typeName, false, operation);
+        } catch (const NativeFailure &) {
+            return nullptr;
+        }
+    }
+
+    NativeTagFamilyRecord tagFamilySnapshot(
+            const std::string &typeName,
+            const char *operation
+    ) {
+        ensureOpen(operation);
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState(operation);
+        NativeTagFamilyRecord record;
+        record.typeName = typeName;
+        record.presentInSource = std::find(
+                sourcePresentTagTypes_.begin(), sourcePresentTagTypes_.end(), typeName
+        ) != sourcePresentTagTypes_.end();
+        TagLib::Tag *tag = nullptr;
+        try {
+            tag = tagForType(typeName, false, operation);
+        } catch (const NativeFailure &) {
+            // A family may be supported but absent; expose an empty snapshot.
+        }
+        if (tag != nullptr) {
+            const TagLib::PropertyMap properties = tag->properties();
+            uint64_t totalBytes = 0U;
+            uint64_t fieldCount = 0U;
+            auto addText = [&](const TagLib::String &value) -> std::string {
+                const std::string utf8 = value.to8Bit(true);
+                const uint64_t size = static_cast<uint64_t>(utf8.size());
+                if (size > maxTextFieldBytes_) {
+                    throw NativeFailure(kResourceLimit, operation,
+                            "A tag-family text value exceeded maxTextFieldBytes.", 0,
+                            "maxTextFieldBytes", static_cast<jlong>(size),
+                            static_cast<jlong>(maxTextFieldBytes_));
+                }
+                if (size > maxMetadataBytes_ - std::min(totalBytes, maxMetadataBytes_)) {
+                    const uint64_t attempted = size > std::numeric_limits<uint64_t>::max() - totalBytes
+                            ? std::numeric_limits<uint64_t>::max() : totalBytes + size;
+                    throw NativeFailure(kResourceLimit, operation,
+                            "A tag-family snapshot exceeded maxMetadataBytes.", 0,
+                            "maxMetadataBytes", static_cast<jlong>(attempted),
+                            static_cast<jlong>(maxMetadataBytes_));
+                }
+                totalBytes += size;
+                if (++fieldCount > maxTextFields_) {
+                    throw NativeFailure(kResourceLimit, operation,
+                            "A tag-family snapshot exceeded maxTextFields.", 0,
+                            "maxTextFields", static_cast<jlong>(fieldCount),
+                            static_cast<jlong>(maxTextFields_));
+                }
+                return utf8;
+            };
+            for (auto it = properties.cbegin(); it != properties.cend(); ++it) {
+                record.metadata.keys.push_back(addText(it->first));
+                std::vector<std::string> row;
+                for (const TagLib::String &value : it->second) row.push_back(addText(value));
+                record.metadata.values.push_back(std::move(row));
+            }
+            for (const TagLib::String &value : properties.unsupportedData()) {
+                record.metadata.unsupported.push_back(addText(value));
+            }
+            const TagLib::StringList complexKeys = tag->complexPropertyKeys();
+            if (static_cast<uint64_t>(complexKeys.size()) > maxContainerItemsPerLevel()) {
+                throw NativeFailure(kResourceLimit, operation,
+                        "Tag-family complex-property keys exceed maxContainerItemsPerLevel.", 0,
+                        "maxContainerItemsPerLevel", static_cast<jlong>(complexKeys.size()),
+                        static_cast<jlong>(maxContainerItemsPerLevel()));
+            }
+            for (const TagLib::String &key : complexKeys) {
+                record.complexPropertyKeys.push_back(addText(key));
+            }
+        }
+        verifyStream(operation);
+        return record;
+    }
+
+    std::vector<NativeTagFamilyRecord> tagFamilySnapshots() {
+        ensureOpen("tagSnapshots");
+        std::vector<NativeTagFamilyRecord> result;
+        const std::vector<std::string> available = availableTagTypes();
+        result.reserve(available.size());
+        uint64_t totalBytes = 0U;
+        uint64_t totalFields = 0U;
+        for (const std::string &typeName : available) {
+            NativeTagFamilyRecord record = tagFamilySnapshot(typeName, "tagSnapshots");
+            auto account = [&](const std::string &value) {
+                const uint64_t size = static_cast<uint64_t>(value.size());
+                if (size > maxMetadataBytes_ - std::min(totalBytes, maxMetadataBytes_)) {
+                    const uint64_t attempted = size > std::numeric_limits<uint64_t>::max() - totalBytes
+                            ? std::numeric_limits<uint64_t>::max() : totalBytes + size;
+                    throw NativeFailure(kResourceLimit, "tagSnapshots",
+                            "The combined tag-family snapshots exceeded maxMetadataBytes.", 0,
+                            "maxMetadataBytes", static_cast<jlong>(attempted),
+                            static_cast<jlong>(maxMetadataBytes_));
+                }
+                totalBytes += size;
+                if (++totalFields > maxTextFields_) {
+                    throw NativeFailure(kResourceLimit, "tagSnapshots",
+                            "The combined tag-family snapshots exceeded maxTextFields.", 0,
+                            "maxTextFields", static_cast<jlong>(totalFields),
+                            static_cast<jlong>(maxTextFields_));
+                }
+            };
+            for (const std::string &key : record.metadata.keys) account(key);
+            for (const auto &row : record.metadata.values) for (const std::string &value : row) account(value);
+            for (const std::string &value : record.metadata.unsupported) account(value);
+            for (const std::string &value : record.complexPropertyKeys) account(value);
+            result.push_back(std::move(record));
+        }
+        return result;
+    }
+
+    TagLib::PropertyMap mutateTagProperties(
+            const std::string &typeName,
+            const char *operation,
+            int mode,
+            const TagLib::PropertyMap &input,
+            const TagLib::StringList &removeKeys = TagLib::StringList()
+    ) {
+        ensureWritable(operation);
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState(operation);
+        TagLib::Tag *tag = tagForType(typeName, false, operation);
+        if ((mode == 1 && input.isEmpty()) || (mode == 3 && removeKeys.isEmpty())) {
+            return TagLib::PropertyMap();
+        }
+        if (mode == 2) {
+            bool hasValues = false;
+            for (auto it = input.cbegin(); it != input.cend(); ++it) {
+                if (!it->second.isEmpty()) { hasValues = true; break; }
+            }
+            if (!hasValues) return TagLib::PropertyMap();
+        }
+        TagLib::PropertyMap updated = input;
+        if (mode != 0) {
+            updated = tag->properties();
+            verifyStream(operation);
+            if (mode == 1) {
+                for (auto it = input.cbegin(); it != input.cend(); ++it) {
+                    if (it->second.isEmpty()) updated.erase(it->first);
+                    else updated.replace(it->first, it->second);
+                }
+            } else if (mode == 2) {
+                for (auto it = input.cbegin(); it != input.cend(); ++it) {
+                    if (!it->second.isEmpty()) updated.insert(it->first, it->second);
+                }
+            } else if (mode == 3) {
+                for (const TagLib::String &key : removeKeys) updated.erase(key);
+            }
+        }
+        validatePropertyMap(updated, operation);
+        saved_ = false;
+        try {
+            TagLib::PropertyMap unhandled = tag->setProperties(updated);
+            verifyStream(operation);
+            return unhandled;
+        } catch (...) {
+            writeFailed_ = true;
+            throw;
+        }
+    }
+
+    void removeTagUnsupportedProperties(
+            const std::string &typeName,
+            const TagLib::StringList &keys
+    ) {
+        ensureWritable("removeTagUnsupportedProperties");
+        TagLib::Tag *tag = tagForType(typeName, false, "removeTagUnsupportedProperties");
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState("removeTagUnsupportedProperties");
+        if (keys.isEmpty()) return;
+        const TagLib::PropertyMap current = tag->properties();
+        verifyStream("removeTagUnsupportedProperties");
+        for (const TagLib::String &key : keys) {
+            bool found = false;
+            for (const TagLib::String &unsupported : current.unsupportedData()) {
+                if (unsupported == key) { found = true; break; }
+            }
+            if (!found) throw NativeFailure(kInvalidArgument, "removeTagUnsupportedProperties",
+                    "Every requested identifier must exist in this tag family's unsupported-data snapshot.");
+        }
+        saved_ = false;
+        try {
+            tag->removeUnsupportedProperties(keys);
+            const TagLib::PropertyMap updated = tag->properties();
+            verifyStream("removeTagUnsupportedProperties");
+            for (const TagLib::String &key : keys) {
+                for (const TagLib::String &unsupported : updated.unsupportedData()) {
+                    if (unsupported == key) throw NativeFailure(kNativeException,
+                            "removeTagUnsupportedProperties",
+                            "TagLib did not remove a requested unsupported metadata entry.");
+                }
+            }
+        } catch (...) {
+            writeFailed_ = true;
+            throw;
+        }
+    }
+
+    TagLib::StringList tagComplexPropertyKeys(const std::string &typeName) {
+        ensureOpen("tagComplexPropertyKeys");
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState("tagComplexPropertyKeys");
+        TagLib::Tag *tag = tagForTypeIfPresent(typeName, "tagComplexPropertyKeys");
+        if (tag == nullptr) return TagLib::StringList();
+        const TagLib::StringList result = tag->complexPropertyKeys();
+        verifyStream("tagComplexPropertyKeys");
+        if (static_cast<uint64_t>(result.size()) > maxContainerItemsPerLevel()) {
+            throw NativeFailure(kResourceLimit, "tagComplexPropertyKeys",
+                    "Tag-family complex-property keys exceed maxContainerItemsPerLevel.", 0,
+                    "maxContainerItemsPerLevel", static_cast<jlong>(result.size()),
+                    static_cast<jlong>(maxContainerItemsPerLevel()));
+        }
+        return result;
+    }
+
+    TagLib::List<TagLib::VariantMap> tagComplexProperties(
+            const std::string &typeName, const TagLib::String &key
+    ) {
+        ensureOpen("tagComplexProperties");
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState("tagComplexProperties");
+        ensureSupportedComplexKey(key, "tagComplexProperties");
+        TagLib::Tag *tag = tagForTypeIfPresent(typeName, "tagComplexProperties");
+        if (tag == nullptr) return TagLib::List<TagLib::VariantMap>();
+        const TagLib::List<TagLib::VariantMap> result = tag->complexProperties(key);
+        verifyStream("tagComplexProperties");
+        return result;
+    }
+
+    bool setTagComplexProperties(
+            const std::string &typeName,
+            const TagLib::String &key,
+            const TagLib::List<TagLib::VariantMap> &values
+    ) {
+        ensureWritable("setTagComplexProperties");
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState("setTagComplexProperties");
+        ensureSupportedComplexKey(key, "setTagComplexProperties");
+        TagLib::Tag *tag = tagForType(typeName, false, "setTagComplexProperties");
+        validateComplexPropertiesSnapshot(values, *this, "setTagComplexProperties");
+        saved_ = false;
+        try {
+            const bool applied = tag->setComplexProperties(key, values);
+            verifyStream("setTagComplexProperties");
+            return applied;
+        } catch (...) {
+            writeFailed_ = true;
+            throw;
+        }
+    }
+
+    void createTag(const std::string &typeName) {
+        ensureWritable("createTag");
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState("createTag");
+        const std::vector<std::string> available = availableTagTypes();
+        if (std::find(available.begin(), available.end(), typeName) == available.end()) {
+            throw NativeFailure(kInvalidArgument, "createTag",
+                    "The requested tag family is not available for the detected format.");
+        }
+        if ((format_ == Format::OGG_OPUS || format_ == Format::OGG_VORBIS
+                || format_ == Format::OGG_SPEEX) && file_->tag() == nullptr) {
+            throw NativeFailure(kInvalidArgument, "createTag",
+                    "TagLib 2.3.2 does not expose a public accessor to create a missing Ogg comment before save.");
+        }
+        try {
+            (void) tagForType(typeName, true, "createTag");
+            saved_ = false;
+            verifyStream("createTag");
+        } catch (...) {
+            writeFailed_ = true;
+            throw;
+        }
+    }
+
+    void stripTag(const std::string &typeName) {
+        ensureWritable("stripTag");
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState("stripTag");
+        const std::vector<std::string> strippable = strippableTagTypes();
+        if (std::find(strippable.begin(), strippable.end(), typeName) == strippable.end()) {
+            throw NativeFailure(kInvalidArgument, "stripTag",
+                    "TagLib 2.3.2 does not expose a verified selective strip operation for this tag family.");
+        }
+        saved_ = false;
+        try {
+            switch (format_) {
+                case Format::MPEG: {
+                    auto *file = dynamic_cast<TagLib::MPEG::File *>(file_.get());
+                    const int flag = typeName == "ID3V1" ? TagLib::MPEG::File::ID3v1
+                            : typeName == "ID3V2" ? TagLib::MPEG::File::ID3v2
+                            : TagLib::MPEG::File::APE;
+                    if (file == nullptr || !file->strip(flag)) throw std::runtime_error("MPEG strip failed");
+                    break;
+                }
+                case Format::FLAC: {
+                    auto *file = dynamic_cast<TagLib::FLAC::File *>(file_.get());
+                    const int flag = typeName == "ID3V1" ? TagLib::FLAC::File::ID3v1
+                            : typeName == "ID3V2" ? TagLib::FLAC::File::ID3v2
+                            : TagLib::FLAC::File::XiphComment;
+                    if (file == nullptr) throw std::runtime_error("FLAC strip failed");
+                    file->strip(flag);
+                    break;
+                }
+                case Format::APE: {
+                    auto *file = dynamic_cast<TagLib::APE::File *>(file_.get());
+                    const int flag = typeName == "ID3V1" ? TagLib::APE::File::ID3v1
+                            : TagLib::APE::File::APE;
+                    if (file == nullptr) throw std::runtime_error("APE strip failed");
+                    file->strip(flag);
+                    break;
+                }
+                case Format::MPC: {
+                    auto *file = dynamic_cast<TagLib::MPC::File *>(file_.get());
+                    const int flag = typeName == "ID3V1" ? TagLib::MPC::File::ID3v1
+                            : TagLib::MPC::File::APE;
+                    if (file == nullptr) throw std::runtime_error("MPC strip failed");
+                    file->strip(flag);
+                    break;
+                }
+                case Format::TRUEAUDIO: {
+                    auto *file = dynamic_cast<TagLib::TrueAudio::File *>(file_.get());
+                    const int flag = typeName == "ID3V1" ? TagLib::TrueAudio::File::ID3v1
+                            : TagLib::TrueAudio::File::ID3v2;
+                    if (file == nullptr) throw std::runtime_error("TrueAudio strip failed");
+                    file->strip(flag);
+                    break;
+                }
+                case Format::WAVPACK: {
+                    auto *file = dynamic_cast<TagLib::WavPack::File *>(file_.get());
+                    const int flag = typeName == "ID3V1" ? TagLib::WavPack::File::ID3v1
+                            : TagLib::WavPack::File::APE;
+                    if (file == nullptr) throw std::runtime_error("WavPack strip failed");
+                    file->strip(flag);
+                    break;
+                }
+                case Format::WAV: {
+                    auto *file = dynamic_cast<TagLib::RIFF::WAV::File *>(file_.get());
+                    const auto flag = typeName == "ID3V2" ? TagLib::RIFF::WAV::File::ID3v2
+                            : TagLib::RIFF::WAV::File::Info;
+                    if (file == nullptr) throw std::runtime_error("WAV strip failed");
+                    file->strip(flag);
+                    break;
+                }
+                case Format::MP4: {
+                    auto *file = dynamic_cast<TagLib::MP4::File *>(file_.get());
+                    if (file == nullptr || !file->strip(TagLib::MP4::File::MP4)) {
+                        throw std::runtime_error("MP4 strip failed");
+                    }
+                    break;
+                }
+                case Format::OGG_OPUS:
+                case Format::OGG_VORBIS:
+                case Format::OGG_FLAC:
+                case Format::OGG_SPEEX:
+                case Format::ASF:
+                case Format::AIFF:
+                case Format::DSF:
+                case Format::SHORTEN:
+                    throw std::runtime_error("Unsupported selective strip operation");
+            }
+            verifyStream("stripTag");
+        } catch (...) {
+            writeFailed_ = true;
+            throw;
+        }
+    }
+
+    std::vector<std::string> detectPresentTagTypes() {
         ensureOpen("formatInfo");
         taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
         taglib_android::ScopedContainerBudget containerScope(containerBudget_);
@@ -1571,6 +2121,7 @@ public:
                 result.emplace_back("XIPH_COMMENT");
             }
         } else if (auto *ape = dynamic_cast<TagLib::APE::File *>(file_.get())) {
+            if (ape->hasID3v1Tag()) result.emplace_back("ID3V1");
             if (ape->hasAPETag()) result.emplace_back("APE_V2");
         } else if (format_ == Format::MP4) {
             if (file_->tag() != nullptr && !file_->tag()->isEmpty()) {
@@ -1877,6 +2428,7 @@ private:
     struct stat contentPublicationStatus_;
     bool writeFailed_;
     bool closed_;
+    std::vector<std::string> sourcePresentTagTypes_;
 };
 
 void validateMetadataText(
@@ -3644,24 +4196,32 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
     const std::vector<std::string> formatCapabilities = session.formatCapabilities();
     const std::vector<std::string> sessionCapabilities = session.sessionCapabilities();
     const std::vector<std::string> tagTypes = session.presentTagTypes();
+    const std::vector<std::string> availableTagTypes = session.availableTagTypes();
+    const std::vector<std::string> strippableTagTypes = session.strippableTagTypes();
 
     jstring formatName = newUtf8String(environment, description.name);
     jstring mimeType = newUtf8String(environment, description.mimeType);
     jobjectArray formatCapabilityArray = newStringArray(environment, formatCapabilities);
     jobjectArray sessionCapabilityArray = newStringArray(environment, sessionCapabilities);
     jobjectArray tagTypeArray = newStringArray(environment, tagTypes);
+    jobjectArray availableTagTypeArray = newStringArray(environment, availableTagTypes);
+    jobjectArray strippableTagTypeArray = newStringArray(environment, strippableTagTypes);
 
     if (environment->ExceptionCheck()
             || formatName == nullptr
             || mimeType == nullptr
             || formatCapabilityArray == nullptr
             || sessionCapabilityArray == nullptr
-            || tagTypeArray == nullptr) {
+            || tagTypeArray == nullptr
+            || availableTagTypeArray == nullptr
+            || strippableTagTypeArray == nullptr) {
         if (formatName != nullptr) environment->DeleteLocalRef(formatName);
         if (mimeType != nullptr) environment->DeleteLocalRef(mimeType);
         if (formatCapabilityArray != nullptr) environment->DeleteLocalRef(formatCapabilityArray);
         if (sessionCapabilityArray != nullptr) environment->DeleteLocalRef(sessionCapabilityArray);
         if (tagTypeArray != nullptr) environment->DeleteLocalRef(tagTypeArray);
+        if (availableTagTypeArray != nullptr) environment->DeleteLocalRef(availableTagTypeArray);
+        if (strippableTagTypeArray != nullptr) environment->DeleteLocalRef(strippableTagTypeArray);
         return nullptr;
     }
 
@@ -3674,6 +4234,8 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
         environment->DeleteLocalRef(formatCapabilityArray);
         environment->DeleteLocalRef(sessionCapabilityArray);
         environment->DeleteLocalRef(tagTypeArray);
+        environment->DeleteLocalRef(availableTagTypeArray);
+        environment->DeleteLocalRef(strippableTagTypeArray);
         return nullptr;
     }
 
@@ -3681,7 +4243,8 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
             dtoClass,
             "<init>",
             "(Ljava/lang/String;Ljava/lang/String;"
-            "[Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)V"
+            "[Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;"
+            "[Ljava/lang/String;[Ljava/lang/String;)V"
     );
     jobject result = nullptr;
     if (constructor != nullptr && !environment->ExceptionCheck()) {
@@ -3692,7 +4255,9 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
                 mimeType,
                 formatCapabilityArray,
                 sessionCapabilityArray,
-                tagTypeArray
+                tagTypeArray,
+                availableTagTypeArray,
+                strippableTagTypeArray
         );
     }
 
@@ -3702,6 +4267,96 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
     environment->DeleteLocalRef(formatCapabilityArray);
     environment->DeleteLocalRef(sessionCapabilityArray);
     environment->DeleteLocalRef(tagTypeArray);
+    environment->DeleteLocalRef(availableTagTypeArray);
+    environment->DeleteLocalRef(strippableTagTypeArray);
+    return result;
+}
+
+
+jobject newTagFamilySnapshot(
+        JNIEnv *environment,
+        const NativeTagFamilyRecord &record
+) {
+    jstring typeName = newUtf8String(environment, record.typeName);
+    jobjectArray keys = newStringArray(environment, record.metadata.keys);
+    jobjectArray values = newStringMatrix(environment, record.metadata.values);
+    jobjectArray unsupported = newStringArray(environment, record.metadata.unsupported);
+    jobjectArray complexKeys = newStringArray(environment, record.complexPropertyKeys);
+    if (environment->ExceptionCheck() || typeName == nullptr || keys == nullptr
+            || values == nullptr || unsupported == nullptr || complexKeys == nullptr) {
+        if (typeName != nullptr) environment->DeleteLocalRef(typeName);
+        if (keys != nullptr) environment->DeleteLocalRef(keys);
+        if (values != nullptr) environment->DeleteLocalRef(values);
+        if (unsupported != nullptr) environment->DeleteLocalRef(unsupported);
+        if (complexKeys != nullptr) environment->DeleteLocalRef(complexKeys);
+        return nullptr;
+    }
+    jclass dtoClass = environment->FindClass(
+            "io/github/jub0h/taglib/android/internal/NativeTagFamilySnapshot"
+    );
+    if (dtoClass == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(typeName);
+        environment->DeleteLocalRef(keys);
+        environment->DeleteLocalRef(values);
+        environment->DeleteLocalRef(unsupported);
+        environment->DeleteLocalRef(complexKeys);
+        return nullptr;
+    }
+    jmethodID constructor = environment->GetMethodID(
+            dtoClass, "<init>",
+            "(Ljava/lang/String;[Ljava/lang/String;[[Ljava/lang/String;"
+            "[Ljava/lang/String;[Ljava/lang/String;Z)V"
+    );
+    jobject result = nullptr;
+    if (constructor != nullptr && !environment->ExceptionCheck()) {
+        result = environment->NewObject(dtoClass, constructor, typeName, keys, values,
+                unsupported, complexKeys, record.presentInSource ? JNI_TRUE : JNI_FALSE);
+    }
+    environment->DeleteLocalRef(dtoClass);
+    environment->DeleteLocalRef(typeName);
+    environment->DeleteLocalRef(keys);
+    environment->DeleteLocalRef(values);
+    environment->DeleteLocalRef(unsupported);
+    environment->DeleteLocalRef(complexKeys);
+    return result;
+}
+
+jobjectArray newTagFamilySnapshotArray(
+        JNIEnv *environment,
+        const std::vector<NativeTagFamilyRecord> &records
+) {
+    jclass dtoClass = environment->FindClass(
+            "io/github/jub0h/taglib/android/internal/NativeTagFamilySnapshot"
+    );
+    if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
+    if (records.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
+        environment->DeleteLocalRef(dtoClass);
+        throw NativeFailure(kResourceLimit, "tagSnapshots",
+                "The tag-family snapshot exceeds the JNI array limit.");
+    }
+    jobjectArray result = environment->NewObjectArray(
+            static_cast<jsize>(records.size()), dtoClass, nullptr);
+    if (result == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(dtoClass);
+        return nullptr;
+    }
+    for (size_t index = 0; index < records.size(); ++index) {
+        jobject item = newTagFamilySnapshot(environment, records[index]);
+        if (item == nullptr || environment->ExceptionCheck()) {
+            if (item != nullptr) environment->DeleteLocalRef(item);
+            environment->DeleteLocalRef(result);
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+        environment->SetObjectArrayElement(result, static_cast<jsize>(index), item);
+        environment->DeleteLocalRef(item);
+        if (environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(result);
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+    }
+    environment->DeleteLocalRef(dtoClass);
     return result;
 }
 
@@ -4293,6 +4948,94 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetTagSnapshot(
     }
 }
 
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetTagFamilySnapshots(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        return newTagFamilySnapshotArray(environment, session->tagFamilySnapshots());
+    } catch (...) {
+        throwCurrentException(environment, "tagSnapshots");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeHasTag(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jstring typeObject
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return JNI_FALSE;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string type = readJavaString(environment, typeObject,
+                "A tag-family type", "hasTag", session->maxTextFieldBytes());
+        return session->hasTag(type) ? JNI_TRUE : JNI_FALSE;
+    } catch (...) {
+        throwCurrentException(environment, "hasTag");
+        return JNI_FALSE;
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeCreateTag(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jstring typeObject
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string type = readJavaString(environment, typeObject,
+                "A tag-family type", "createTag", session->maxTextFieldBytes());
+        session->createTag(type);
+    } catch (...) {
+        throwCurrentException(environment, "createTag");
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeStripTag(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jstring typeObject
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string type = readJavaString(environment, typeObject,
+                "A tag-family type", "stripTag", session->maxTextFieldBytes());
+        session->stripTag(type);
+    } catch (...) {
+        throwCurrentException(environment, "stripTag");
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetTagProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jstring typeObject
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string type = readJavaString(environment, typeObject,
+                "A tag-family type", "tagProperties", session->maxTextFieldBytes());
+        NativeTagFamilyRecord record = session->tagFamilySnapshot(type, "tagProperties");
+        return newTagSnapshot(environment, std::move(record.metadata));
+    } catch (...) {
+        throwCurrentException(environment, "tagProperties");
+        return nullptr;
+    }
+}
+
 extern "C" JNIEXPORT jobject JNICALL
 Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetIoMetrics(
         JNIEnv *environment,
@@ -4476,6 +5219,177 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeSetComplexProper
         throwCurrentException(environment, "setComplexProperties");
         return JNI_FALSE;
     }
+}
+
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeSetTagProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jstring typeObject,
+        jobjectArray propertyKeys, jobjectArray propertyValues
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string type = readJavaString(environment, typeObject,
+                "A tag-family type", "setTagProperties", session->maxTextFieldBytes());
+        session->ensureWritable("setTagProperties");
+        TagLib::PropertyMap properties = readPropertyMap(
+                environment, propertyKeys, propertyValues, *session, "setTagProperties");
+        if (environment->ExceptionCheck()) return nullptr;
+        return newNativeWriteResult(environment,
+                session->mutateTagProperties(type, "setTagProperties", 0, properties));
+    } catch (...) { throwCurrentException(environment, "setTagProperties"); return nullptr; }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeUpdateTagProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jstring typeObject,
+        jobjectArray propertyKeys, jobjectArray propertyValues
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string type = readJavaString(environment, typeObject,
+                "A tag-family type", "updateTagProperties", session->maxTextFieldBytes());
+        TagLib::PropertyMap properties = readPropertyMap(
+                environment, propertyKeys, propertyValues, *session, "updateTagProperties");
+        if (environment->ExceptionCheck()) return nullptr;
+        return newNativeWriteResult(environment,
+                session->mutateTagProperties(type, "updateTagProperties", 1, properties));
+    } catch (...) { throwCurrentException(environment, "updateTagProperties"); return nullptr; }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeMergeTagProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jstring typeObject,
+        jobjectArray propertyKeys, jobjectArray propertyValues
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string type = readJavaString(environment, typeObject,
+                "A tag-family type", "mergeTagProperties", session->maxTextFieldBytes());
+        TagLib::PropertyMap properties = readPropertyMap(
+                environment, propertyKeys, propertyValues, *session, "mergeTagProperties");
+        if (environment->ExceptionCheck()) return nullptr;
+        return newNativeWriteResult(environment,
+                session->mutateTagProperties(type, "mergeTagProperties", 2, properties));
+    } catch (...) { throwCurrentException(environment, "mergeTagProperties"); return nullptr; }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeRemoveTagProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jstring typeObject,
+        jobjectArray propertyKeys
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string type = readJavaString(environment, typeObject,
+                "A tag-family type", "removeTagProperties", session->maxTextFieldBytes());
+        TagLib::StringList keys = readPropertyKeys(
+                environment, propertyKeys, *session, "removeTagProperties");
+        if (environment->ExceptionCheck()) return nullptr;
+        return newNativeWriteResult(environment,
+                session->mutateTagProperties(type, "removeTagProperties", 3,
+                        TagLib::PropertyMap(), keys));
+    } catch (...) { throwCurrentException(environment, "removeTagProperties"); return nullptr; }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeRemoveTagUnsupportedProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jstring typeObject,
+        jobjectArray keysObject
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string type = readJavaString(environment, typeObject,
+                "A tag-family type", "removeTagUnsupportedProperties", session->maxTextFieldBytes());
+        TagLib::StringList keys = readUnsupportedKeys(environment, keysObject, *session);
+        if (environment->ExceptionCheck()) return;
+        session->removeTagUnsupportedProperties(type, keys);
+    } catch (...) { throwCurrentException(environment, "removeTagUnsupportedProperties"); }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetTagComplexPropertyKeys(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jstring typeObject
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string type = readJavaString(environment, typeObject,
+                "A tag-family type", "tagComplexPropertyKeys", session->maxTextFieldBytes());
+        const TagLib::StringList keys = session->tagComplexPropertyKeys(type);
+        ComplexTransportBudget budget;
+        budget.addItems(static_cast<uint64_t>(keys.size()), 1U,
+                "tagComplexPropertyKeys", *session);
+        std::vector<std::string> result;
+        result.reserve(static_cast<size_t>(keys.size()));
+        for (const TagLib::String &key : keys) {
+            const std::string utf8 = key.to8Bit(true);
+            budget.addText(utf8, "A tag-family complex-property key",
+                    "tagComplexPropertyKeys", *session);
+            result.push_back(utf8);
+        }
+        return newStringArray(environment, result);
+    } catch (...) { throwCurrentException(environment, "tagComplexPropertyKeys"); return nullptr; }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetTagComplexProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jstring typeObject,
+        jstring keyObject
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string type = readJavaString(environment, typeObject,
+                "A tag-family type", "tagComplexProperties", session->maxTextFieldBytes());
+        const std::string key = readJavaString(environment, keyObject,
+                "A complex-property key", "tagComplexProperties", session->maxTextFieldBytes());
+        const TagLib::List<TagLib::VariantMap> values =
+                session->tagComplexProperties(type, TagLib::String(key, TagLib::String::UTF8));
+        validateComplexPropertiesSnapshot(values, *session, "tagComplexProperties");
+        return newNativeComplexProperties(environment, values);
+    } catch (...) { throwCurrentException(environment, "tagComplexProperties"); return nullptr; }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeSetTagComplexProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jstring typeObject,
+        jstring keyObject, jobjectArray valuesObject
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return JNI_FALSE;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string type = readJavaString(environment, typeObject,
+                "A tag-family type", "setTagComplexProperties", session->maxTextFieldBytes());
+        const std::string key = readJavaString(environment, keyObject,
+                "A complex-property key", "setTagComplexProperties", session->maxTextFieldBytes());
+        const TagLib::List<TagLib::VariantMap> values =
+                readNativeComplexProperties(environment, valuesObject, *session, "setTagComplexProperties");
+        if (environment->ExceptionCheck()) return JNI_FALSE;
+        return session->setTagComplexProperties(
+                type, TagLib::String(key, TagLib::String::UTF8), values) ? JNI_TRUE : JNI_FALSE;
+    } catch (...) { throwCurrentException(environment, "setTagComplexProperties"); return JNI_FALSE; }
 }
 
 extern "C" JNIEXPORT jobject JNICALL

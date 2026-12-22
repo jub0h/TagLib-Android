@@ -107,6 +107,10 @@ internal object NativeSessionAdapter {
                 sessionCapabilities = native.sessionCapabilityNames
                     .mapTo(LinkedHashSet()) { AudioCapability.valueOf(it) },
                 presentTagTypes = native.presentTagTypeNames
+                    .mapTo(LinkedHashSet()) { AudioTagType.valueOf(it) },
+                availableTagTypes = native.availableTagTypeNames
+                    .mapTo(LinkedHashSet()) { AudioTagType.valueOf(it) },
+                strippableTagTypes = native.strippableTagTypeNames
                     .mapTo(LinkedHashSet()) { AudioTagType.valueOf(it) }
             )
         }
@@ -131,6 +135,113 @@ internal object NativeSessionAdapter {
                     native.unsupportedData.toList()
                 )
             )
+        }
+    }
+
+    fun tagSnapshots(handle: Long): List<io.github.jub0h.taglib.android.AudioTagSnapshot> =
+        translate {
+            Collections.unmodifiableList(
+                NativeBridge.nativeGetTagFamilySnapshots(handle).map { native ->
+                    val properties = LinkedHashMap<String, List<String>>(native.propertyKeys.size)
+                    native.propertyKeys.indices.forEach { index ->
+                        properties[native.propertyKeys[index]] =
+                            Collections.unmodifiableList(native.propertyValues[index].toList())
+                    }
+                    io.github.jub0h.taglib.android.AudioTagSnapshot(
+                        type = AudioTagType.valueOf(native.typeName),
+                        properties = Collections.unmodifiableMap(properties),
+                        unsupportedData = Collections.unmodifiableList(native.unsupportedData.toList()),
+                        complexPropertyKeys = Collections.unmodifiableList(native.complexPropertyKeys.toList()),
+                        presentInSource = native.presentInSource
+                    )
+                }
+            )
+        }
+
+    fun hasTag(handle: Long, type: AudioTagType): Boolean = translate {
+        NativeBridge.nativeHasTag(handle, type.name)
+    }
+
+    fun createTag(handle: Long, type: AudioTagType) {
+        translate { NativeBridge.nativeCreateTag(handle, type.name) }
+    }
+
+    fun stripTag(handle: Long, type: AudioTagType) {
+        translate { NativeBridge.nativeStripTag(handle, type.name) }
+    }
+
+    fun tagProperties(handle: Long, type: AudioTagType): Map<String, List<String>> =
+        translate {
+            val native = NativeBridge.nativeGetTagProperties(handle, type.name)
+            val properties = LinkedHashMap<String, List<String>>(native.propertyKeys.size)
+            native.propertyKeys.indices.forEach { index ->
+                properties[native.propertyKeys[index]] =
+                    Collections.unmodifiableList(native.propertyValues[index].toList())
+            }
+            Collections.unmodifiableMap(properties)
+        }
+
+    fun setTagProperties(
+        handle: Long, type: AudioTagType, properties: Map<String, List<String>>, limits: ResourceLimits
+    ): TagWriteResult = applyTagProperties(handle, type, properties, limits,
+        { session, tag, keys, values -> NativeBridge.nativeSetTagProperties(session, tag, keys, values) })
+
+    fun updateTagProperties(
+        handle: Long, type: AudioTagType, properties: Map<String, List<String>>, limits: ResourceLimits
+    ): TagWriteResult = applyTagProperties(handle, type, properties, limits,
+        { session, tag, keys, values -> NativeBridge.nativeUpdateTagProperties(session, tag, keys, values) })
+
+    fun mergeTagProperties(
+        handle: Long, type: AudioTagType, properties: Map<String, List<String>>, limits: ResourceLimits
+    ): TagWriteResult = applyTagProperties(handle, type, properties, limits,
+        { session, tag, keys, values -> NativeBridge.nativeMergeTagProperties(session, tag, keys, values) })
+
+    fun removeTagProperties(
+        handle: Long, type: AudioTagType, keys: Set<String>, limits: ResourceLimits
+    ): TagWriteResult {
+        require(keys.size <= limits.maxTextFields) { "The property keys exceed maxTextFields." }
+        val snapshot = LinkedHashSet<String>(keys.size).apply { keys.forEach {
+            add(requireNotNull(it) { "Property keys must not be null." })
+        } }
+        validateProperties(snapshot.associateWith { emptyList() }, limits)
+        return translate {
+            toTagWriteResult(NativeBridge.nativeRemoveTagProperties(handle, type.name, snapshot.toTypedArray()))
+        }
+    }
+
+    private fun applyTagProperties(
+        handle: Long,
+        type: AudioTagType,
+        properties: Map<String, List<String>>,
+        limits: ResourceLimits,
+        operation: (Long, String, Array<String>, Array<Array<String>>) -> NativeWriteResult
+    ): TagWriteResult {
+        require(properties.size <= limits.maxTextFields) { "The metadata input exceeds maxTextFields." }
+        val snapshot = LinkedHashMap<String, List<String>>(properties.size)
+        properties.forEach { (key, values) ->
+            snapshot[requireNotNull(key)] = requireNotNull(values).map { requireNotNull(it) }
+        }
+        validateProperties(snapshot, limits)
+        return translate {
+            val entries = snapshot.entries.toList()
+            val keys = Array(entries.size) { entries[it].key }
+            val values = Array(entries.size) { entries[it].value.toTypedArray() }
+            toTagWriteResult(operation(handle, type.name, keys, values))
+        }
+    }
+
+    fun removeTagUnsupportedProperties(
+        handle: Long, type: AudioTagType, keys: Set<String>, limits: ResourceLimits
+    ) {
+        require(keys.size <= limits.maxTextFields) {
+            "The unsupported property identifiers exceed maxTextFields."
+        }
+        val snapshot = LinkedHashSet<String>(keys.size).apply { keys.forEach {
+            add(requireNotNull(it) { "Unsupported property identifiers must not be null." })
+        } }
+        validateTextEntries(snapshot, limits)
+        if (snapshot.isNotEmpty()) translate {
+            NativeBridge.nativeRemoveTagUnsupportedProperties(handle, type.name, snapshot.toTypedArray())
         }
     }
 
@@ -294,6 +405,65 @@ internal object NativeSessionAdapter {
         }
         return translate {
             NativeBridge.nativeSetComplexProperties(handle, key, snapshot.toTypedArray())
+        }
+    }
+
+    fun tagComplexPropertyKeys(handle: Long, type: AudioTagType): List<String> =
+        translate {
+            Collections.unmodifiableList(
+                NativeBridge.nativeGetTagComplexPropertyKeys(handle, type.name).toList()
+            )
+        }
+
+    fun tagComplexProperties(
+        handle: Long, type: AudioTagType, key: String, limits: ResourceLimits
+    ): List<Map<String, ComplexValue>> {
+        validateComplexKey(key, limits)
+        return translate {
+            val native = NativeBridge.nativeGetTagComplexProperties(handle, type.name, key)
+            val budget = ComplexValidationBudget(limits)
+            budget.addItems(native.size, 1)
+            Collections.unmodifiableList(native.map { property ->
+                val values = LinkedHashMap<String, ComplexValue>(property.keys.size)
+                budget.addItems(property.keys.size, 2)
+                property.keys.indices.forEach { index ->
+                    val mapKey = property.keys[index]
+                    budget.validateText(mapKey, "A complex-property map key")
+                    require(!values.containsKey(mapKey)) {
+                        "TagLib returned duplicate complex-property map keys."
+                    }
+                    values[mapKey] = fromNativeComplexValue(property.values[index], budget, 3)
+                }
+                Collections.unmodifiableMap(values)
+            })
+        }
+    }
+
+    fun setTagComplexProperties(
+        handle: Long, type: AudioTagType, key: String,
+        values: List<Map<String, ComplexValue>>, limits: ResourceLimits
+    ): Boolean {
+        validateComplexKey(key, limits)
+        val budget = ComplexValidationBudget(limits)
+        budget.addItems(values.size, 1)
+        val snapshot = values.map { property ->
+            require(property.size <= limits.containerLimits.maxContainerItemsPerLevel) {
+                "A complex-property map exceeds maxContainerItemsPerLevel."
+            }
+            budget.addItems(property.size, 2)
+            val keys = ArrayList<String>(property.size)
+            val nativeValues = ArrayList<NativeComplexValue>(property.size)
+            property.forEach { (mapKey, value) ->
+                budget.validateText(mapKey, "A complex-property map key")
+                keys.add(mapKey)
+                nativeValues.add(toNativeComplexValue(value, budget, 3))
+            }
+            NativeComplexProperty(keys.toTypedArray(), nativeValues.toTypedArray())
+        }
+        return translate {
+            NativeBridge.nativeSetTagComplexProperties(
+                handle, type.name, key, snapshot.toTypedArray()
+            )
         }
     }
 
