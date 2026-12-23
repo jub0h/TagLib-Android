@@ -57,6 +57,8 @@ final class NativeBridge {
             long maxArtworkBytes,
             int maxArtworkCount,
             long maxTotalArtworkBytes,
+            int maxArtworkMimeBytes,
+            int maxArtworkDescriptionBytes,
             NativeResourceBudgets resourceBudgets
     ) throws NativeTagLibException;
 

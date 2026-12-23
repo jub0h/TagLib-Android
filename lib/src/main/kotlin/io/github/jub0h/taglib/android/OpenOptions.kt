@@ -17,11 +17,15 @@ enum class ResourceProfile {
  * A null [maxFileSizeBytes] disables only the source-size ceiling. Structural
  * validation and the per-read allocation ceiling remain mandatory.
  *
- * Text and artwork budgets constrain the detached snapshots returned through
- * the public API. Container, compression, and scan groups additionally bound
- * instrumented parser structures, compressed-frame expansion, and cumulative
- * source traversal. These controls do not provide a hard limit for every
+ * Text and artwork budgets constrain detached snapshots and mutation inputs
+ * returned or transported through the public API. Artwork MIME and description
+ * fields have additional byte ceilings. Container, compression, and scan
+ * groups additionally bound instrumented parser structures, compressed-frame
+ * expansion, and cumulative source traversal. These controls do not provide a hard limit for every
  * allocation performed internally by TagLib while parsing.
+ *
+ * @property maxArtworkMimeBytes Maximum UTF-8 byte length of an artwork MIME field.
+ * @property maxArtworkDescriptionBytes Maximum UTF-8 byte length of an artwork description.
  */
 data class ResourceLimits @JvmOverloads constructor(
     val maxFileSizeBytes: Long?,
@@ -34,7 +38,9 @@ data class ResourceLimits @JvmOverloads constructor(
     val maxTotalArtworkBytes: Long = DEFAULT_MAX_TOTAL_ARTWORK_BYTES,
     val containerLimits: ContainerLimits = ContainerLimits(),
     val compressionLimits: CompressionLimits = CompressionLimits(),
-    val scanLimits: ScanLimits = ScanLimits()
+    val scanLimits: ScanLimits = ScanLimits(),
+    val maxArtworkMimeBytes: Int = DEFAULT_MAX_ARTWORK_MIME_BYTES,
+    val maxArtworkDescriptionBytes: Int = DEFAULT_MAX_ARTWORK_DESCRIPTION_BYTES
 ) {
     init {
         require(
@@ -64,6 +70,12 @@ data class ResourceLimits @JvmOverloads constructor(
         require(maxTotalArtworkBytes in 1L..MAX_TOTAL_ARTWORK_BYTES) {
             "maxTotalArtworkBytes must be within the supported absolute range."
         }
+        require(maxArtworkMimeBytes in 1..MAX_ARTWORK_MIME_BYTES) {
+            "maxArtworkMimeBytes must be within the supported absolute range."
+        }
+        require(maxArtworkDescriptionBytes in 1..MAX_ARTWORK_DESCRIPTION_BYTES) {
+            "maxArtworkDescriptionBytes must be within the supported absolute range."
+        }
         require(
             containerLimits.maxContainerItemsPerLevel <= containerLimits.maxTotalContainerItems
         ) {
@@ -87,9 +99,13 @@ data class ResourceLimits @JvmOverloads constructor(
         private const val DEFAULT_MAX_ARTWORK_BYTES = 8L * 1024L * 1024L
         private const val DEFAULT_MAX_ARTWORK_COUNT = 16
         private const val DEFAULT_MAX_TOTAL_ARTWORK_BYTES = 24L * 1024L * 1024L
+        private const val DEFAULT_MAX_ARTWORK_MIME_BYTES = 127
+        private const val DEFAULT_MAX_ARTWORK_DESCRIPTION_BYTES = 64 * 1024
         private const val MAX_ARTWORK_BYTES = 32L * 1024L * 1024L
         private const val MAX_ARTWORK_COUNT = 256
         private const val MAX_TOTAL_ARTWORK_BYTES = 64L * 1024L * 1024L
+        private const val MAX_ARTWORK_MIME_BYTES = 1024
+        private const val MAX_ARTWORK_DESCRIPTION_BYTES = 1024 * 1024
         private const val MAX_FILE_SIZE_BYTES = 64L * 1024L * 1024L * 1024L
         private const val MAX_SINGLE_READ_BYTES = 256 * 1024 * 1024
         private const val MAX_METADATA_BYTES = 512L * 1024L * 1024L

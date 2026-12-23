@@ -25,6 +25,11 @@ import java.util.LinkedHashSet
  */
 internal object NativeSessionAdapter {
 
+    private val IMAGE_MIME_TYPE = Regex(
+        "^image/[A-Za-z0-9!#$%&'*+.^_`|~-]+$",
+        RegexOption.IGNORE_CASE
+    )
+
     fun lockFile(fileDescriptor: Int, nonBlocking: Boolean) {
         NativeBridge.ensureLoaded()
         val error = NativeBridge.nativeLockFile(fileDescriptor, nonBlocking)
@@ -68,6 +73,8 @@ internal object NativeSessionAdapter {
                 limits.maxArtworkBytes,
                 limits.maxArtworkCount,
                 limits.maxTotalArtworkBytes,
+                limits.maxArtworkMimeBytes,
+                limits.maxArtworkDescriptionBytes,
                 NativeResourceBudgets(
                     limits.containerLimits.maxContainerDepth,
                     limits.containerLimits.maxContainerItemsPerLevel,
@@ -409,32 +416,26 @@ internal object NativeSessionAdapter {
     }
 
     internal fun validateArtworkInput(input: ArtworkInput, limits: ResourceLimits) {
+        require(input.sizeBytes > 0L) { "Artwork data must not be empty." }
         require(input.sizeBytes <= limits.maxArtworkBytes) {
             "Artwork data exceeds maxArtworkBytes."
         }
-        require(input.sizeBytes <= limits.maxMetadataBytes) {
-            "Artwork data exceeds maxMetadataBytes."
+        require(input.sizeBytes <= limits.maxTotalArtworkBytes) {
+            "Artwork data exceeds maxTotalArtworkBytes."
         }
-        val metadataOnly = mapOf(
-            "data" to ComplexValue.BytesValue(ByteArray(0)),
-            "mimeType" to ComplexValue.StringValue(input.mimeType),
-            "description" to ComplexValue.StringValue(input.description.orEmpty()),
-            "pictureType" to ComplexValue.StringValue(input.nativeType ?: input.type.toNativePictureType()),
-            "width" to ComplexValue.IntValue(input.width ?: 0),
-            "height" to ComplexValue.IntValue(input.height ?: 0),
-            "colorDepth" to ComplexValue.IntValue(input.colorDepth ?: 0),
-            "numColors" to ComplexValue.IntValue(input.numberOfColors ?: 0)
-        )
-        validateComplexPropertiesInput("PICTURE", listOf(metadataOnly), limits)
-        val metadataBytes = metadataOnly.entries.sumOf { (key, value) ->
-            val keyBytes = key.toByteArray(Charsets.UTF_8).size.toLong()
-            val valueBytes = (value as? ComplexValue.StringValue)
-                ?.value?.toByteArray(Charsets.UTF_8)?.size?.toLong() ?: 0L
-            keyBytes + valueBytes
-        }
-        require(input.sizeBytes <= limits.maxMetadataBytes - metadataBytes) {
-            "Artwork input and metadata exceed maxMetadataBytes."
-        }
+
+        val budget = ComplexValidationBudget(limits)
+        budget.addItems(1, 1)
+        budget.addItems(8, 2)
+        val nativePictureType = input.nativeType ?: input.type.toNativePictureType()
+        listOf(
+            "data", "mimeType", "description", "pictureType",
+            "width", "height", "colorDepth", "numColors"
+        ).forEach { budget.validateText(it, "A PICTURE field name") }
+        validateArtworkMime(input.mimeType, limits, budget)
+        validateArtworkDescription(input.description.orEmpty(), limits, budget)
+        budget.validateText(nativePictureType, "A picture type")
+        budget.addBytes(input.sizeBytes.toInt(), "Artwork data")
     }
 
     internal fun validateComplexPropertiesInput(
@@ -444,7 +445,7 @@ internal object NativeSessionAdapter {
     ) {
         validateComplexKey(key, limits)
         if (key.equals("PICTURE", ignoreCase = true)) {
-            validateArtworkRecords(values, limits)
+            validateArtworkRecords(values, limits, validateForWrite = true)
         }
         val budget = ComplexValidationBudget(limits)
         budget.addItems(values.size, 1)
@@ -462,7 +463,8 @@ internal object NativeSessionAdapter {
 
     private fun validateArtworkRecords(
         values: List<Map<String, ComplexValue>>,
-        limits: ResourceLimits
+        limits: ResourceLimits,
+        validateForWrite: Boolean = false
     ) {
         require(values.size <= limits.maxArtworkCount) {
             "Artwork records exceed maxArtworkCount."
@@ -472,6 +474,24 @@ internal object NativeSessionAdapter {
             val data = record["data"] as? ComplexValue.BytesValue
                 ?: throw IllegalArgumentException("Every PICTURE record must contain binary data.")
             val size = data.sizeBytes.toLong()
+            if (validateForWrite) {
+                require(size > 0L) { "Artwork data must not be empty." }
+                val mimeType = when (val value = record["mimeType"]) {
+                    null -> ""
+                    is ComplexValue.StringValue -> value.value
+                    else -> throw IllegalArgumentException("A PICTURE MIME type must be a string.")
+                }
+                require(mimeType.length <= limits.maxArtworkMimeBytes
+                        && mimeType.toByteArray(Charsets.UTF_8).size <= limits.maxArtworkMimeBytes) {
+                    "An artwork MIME type exceeds maxArtworkMimeBytes."
+                }
+                val description = when (val value = record["description"]) {
+                    null -> ""
+                    is ComplexValue.StringValue -> value.value
+                    else -> throw IllegalArgumentException("A PICTURE description must be a string.")
+                }
+                validateArtworkDescription(description, limits)
+            }
             require(size <= limits.maxArtworkBytes) {
                 "An artwork record exceeds maxArtworkBytes."
             }
@@ -480,6 +500,39 @@ internal object NativeSessionAdapter {
             }
             totalArtworkBytes += size
         }
+    }
+
+    private fun validateArtworkMime(
+        value: String,
+        limits: ResourceLimits,
+        budget: ComplexValidationBudget? = null
+    ) {
+        require(value.length <= limits.maxArtworkMimeBytes) {
+            "mimeType exceeds maxArtworkMimeBytes."
+        }
+        require(IMAGE_MIME_TYPE.matches(value)) {
+            "mimeType must be a valid image media type."
+        }
+        val byteCount = value.toByteArray(Charsets.UTF_8).size
+        require(byteCount <= limits.maxArtworkMimeBytes) {
+            "mimeType exceeds maxArtworkMimeBytes."
+        }
+        budget?.validateText(value, "An artwork MIME type")
+    }
+
+    private fun validateArtworkDescription(
+        value: String,
+        limits: ResourceLimits,
+        budget: ComplexValidationBudget? = null
+    ) {
+        require(value.length <= limits.maxArtworkDescriptionBytes) {
+            "Artwork description exceeds maxArtworkDescriptionBytes."
+        }
+        val byteCount = value.toByteArray(Charsets.UTF_8).size
+        require(byteCount <= limits.maxArtworkDescriptionBytes) {
+            "Artwork description exceeds maxArtworkDescriptionBytes."
+        }
+        budget?.validateText(value, "An artwork description")
     }
 
     fun setComplexProperties(
@@ -679,7 +732,7 @@ internal object NativeSessionAdapter {
                 )
             }
             is ComplexValue.BytesValue -> {
-                val bytes = value.value
+                val bytes = value.transportBytes
                 budget.addBytes(bytes.size, "A complex-property binary value")
                 NativeComplexValue(
                     NativeComplexValue.BYTES, false, 0L, 0.0, null,
@@ -818,7 +871,7 @@ internal object NativeSessionAdapter {
                 colorDepth = native.colorDepth.takeIf { it > 0 },
                 numberOfColors = native.numberOfColors.takeIf { it > 0 }
             )
-            EmbeddedPicture(info, native.data)
+            EmbeddedPicture.fromNativeData(info, native.data)
         }
     }
 

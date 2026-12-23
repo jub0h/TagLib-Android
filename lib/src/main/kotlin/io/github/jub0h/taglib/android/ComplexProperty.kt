@@ -32,16 +32,25 @@ sealed interface ComplexValue {
         override fun toString(): String = "StringListValue(values=$values)"
     }
 
-    class BytesValue(bytes: ByteArray) : ComplexValue {
-        private val content = bytes.copyOf()
+    class BytesValue private constructor(
+        private val content: ByteArray,
+        @Suppress("UNUSED_PARAMETER") owned: Unit
+    ) : ComplexValue {
+        constructor(bytes: ByteArray) : this(bytes.copyOf(), Unit)
+
         val value: ByteArray get() = content.copyOf()
         internal val sizeBytes: Int get() = content.size
+        internal val transportBytes: ByteArray get() = content
 
         override fun equals(other: Any?): Boolean =
             other is BytesValue && content.contentEquals(other.content)
 
         override fun hashCode(): Int = content.contentHashCode()
         override fun toString(): String = "BytesValue(size=${content.size})"
+
+        companion object {
+            internal fun fromOwnedBytes(bytes: ByteArray): BytesValue = BytesValue(bytes, Unit)
+        }
     }
 
     class BytesListValue(values: List<ByteArray>) : ComplexValue {

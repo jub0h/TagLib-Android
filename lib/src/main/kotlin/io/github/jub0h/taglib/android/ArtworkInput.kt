@@ -4,12 +4,12 @@ package io.github.jub0h.taglib.android
  * Immutable input for adding or replacing an embedded picture.
  *
  * The image bytes are retained as an owned copy and copied again whenever
- * [data] is accessed. This model validates metadata shape and the absolute
- * input-size ceiling; it does not decode the image or verify that its bytes
- * match [mimeType].
+ * [data] is accessed. This model validates metadata shape and absolute input
+ * ceilings; session-specific limits are checked before JNI transport. It does
+ * not decode the image or verify that its bytes match [mimeType].
  *
- * Empty byte arrays are intentionally accepted at this stage. Their operation
- * semantics are defined by the artwork mutation phase rather than this model.
+ * Empty image data is rejected. MIME and description limits may be lower for
+ * an opened session and are checked again before mutation.
  *
  * @property mimeType A syntactically valid `image/<subtype>` media type.
  * @property description Optional picture description.
@@ -31,22 +31,45 @@ class ArtworkInput @JvmOverloads constructor(
     val colorDepth: Int? = null,
     val numberOfColors: Int? = null
 ) {
-    private val content = copyData(data)
+    private val content: ByteArray
 
     /** Returns a defensive copy of the supplied image bytes. */
     val data: ByteArray
         get() = content.copyOf()
+
+    internal fun copyDataForComplexProperty(): ByteArray = content.copyOf()
 
     /** Returns the number of supplied image bytes. */
     val sizeBytes: Long
         get() = content.size.toLong()
 
     init {
+        require(mimeType.length <= MAX_MIME_BYTES) {
+            "mimeType exceeds the supported absolute byte limit."
+        }
         require(IMAGE_MIME_TYPE.matches(mimeType)) {
             "mimeType must be a valid image media type (image/*)."
         }
+        require(mimeType.toByteArray(Charsets.UTF_8).size <= MAX_MIME_BYTES) {
+            "mimeType exceeds the supported absolute byte limit."
+        }
+        require(description == null || description.length <= MAX_DESCRIPTION_BYTES) {
+            "description exceeds the supported absolute byte limit."
+        }
+        require(description == null || isValidText(description)) {
+            "description must contain valid Unicode and must not contain NUL."
+        }
+        require(description == null || description.toByteArray(Charsets.UTF_8).size <= MAX_DESCRIPTION_BYTES) {
+            "description exceeds the supported absolute byte limit."
+        }
+        require(nativeType == null || nativeType.length <= MAX_NATIVE_TYPE_CHARS) {
+            "nativeType exceeds the supported absolute text limit."
+        }
         require(nativeType == null || nativeType.isNotBlank()) {
             "nativeType must not be blank when provided."
+        }
+        require(nativeType == null || isValidText(nativeType)) {
+            "nativeType must contain valid Unicode and must not contain NUL."
         }
         require(nativeType == null || type == PictureType.UNKNOWN) {
             "nativeType can only be supplied when type is UNKNOWN."
@@ -59,6 +82,8 @@ class ArtworkInput @JvmOverloads constructor(
         require(numberOfColors == null || numberOfColors > 0) {
             "numberOfColors must be positive when provided."
         }
+        require(data.isNotEmpty()) { "Artwork data must not be empty." }
+        content = copyData(data)
     }
 
     override fun equals(other: Any?): Boolean = other is ArtworkInput &&
@@ -90,10 +115,31 @@ class ArtworkInput @JvmOverloads constructor(
 
     private companion object {
         private const val MAX_ARTWORK_BYTES = 32L * 1024L * 1024L
+        private const val MAX_MIME_BYTES = 1024
+        private const val MAX_DESCRIPTION_BYTES = 1024 * 1024
+        private const val MAX_NATIVE_TYPE_CHARS = 16 * 1024 * 1024
         private val IMAGE_MIME_TYPE = Regex(
             "^image/[A-Za-z0-9!#$%&'*+.^_`|~-]+$",
             RegexOption.IGNORE_CASE
         )
+
+        private fun isValidText(value: String): Boolean {
+            if ('\u0000' in value) return false
+            var index = 0
+            while (index < value.length) {
+                when {
+                    value[index].isHighSurrogate() -> {
+                        if (index + 1 >= value.length || !value[index + 1].isLowSurrogate()) {
+                            return false
+                        }
+                        index += 2
+                    }
+                    value[index].isLowSurrogate() -> return false
+                    else -> index++
+                }
+            }
+            return true
+        }
 
         private fun copyData(data: ByteArray): ByteArray {
             require(data.size.toLong() <= MAX_ARTWORK_BYTES) {

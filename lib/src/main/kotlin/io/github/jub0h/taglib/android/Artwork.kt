@@ -83,14 +83,18 @@ data class ArtworkInfo(
 /**
  * Detached image bytes and metadata returned by [TagSession.getArtwork].
  *
- * The byte array is defensively copied on construction and on every access so
- * callers cannot mutate the stored snapshot through an aliased array.
+ * The stored byte array is privately owned, and every public access returns a
+ * defensive copy. The internal JNI path may adopt a freshly allocated native
+ * transport array without making an unnecessary second copy.
  */
-class EmbeddedPicture internal constructor(
+class EmbeddedPicture private constructor(
     val info: ArtworkInfo,
-    data: ByteArray
+    data: ByteArray,
+    copyData: Boolean
 ) {
-    private val content = data.copyOf()
+    internal constructor(info: ArtworkInfo, data: ByteArray) : this(info, data, true)
+
+    private val content = if (copyData) data.copyOf() else data
 
     /** Returns a defensive copy of the original embedded image bytes. */
     val data: ByteArray
@@ -99,13 +103,18 @@ class EmbeddedPicture internal constructor(
     /** Returns the number of original image bytes. */
     val sizeBytes: Long
         get() = content.size.toLong()
+
+    internal companion object {
+        fun fromNativeData(info: ArtworkInfo, data: ByteArray): EmbeddedPicture =
+            EmbeddedPicture(info, data, false)
+    }
 }
 
 /** Converts the common input model to TagLib's normalized PICTURE record. */
 internal fun ArtworkInput.toComplexProperty(): Map<String, ComplexValue> {
     val nativePictureType = nativeType ?: type.toNativePictureType()
     return linkedMapOf(
-        "data" to ComplexValue.BytesValue(data),
+        "data" to ComplexValue.BytesValue.fromOwnedBytes(copyDataForComplexProperty()),
         "mimeType" to ComplexValue.StringValue(mimeType.lowercase(java.util.Locale.ROOT)),
         "description" to ComplexValue.StringValue(description.orEmpty()),
         "pictureType" to ComplexValue.StringValue(nativePictureType),

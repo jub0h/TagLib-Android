@@ -51,13 +51,13 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/assets/third_party/taglib-notice.txt` | Packages the TagLib 2.3.2 MPL-1.1 attribution and source-availability notice with the Android library. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLib.kt` | Provides the public entry point for opening local files, filesystem paths, and supported Android URIs with immutable open options; Context-backed File/path and content URI sessions expose their respective publication paths, and MediaStore batch write-permission requests are created without launching UI. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android source descriptor, opaque native handle, optional private working copy, and local or content URI publication target; serializes session operations, executes grouped metadata and artwork mutations with one save and no publication, and implements FAST/VERIFIED content publication with pre-write Working Copy hashing and post-write read-back. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Defines immutable open options, resource profiles, and the source, read, text, artwork, container, compression, and scan policy groups. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Defines immutable open options, resource profiles, and the source, read, text, artwork payload/count/aggregate/MIME/description, container, compression, and scan policy groups. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ResourceBudgets.kt` | Defines validated immutable container, compression, and scan budget groups with absolute ceilings. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the public exception hierarchy for source, parser, resource-limit, source-change, permission-recovery, publication-integrity, reason-coded publication, and cleanup failures. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioProperties.kt` | Defines the public immutable snapshot of common technical audio properties, including duration, bitrate, sample rate, and channel count. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Artwork.kt` | Defines public embedded-picture metadata, standardized picture categories, detached picture-byte snapshots, and conversion between the common input model and TagLib PICTURE records. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Artwork.kt` | Defines public embedded-picture metadata, standardized picture categories, detached picture-byte snapshots with owned JNI-byte adoption, and conversion between the common input model and TagLib PICTURE records. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkFormatDetails.kt` | Describes the native artwork storage adapter selected for a format and the picture metadata fields that representation can preserve. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkInput.kt` | Defines validated immutable input metadata and defensively owned image bytes for artwork mutation; it does not perform image decoding. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkInput.kt` | Defines validated immutable input metadata and defensively owned non-empty image bytes for artwork mutation, including absolute MIME/description ceilings; it does not perform image decoding. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, granular operation-capability, and tag-family identifiers, together with an immutable format snapshot that separates format support, session availability, and their effective intersection. Existing capability identifiers retain their original ordinals; unimplemented operations are never advertised. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Defines the common metadata read/write contract, including multi-value properties, explicit unsupported-data removal, and nullable convenience fields. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteResult.kt` | Defines the immutable result of common metadata mutation, including values TagLib could not apply. |
@@ -78,7 +78,7 @@ It must be updated whenever the project structure or file responsibilities chang
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares package-private native entry points, loads the JNI library on demand, and exposes backend version, advisory file-lock operations, separate source and working-copy descriptor session opening, metadata, I/O metrics, common-property mutation, unsupported-data removal, write-state inspection and invalidation, Working Copy save, and local/content URI publication. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares package-private native entry points, loads the JNI library on demand, and exposes backend version, advisory file-lock operations, separate source and working-copy descriptor session opening with artwork MIME/description budgets, metadata, I/O metrics, common-property mutation, unsupported-data removal, write-state inspection and invalidation, Working Copy save, and local/content URI publication. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeErrorCode.java` | Defines stable numeric error codes exchanged between JNI and the Kotlin adapter. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagLibException.java` | Carries structured native error information, including code, operation, message, optional POSIX errno, resource name, measured actual/maximum values, and whether a failed content publication may have modified its destination. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeResourceBudgets.java` | Transports the immutable container, compression, and scan limits to JNI as flat primitive fields. |
@@ -104,13 +104,14 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/cpp/apply_taglib_container_patch.cmake` | Applies the fail-closed container structure budget patches to the fetched TagLib 2.3.2 container parsers; aborts the build if upstream code differs. |
 | `lib/src/main/cpp/apply_taglib_scan_patch.cmake` | Applies the fail-closed Ogg page traversal budget patch to the fetched TagLib 2.3.2 page indexer; aborts the build if upstream code differs. |
 | `lib/src/main/cpp/apply_taglib_compression_patch.cmake` | Applies an idempotent, fail-closed source patch to the pinned TagLib 2.3.2 ID3v2 frame parser so decompression uses exact frame payload boundaries and the session budget. |
-| `lib/src/main/cpp/native_bridge.cpp` | Implements JNI policy transport and revalidation, validated UTF-16/UTF-8 metadata conversion, advisory `flock()` operations, separate source and Working Copy ownership, bounded metadata and artwork mutation, poisoned-session handling after native write failures, TagLib save plus parser reconstruction/validation, weakly registered per-resource publication mutexes keyed by descriptor device/inode identity, descriptor-relative atomic local publication, capability-checked non-atomic content URI publication with explicit truncation and post-write size verification, session budgets, parser admission, and separately calculated format/session capability snapshots. |
+| `lib/src/main/cpp/native_bridge.cpp` | Implements JNI policy transport and revalidation, validated UTF-16/UTF-8 metadata conversion, advisory `flock()` operations, separate source and Working Copy ownership, bounded metadata and artwork mutation (including native MIME/description checks), metadata-only artwork snapshots without a second retained payload vector, poisoned-session handling after native write failures, TagLib save plus parser reconstruction/validation, weakly registered per-resource publication mutexes keyed by descriptor device/inode identity, descriptor-relative atomic local publication, capability-checked non-atomic content URI publication with explicit truncation and post-write size verification, session budgets, parser admission, and separately calculated format/session capability snapshots. |
 
 ## Architecture Documentation
 
 | File | Responsibility |
 |---|---|
 | `docs/architecture/FILES.md` | Maintains this source-of-truth inventory of project files and their responsibilities. |
+| `docs/architecture/PHASE-4.8.4-ARTWORK-RESOURCE-LIMITS.md` | Records artwork byte/count/text budgets, write validation semantics, JNI copy reductions, TagLib parser allocation boundaries, and preserved duplicate/unknown artwork behavior. |
 | `docs/architecture/TAGLIB-2.3.2-PUBLIC-API-INVENTORY.md` | Records the installed public headers, public class/struct and enum declarations, member signatures, CMake feature gates, upstream implementation evidence, current Kotlin/JNI/native coverage, Android exposure decisions, safety constraints, and roadmap traceability for TagLib 2.3.2. |
 | `docs/architecture/TAGLIB-2.3.2-FORMAT-CAPABILITY-MATRIX.md` | Audits the 22 roadmap format families and 14 metadata/audio operations across TagLib 2.3.2, the native C++/JNI binding, and the public Kotlin API; records parser admission, format-specific limitations, unsupported structures, and implementation gaps for later roadmap phases. |
 | `docs/architecture/PHASE-4.4.5-MIGRATION.md` | Records constructor compatibility, the new grouped resource policies, nullable measured error values, and internal metrics changes introduced in phase 4.4.5. |
@@ -176,7 +177,7 @@ TagLib tag associated with the Working Copy. Phase 4.5.5 adds explicit
 
 ## Resource Policy Status
 
-`OpenOptions` captures one immutable policy per native session. `ResourceLimits` retains the original source, read, text, and artwork fields and appends three validated value objects: `ContainerLimits`, `CompressionLimits`, and `ScanLimits`. Kotlin validates every field and cross-field relationship; JNI reads the grouped DTO once and independently validates all values before signed-to-unsigned conversion.
+`OpenOptions` captures one immutable policy per native session. `ResourceLimits` retains the original source, read, text, and artwork fields and appends three validated value objects: `ContainerLimits`, `CompressionLimits`, and `ScanLimits`; phase 4.8.4 adds MIME and description byte ceilings after those groups. Kotlin validates every field and cross-field relationship; JNI independently validates the artwork primitive limits and reads the grouped DTO before signed-to-unsigned conversion.
 
 `SAFE_DEFAULTS` preserves the native defaults introduced by phases 4.4.2–4.4.4. `RELAXED` raises the limits without disabling any budget. Container and compression counters are owned by `NativeSession`; their thread-local RAII scopes only install a pointer to the owning state for each parser operation. Counters are cumulative for the entire session, the first failure is sticky, and nested scopes restore the previous pointer.
 
@@ -237,17 +238,17 @@ These values are configurable through `OpenOptions` and revalidated in JNI befor
 
 ## Resource Budget Integration (Phase 4.4.5)
 
-`ResourceLimits` appends three immutable groups: `ContainerLimits`, `CompressionLimits`, and `ScanLimits`. The existing eight source/text/artwork parameters retain their order and types. `SAFE_DEFAULTS` preserve the native defaults from phases 4.4.2–4.4.4; `RELAXED` raises ceilings without disabling any control. Kotlin validates all groups and cross-field relationships, and JNI independently validates every primitive before narrowing it into native unsigned fields.
+`ResourceLimits` appends three immutable groups: `ContainerLimits`, `CompressionLimits`, and `ScanLimits`. The existing source/text/artwork parameters retain their order and types; phase 4.8.4 appends `maxArtworkMimeBytes` and `maxArtworkDescriptionBytes` after those groups. `SAFE_DEFAULTS` preserve the native defaults from phases 4.4.2–4.4.4; `RELAXED` raises ceilings without disabling any control. Kotlin validates all groups and cross-field relationships, and JNI independently validates every primitive before narrowing it into native unsigned fields.
 
 `NativeResourceBudgets` is the final `nativeOpen` argument. Its flat field order is container (depth, items per level, total items), compression (per-frame input, per-frame output, ratio, cumulative input, cumulative output, operations), then scan (bytes, read operations, seek operations). The container and compression state structs are moved into `NativeSession`; RAII scopes only install pointers to those states in thread-local hooks and restore the previous pointer on exit. Their counters and first failure remain sticky for the session. The scan counters remain in `CheckedFdIOStream` and use the same session lifetime.
 
 Instrumented parser work includes open-time parser construction, audio properties, format information, common metadata snapshots, artwork enumeration, and indexed artwork extraction. A later operation cannot reset an exhausted budget. Artwork-transfer metrics count successful indexed byte-array extractions, not metadata-only artwork enumeration.
 
-Resource-limit names are stable identifiers: `maxFileSizeBytes`, `maxSingleReadBytes`, `maxMetadataBytes`, `maxTextFieldBytes`, `maxTextFields`, `maxArtworkBytes`, `maxArtworkCount`, `maxTotalArtworkBytes`, `maxContainerDepth`, `maxContainerItemsPerLevel`, `maxTotalContainerItems`, `maxCompressedInputBytesPerFrame`, `maxExpandedBytesPerFrame`, `maxCompressionRatio`, `maxTotalCompressedInputBytes`, `maxTotalExpandedBytes`, `maxDecompressionOperations`, `maxScanBytes`, `maxScanReadOperations`, `maxScanSeekOperations`, and `nativeAllocation` / `nativeCompressionAllocation` where allocation failure has no reliable numeric measurement. `actualValue` and `maximumValue` are nullable in Kotlin; JNI uses `-1` only when a real measurement is unavailable.
+Resource-limit names are stable identifiers: `maxFileSizeBytes`, `maxSingleReadBytes`, `maxMetadataBytes`, `maxTextFieldBytes`, `maxTextFields`, `maxArtworkBytes`, `maxArtworkCount`, `maxTotalArtworkBytes`, `maxArtworkMimeBytes`, `maxArtworkDescriptionBytes`, `maxContainerDepth`, `maxContainerItemsPerLevel`, `maxTotalContainerItems`, `maxCompressedInputBytesPerFrame`, `maxExpandedBytesPerFrame`, `maxCompressionRatio`, `maxTotalCompressedInputBytes`, `maxTotalExpandedBytes`, `maxDecompressionOperations`, `maxScanBytes`, `maxScanReadOperations`, `maxScanSeekOperations`, and `nativeAllocation` / `nativeCompressionAllocation` where allocation failure has no reliable numeric measurement. `actualValue` and `maximumValue` are nullable in Kotlin; JNI uses `-1` only when a real measurement is unavailable.
 
 Internal metrics include stream bytes/read/seek counters; container elements and maximum observed depth; decompression operations, compressed payload bytes handed to zlib, and actual expanded output bytes; and artwork count/bytes transferred. These are operation counters, not a measurement of TagLib's total heap usage: allocations internal to TagLib outside the instrumented stream and decompressor are not fully observable or bounded by these metrics.
 
-`ResourceLimits` remains a Kotlin data class. Appending the three value objects changes its generated `copy()` and `componentN()` signatures; this is accepted before the 1.0 API compatibility contract is frozen.
+`ResourceLimits` remains a Kotlin data class. Appending the three value objects and the phase 4.8.4 artwork text ceilings changes its generated `copy()` and `componentN()` signatures; this is accepted before the 1.0 API compatibility contract is frozen.
 
 
 
@@ -278,11 +279,13 @@ is defensively copied when exposed to application code. No image decoding is
 performed by TagLib-Android.
 
 The native bridge uses TagLib 2.3.2's normalized `PICTURE` complex-property
-interface. It enforces `maxArtworkCount`, `maxArtworkBytes`, and
-`maxTotalArtworkBytes` before transferring picture bytes through JNI. MIME type,
+interface. It enforces `maxArtworkCount`, `maxArtworkBytes`,
+`maxTotalArtworkBytes`, `maxArtworkMimeBytes`, and
+`maxArtworkDescriptionBytes` before accepting snapshots or writes. MIME type,
 description, picture category, and dimensions are treated as untrusted metadata;
 unknown picture categories preserve their original TagLib string in
-`ArtworkInfo.nativeType`.
+`ArtworkInfo.nativeType`. Empty data is rejected for writes but existing empty
+picture payloads remain inspectable. Duplicate records are not deduplicated.
 
 These budgets constrain the artwork snapshot and JNI transfer. They do not
 retroactively prevent all allocations performed inside TagLib while its parser
@@ -295,7 +298,7 @@ TagLib patch and is not claimed by this phase.
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ComplexProperty.kt` | Public typed `ComplexValue` hierarchy matching every TagLib 2.3.2 `Variant` type, with defensive binary copies and immutable nested collections. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ComplexProperty.kt` | Public typed `ComplexValue` hierarchy matching every TagLib 2.3.2 `Variant` type, with defensive binary copies, owned JNI transport bytes, and immutable nested collections. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes complex-property key enumeration, typed reads, and replacement writes while retaining session locking and Working Copy semantics. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates recursive values against existing text, metadata-byte, and container budgets and converts between public Kotlin values and JNI DTOs. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeComplexValue.java` | Immutable recursive JNI transport for scalar, string, binary, list, and map `Variant` values. |

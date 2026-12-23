@@ -65,8 +65,10 @@ records with absent or non-standard MIME metadata remain preservable.
 The native session repeats the count and byte checks immediately before calling
 TagLib, so callers cannot bypass the artwork limits through the generic
 `setComplexProperties("PICTURE", ...)` entry point.
-Empty byte arrays remain accepted as defined by the 4.8.1 input model; image
-decoding and content sniffing are not performed.
+At the end of this phase, empty byte arrays were still accepted by the 4.8.1
+input model. Phase 4.8.4 supersedes that behavior and rejects empty artwork
+payloads for all write operations; image decoding and content sniffing remain
+out of scope.
 
 ## 6. Explicitly deferred
 
