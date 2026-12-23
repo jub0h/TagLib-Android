@@ -37,6 +37,7 @@ internal object NativeExceptionMapper {
                 )
             } else if (
                 cause.operation == "setProperties" ||
+                cause.operation == "setId3v1GenreNumber" ||
                 cause.operation == "removeUnsupportedProperties" ||
                 cause.operation == "save" ||
                 cause.operation == "publish"

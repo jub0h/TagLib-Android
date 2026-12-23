@@ -1,0 +1,27 @@
+package io.github.jub0h.taglib.android
+
+import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
+
+/**
+ * Read-only access to the canonical ID3v1 genre table shipped by TagLib 2.3.2.
+ *
+ * The list order is the numeric ID3v1 genre index. Lookup by name is
+ * case-sensitive, matching TagLib's `ID3v1::genreIndex()` behavior. Raw genre
+ * bytes outside the table remain available through [TagSession.id3v1GenreNumber].
+ */
+object Id3v1Genres {
+
+    /** Canonical genre names in their TagLib-defined numeric order. */
+    @get:Throws(TagLibException::class)
+    val all: List<String> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        NativeSessionAdapter.id3v1Genres()
+    }
+
+    /** Returns the canonical name for [index], or null when it is unknown. */
+    @Throws(TagLibException::class)
+    fun nameOf(index: Int): String? = all.getOrNull(index)
+
+    /** Returns the canonical numeric index for [name], or null when unknown. */
+    @Throws(TagLibException::class)
+    fun indexOf(name: String): Int? = all.indexOf(name).takeIf { it >= 0 }
+}

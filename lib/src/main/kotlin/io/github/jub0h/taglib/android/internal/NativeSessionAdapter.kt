@@ -6,6 +6,7 @@ import io.github.jub0h.taglib.android.AudioFormat
 import io.github.jub0h.taglib.android.AudioFormatInfo
 import io.github.jub0h.taglib.android.AudioProperties
 import io.github.jub0h.taglib.android.AudioTagType
+import io.github.jub0h.taglib.android.Id3v1Genres
 import io.github.jub0h.taglib.android.ArtworkInfo
 import io.github.jub0h.taglib.android.ArtworkInput
 import io.github.jub0h.taglib.android.toNativePictureType
@@ -179,6 +180,19 @@ internal object NativeSessionAdapter {
         translate { NativeBridge.nativeStripTag(handle, type.name) }
     }
 
+    fun id3v1TagInfo(handle: Long): IntArray? = translate {
+        NativeBridge.nativeGetId3v1TagInfo(handle)
+    }
+
+    fun setId3v1GenreNumber(handle: Long, genreNumber: Int) {
+        translate { NativeBridge.nativeSetId3v1GenreNumber(handle, genreNumber) }
+    }
+
+    fun id3v1Genres(): List<String> = translate {
+        NativeBridge.ensureLoaded()
+        Collections.unmodifiableList(NativeBridge.nativeGetId3v1Genres().toList())
+    }
+
     fun tagProperties(handle: Long, type: AudioTagType): Map<String, List<String>> =
         translate {
             val native = NativeBridge.nativeGetTagProperties(handle, type.name)
@@ -231,6 +245,7 @@ internal object NativeSessionAdapter {
             snapshot[requireNotNull(key)] = requireNotNull(values).map { requireNotNull(it) }
         }
         validateProperties(snapshot, limits)
+        validateTagPropertiesInput(type, snapshot)
         return translate {
             val entries = snapshot.entries.toList()
             val keys = Array(entries.size) { entries[it].key }
@@ -390,6 +405,71 @@ internal object NativeSessionAdapter {
                 validateArtworkRecords(snapshot, limits)
             }
             Collections.unmodifiableList(snapshot)
+        }
+    }
+
+    internal fun validateTagPropertiesInput(
+        type: AudioTagType,
+        properties: Map<String, List<String>>,
+        limits: ResourceLimits
+    ) {
+        validatePropertiesInput(properties, limits)
+        validateTagPropertiesInput(type, properties)
+    }
+
+    private fun validateTagPropertiesInput(
+        type: AudioTagType,
+        properties: Map<String, List<String>>
+    ) {
+        if (type != AudioTagType.ID3V1) return
+
+        properties.forEach { (key, values) ->
+            val value = values.firstOrNull { it.isNotEmpty() } ?: return@forEach
+            val normalizedKey = key.uppercase(java.util.Locale.ROOT)
+            val maximumBytes = when (normalizedKey) {
+                "TITLE", "ARTIST", "ALBUM" -> 30
+                "COMMENT" -> 28
+                "DATE" -> 4
+                "TRACKNUMBER" -> 3
+                "GENRE" -> 1
+                else -> return@forEach
+            }
+
+            when (normalizedKey) {
+                "DATE" -> {
+                    require(value.length <= maximumBytes && value.all { it in '0'..'9' }) {
+                        "ID3v1 DATE must contain at most four ASCII digits."
+                    }
+                    val year = value.toIntOrNull()
+                    require(year != null && year in 0..9999) {
+                        "ID3v1 DATE must be between 0 and 9999."
+                    }
+                }
+                "TRACKNUMBER" -> {
+                    require(value.all { it in '0'..'9' }) {
+                        "ID3v1 TRACKNUMBER must be an unsigned decimal number."
+                    }
+                    val track = value.toIntOrNull()
+                    require(track != null && track in 1..255) {
+                        "ID3v1 TRACKNUMBER must be between 1 and 255."
+                    }
+                }
+                "GENRE" -> {
+                    require(Id3v1Genres.indexOf(value) != null) {
+                        "ID3v1 GENRE must use a canonical TagLib ID3v1 genre name; use setId3v1GenreNumber for numeric values."
+                    }
+                }
+                else -> {
+                    val encoder = Charsets.ISO_8859_1.newEncoder()
+                    require(encoder.canEncode(value)) {
+                        "ID3v1 $normalizedKey must be representable in ISO-8859-1."
+                    }
+                    val byteCount = value.toByteArray(Charsets.ISO_8859_1).size
+                    require(byteCount <= maximumBytes) {
+                        "ID3v1 $normalizedKey exceeds its $maximumBytes-byte limit."
+                    }
+                }
+            }
         }
     }
 

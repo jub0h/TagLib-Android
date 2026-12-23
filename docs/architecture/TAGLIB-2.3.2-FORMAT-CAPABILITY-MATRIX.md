@@ -166,16 +166,16 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.1 MPEG
 
 - **TagLib:** `MPEG::File` supports ID3v1, ID3v2, and APE tags, MPEG audio properties, typed ID3v2 frames, attached-picture frames, chapter/table-of-contents frames, and save/strip operations.
-- **Binding:** parser admission, generic property read/write, common audio snapshot, present ID3v1/ID3v2/APE family detection, normalized artwork read, save, and unsupported-data reporting/removal are connected.
-- **Not exposed:** typed ID3 frame enumeration/mutation, chapter frames, table-of-contents frames, GEOB objects, MPEG header/Xing details, and selective tag-version operations.
+- **Binding:** parser admission, generic property read/write, common audio snapshot, ID3v1/ID3v2/APE family detection, ID3v1 version/genre details and Latin-1-safe mutation, TagLib's canonical ID3v1 genre table, normalized artwork read, save, and unsupported-data reporting/removal are connected. ID3v1 selective strip remains available through the existing family operation.
+- **Not exposed:** typed ID3v2 frame enumeration/mutation, chapter frames, table-of-contents frames, GEOB objects, MPEG header/Xing details, and ID3v2 selective frame/version operations.
 - **Classification:** generic audio properties are `PARCIAL` because Kotlin returns only duration, bitrate, sample rate, and channels, not the complete MPEG properties/header surface.
 
 ### 6.2 FLAC
 
 - **TagLib:** `FLAC::File` supports ID3v1, ID3v2, Xiph comments, FLAC metadata blocks, `FLAC::Picture`, normalized `PICTURE` complex properties, BEXT and iXML data, and metadata save/strip operations.
-- **Binding:** parser admission, common properties, tag-family presence, common audio snapshot, normalized artwork read, and guarded save are connected.
+- **Binding:** parser admission, common properties, tag-family presence, ID3v1 version/genre details and validated ID3v1 mutation, common audio snapshot, normalized artwork read, and guarded save are connected.
 - **Safety caveat:** the native save path checks Xiph-comment and picture/BEXT/iXML block sizes before calling `save()`; this is a guard against known upstream block-size/data-loss behavior, not a full FLAC block editing API.
-- **Not exposed:** typed metadata-block enumeration/mutation, picture creation/replacement/removal, BEXT/iXML access, and typed ID3 operations.
+- **Not exposed:** typed metadata-block enumeration/mutation, picture creation/replacement/removal, BEXT/iXML access, and typed ID3v2 operations.
 
 ### 6.3 Ogg Vorbis and Ogg Opus
 
@@ -205,7 +205,7 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.7 APE
 
 - **TagLib:** APE files expose APE tags and typed items, common properties, audio properties, save/strip behavior, and a normalized `PICTURE` complex-property path on `APE::Tag`. Binary APE items and the normalized picture view are distinct from a general-purpose attachment model.
-- **Binding:** parser admission, APE tag-family detection, common properties, common audio snapshot, and save are connected.
+- **Binding:** parser admission, APE and ID3v1 tag-family detection, common properties, ID3v1 version/genre details and validated ID3v1 mutation, common audio snapshot, and save are connected.
 - **Not exposed:** typed APE item enumeration/mutation, item flags/types, and direct binary-item operations. The binding's generic artwork read must not be interpreted as complete APE artwork support.
 
 ### 6.8 ASF
@@ -241,19 +241,19 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.13 MPC (Musepack)
 
 - **TagLib:** `MPC::File` supports ID3v1 and APE tags, common properties, audio properties, and save/strip operations.
-- **Binding:** parser admission, ID3v1/APE tag-family detection, common metadata read/write, common audio snapshot, and save are connected.
-- **Not exposed:** typed APE items, typed ID3v1 details, and Musepack-specific properties beyond the common audio snapshot.
+- **Binding:** parser admission, ID3v1/APE tag-family detection, common metadata read/write, ID3v1 version/genre details and validated ID3v1 mutation, common audio snapshot, and save are connected.
+- **Not exposed:** typed APE items and Musepack-specific properties beyond the common audio snapshot.
 
 ### 6.14 TrueAudio
 
 - **TagLib:** `TrueAudio::File` supports ID3v1/ID3v2 tags, common properties, technical audio properties, and save/strip operations.
-- **Binding:** parser admission, ID3v1/ID3v2 family detection, common metadata operations, common audio snapshot, normalized artwork read when available, and save are connected.
+- **Binding:** parser admission, ID3v1/ID3v2 family detection, common metadata operations, ID3v1 version/genre details and validated ID3v1 mutation, common audio snapshot, normalized artwork read when available, and save are connected.
 - **Not exposed:** typed ID3v2 frames or TrueAudio-specific property structures.
 
 ### 6.15 WavPack
 
 - **TagLib:** `WavPack::File` supports ID3v1 and APE tags, common properties, audio properties, and save/strip operations.
-- **Binding:** parser admission, ID3v1/APE family detection, common metadata operations, common audio snapshot, generic artwork read when available, and save are connected.
+- **Binding:** parser admission, ID3v1/APE family detection, common metadata operations, ID3v1 version/genre details and validated ID3v1 mutation, common audio snapshot, generic artwork read when available, and save are connected.
 - **Not exposed:** typed APE items, block-level WavPack metadata, and detailed codec properties.
 
 ### 6.16 Shorten

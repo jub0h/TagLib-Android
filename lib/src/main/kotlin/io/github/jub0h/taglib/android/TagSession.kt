@@ -134,6 +134,41 @@ class TagSession internal constructor(
     }
 
     /**
+     * Returns the current ID3v1 tag details, or null when this format/session
+     * does not currently contain an ID3v1 tag. ID3v1.1 is identified using
+     * TagLib's parser rule: the reserved comment byte is zero and track is non-zero.
+     */
+    @Throws(TagLibException::class)
+    fun id3v1TagInfo(): Id3v1TagInfo? = withNativeSession { handle ->
+        NativeSessionAdapter.id3v1TagInfo(handle)?.let { values ->
+            require(values.size == 3) { "The native ID3v1 information is incomplete." }
+            Id3v1TagInfo(
+                version = if (values[0] == 1) Id3v1Version.ID3V1_1 else Id3v1Version.ID3V1_0,
+                genreNumber = values[1],
+                trackNumber = values[2]
+            )
+        }
+    }
+
+    /** Returns the raw unsigned ID3v1 genre byte, or null when no ID3v1 tag exists. */
+    @Throws(TagLibException::class)
+    fun id3v1GenreNumber(): Int? = id3v1TagInfo()?.genreNumber
+
+    /**
+     * Sets the raw ID3v1 genre byte without converting it through the canonical
+     * genre-name table. Values from 0 through 255 are preserved.
+     * An ID3v1 tag must already exist; call [createTag] explicitly otherwise.
+     * The change remains in the Working Copy until [save] is called.
+     */
+    @Throws(TagLibException::class)
+    fun setId3v1GenreNumber(genreNumber: Int) {
+        require(genreNumber in 0..255) { "ID3v1 genre number must be between 0 and 255." }
+        withNativeSession { handle ->
+            NativeSessionAdapter.setId3v1GenreNumber(handle, genreNumber)
+        }
+    }
+
+    /**
      * Reads common textual properties from one tag family without consulting
      * the TagUnion's preferred family.
      */

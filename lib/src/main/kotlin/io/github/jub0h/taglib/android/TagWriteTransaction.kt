@@ -65,7 +65,7 @@ class TagWriteTransaction internal constructor() {
         val snapshot = copyProperties(properties)
         add(
             "setTagProperties($type)",
-            { NativeSessionAdapter.validatePropertiesInput(snapshot, it) }
+            { NativeSessionAdapter.validateTagPropertiesInput(type, snapshot, it) }
         ) { it.setProperties(type, snapshot).asOutcome() }
     }
 
@@ -74,7 +74,7 @@ class TagWriteTransaction internal constructor() {
         val snapshot = copyProperties(properties)
         add(
             "updateTagProperties($type)",
-            { NativeSessionAdapter.validatePropertiesInput(snapshot, it) }
+            { NativeSessionAdapter.validateTagPropertiesInput(type, snapshot, it) }
         ) { it.updateProperties(type, snapshot).asOutcome() }
     }
 
@@ -83,7 +83,7 @@ class TagWriteTransaction internal constructor() {
         val snapshot = copyProperties(properties)
         add(
             "mergeTagProperties($type)",
-            { NativeSessionAdapter.validatePropertiesInput(snapshot, it) }
+            { NativeSessionAdapter.validateTagPropertiesInput(type, snapshot, it) }
         ) { it.mergeProperties(type, snapshot).asOutcome() }
     }
 
@@ -94,6 +94,17 @@ class TagWriteTransaction internal constructor() {
             "removeTagProperties($type)",
             { NativeSessionAdapter.validatePropertyKeysInput(snapshot, it) }
         ) { it.removeProperties(type, snapshot).asOutcome() }
+    }
+
+    /** Replaces the raw ID3v1 genre byte without canonical-name conversion. */
+    fun setId3v1GenreNumber(genreNumber: Int) {
+        require(genreNumber in 0..255) {
+            "ID3v1 genre number must be between 0 and 255."
+        }
+        add("setId3v1GenreNumber($genreNumber)") {
+            it.setId3v1GenreNumber(genreNumber)
+            TagWriteTransactionOutcome()
+        }
     }
 
     /** Removes unsupported metadata identifiers from one concrete tag family. */

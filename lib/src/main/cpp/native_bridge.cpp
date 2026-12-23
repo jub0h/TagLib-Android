@@ -33,6 +33,7 @@
 #include "tbytevector.h"
 #include "tbytevectorlist.h"
 #include "mpeg/id3v1/id3v1tag.h"
+#include "mpeg/id3v1/id3v1genres.h"
 #include "mpeg/id3v2/id3v2tag.h"
 #include "ape/apetag.h"
 #include "ogg/xiphcomment.h"
@@ -1902,6 +1903,43 @@ public:
         }
     }
 
+    std::vector<jint> id3v1TagInfo() {
+        ensureOpen("id3v1TagInfo");
+        const std::vector<std::string> available = availableTagTypes();
+        if (std::find(available.begin(), available.end(), "ID3V1") == available.end()) {
+            return {};
+        }
+        TagLib::Tag *genericTag = tagForTypeIfPresent("ID3V1", "id3v1TagInfo");
+        auto *tag = dynamic_cast<TagLib::ID3v1::Tag *>(genericTag);
+        if (tag == nullptr) return {};
+        const jint trackNumber = static_cast<jint>(tag->track());
+        verifyStream("id3v1TagInfo");
+        return {trackNumber > 0 ? 1 : 0,
+                static_cast<jint>(tag->genreNumber()), trackNumber};
+    }
+
+    void setId3v1GenreNumber(jint genreNumber) {
+        ensureWritable("setId3v1GenreNumber");
+        if (genreNumber < 0 || genreNumber > 255) {
+            throw NativeFailure(kInvalidArgument, "setId3v1GenreNumber",
+                    "The ID3v1 genre number must be between 0 and 255.");
+        }
+        auto *tag = dynamic_cast<TagLib::ID3v1::Tag *>(
+                tagForType("ID3V1", false, "setId3v1GenreNumber"));
+        if (tag == nullptr) {
+            throw NativeFailure(kInvalidArgument, "setId3v1GenreNumber",
+                    "An ID3v1 tag must exist before its genre number can be changed.");
+        }
+        saved_ = false;
+        try {
+            tag->setGenreNumber(static_cast<unsigned int>(genreNumber));
+            verifyStream("setId3v1GenreNumber");
+        } catch (...) {
+            writeFailed_ = true;
+            throw;
+        }
+    }
+
     NativeTagFamilyRecord tagFamilySnapshot(
             const std::string &typeName,
             const char *operation
@@ -2026,6 +2064,35 @@ public:
         if ((mode == 1 && input.isEmpty()) || (mode == 3 && removeKeys.isEmpty())) {
             return TagLib::PropertyMap();
         }
+        auto *id3v1Tag = typeName == "ID3V1"
+                ? dynamic_cast<TagLib::ID3v1::Tag *>(tag) : nullptr;
+        const unsigned int originalId3v1Genre = id3v1Tag != nullptr
+                ? id3v1Tag->genreNumber() : 255U;
+        bool explicitlyChangesId3v1Genre = mode == 0;
+        if (id3v1Tag != nullptr && mode == 1) {
+            for (auto iterator = input.cbegin(); iterator != input.cend(); ++iterator) {
+                if (iterator->first.upper() == "GENRE") {
+                    explicitlyChangesId3v1Genre = true;
+                    break;
+                }
+            }
+        } else if (id3v1Tag != nullptr && mode == 2) {
+            for (auto iterator = input.cbegin(); iterator != input.cend(); ++iterator) {
+                if (iterator->first.upper() == "GENRE" && !iterator->second.isEmpty()) {
+                    explicitlyChangesId3v1Genre = true;
+                    break;
+                }
+            }
+        } else if (id3v1Tag != nullptr && mode == 3) {
+            for (const TagLib::String &key : removeKeys) {
+                if (key.upper() == "GENRE") {
+                    explicitlyChangesId3v1Genre = true;
+                    break;
+                }
+            }
+        }
+        const bool preserveId3v1Genre = id3v1Tag != nullptr
+                && !explicitlyChangesId3v1Genre;
         if (mode == 2) {
             bool hasValues = false;
             for (auto it = input.cbegin(); it != input.cend(); ++it) {
@@ -2051,9 +2118,15 @@ public:
             }
         }
         validatePropertyMap(updated, operation);
+        if (typeName == "ID3V1") {
+            validateId3v1PropertyMap(updated, operation);
+        }
         saved_ = false;
         try {
             TagLib::PropertyMap unhandled = tag->setProperties(updated);
+            if (preserveId3v1Genre) {
+                id3v1Tag->setGenreNumber(originalId3v1Genre);
+            }
             verifyStream(operation);
             return unhandled;
         } catch (...) {
@@ -2641,6 +2714,76 @@ public:
     }
 
 private:
+    static void validateId3v1PropertyMap(
+            const TagLib::PropertyMap &properties,
+            const char *operation
+    ) {
+        TagLib::PropertyMap normalized = properties;
+        normalized.removeEmpty();
+        for (auto iterator = normalized.cbegin(); iterator != normalized.cend(); ++iterator) {
+            if (iterator->second.isEmpty()) continue;
+            const TagLib::String key = iterator->first.upper();
+            const TagLib::String &value = iterator->second.front();
+
+            uint64_t maximumBytes = 0U;
+            if (key == "TITLE" || key == "ARTIST" || key == "ALBUM") {
+                maximumBytes = 30U;
+            } else if (key == "COMMENT") {
+                maximumBytes = 28U;
+            } else if (key == "DATE") {
+                maximumBytes = 4U;
+            } else if (key == "TRACKNUMBER") {
+                maximumBytes = 3U;
+            } else if (key == "GENRE") {
+                maximumBytes = 1U;
+            } else {
+                continue;
+            }
+
+            if (key == "DATE" || key == "TRACKNUMBER") {
+                const std::string numeric = value.to8Bit(true);
+                if (numeric.empty() || numeric.size() > maximumBytes
+                        || !std::all_of(numeric.begin(), numeric.end(), [](unsigned char c) {
+                            return c >= '0' && c <= '9';
+                        })) {
+                    throw NativeFailure(kInvalidArgument, operation,
+                            key.to8Bit(true) + " must contain only decimal digits within its ID3v1 field width.");
+                }
+                bool converted = false;
+                const int number = value.toInt(&converted);
+                const bool valid = key == "DATE"
+                        ? converted && number >= 0 && number <= 9999
+                        : converted && number >= 1 && number <= 255;
+                if (!valid) {
+                    throw NativeFailure(kInvalidArgument, operation,
+                            key.to8Bit(true) + (key == "DATE"
+                                    ? " must be between 0 and 9999."
+                                    : " must be between 1 and 255."));
+                }
+                continue;
+            }
+
+            if (key == "GENRE") {
+                if (TagLib::ID3v1::genreIndex(value) == 255) {
+                    throw NativeFailure(kInvalidArgument, operation,
+                            "ID3v1 GENRE must use a canonical, case-sensitive TagLib genre name; use the numeric genre API for raw values.");
+                }
+                continue;
+            }
+
+            if (!value.isLatin1()) {
+                throw NativeFailure(kInvalidArgument, operation,
+                        key.to8Bit(true) + " must be representable in ISO-8859-1.");
+            }
+            const uint64_t byteCount = static_cast<uint64_t>(
+                    value.data(TagLib::String::Latin1).size());
+            if (byteCount > maximumBytes) {
+                throw NativeFailure(kInvalidArgument, operation,
+                        key.to8Bit(true) + " exceeds its ID3v1 byte limit.");
+            }
+        }
+    }
+
     static uint64_t saturatedMetricSum(uint64_t left, uint64_t right) {
         return right > std::numeric_limits<uint64_t>::max() - left
                 ? std::numeric_limits<uint64_t>::max() : left + right;
@@ -5271,6 +5414,62 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeStripTag(
         session->stripTag(type);
     } catch (...) {
         throwCurrentException(environment, "stripTag");
+    }
+}
+
+extern "C" JNIEXPORT jintArray JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetId3v1TagInfo(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::vector<jint> values = session->id3v1TagInfo();
+        if (values.empty()) return nullptr;
+        jintArray result = environment->NewIntArray(static_cast<jsize>(values.size()));
+        if (result == nullptr || environment->ExceptionCheck()) return nullptr;
+        environment->SetIntArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+        return environment->ExceptionCheck() ? nullptr : result;
+    } catch (...) {
+        throwCurrentException(environment, "id3v1TagInfo");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeSetId3v1GenreNumber(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jint genreNumber
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        session->setId3v1GenreNumber(genreNumber);
+    } catch (...) {
+        throwCurrentException(environment, "setId3v1GenreNumber");
+    }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetId3v1Genres(
+        JNIEnv *environment, jclass bridgeClass
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        const TagLib::StringList genres = TagLib::ID3v1::genreList();
+        std::vector<std::string> values;
+        values.reserve(static_cast<size_t>(genres.size()));
+        for (const TagLib::String &genre : genres) {
+            values.push_back(genre.to8Bit(true));
+        }
+        return newStringArray(environment, values);
+    } catch (...) {
+        throwCurrentException(environment, "id3v1Genres");
+        return nullptr;
     }
 }
 

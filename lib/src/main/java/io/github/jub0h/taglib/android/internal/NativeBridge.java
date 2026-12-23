@@ -83,6 +83,14 @@ final class NativeBridge {
     static native void nativeStripTag(long handle, String typeName)
             throws NativeTagLibException;
 
+    static native int[] nativeGetId3v1TagInfo(long handle)
+            throws NativeTagLibException;
+
+    static native void nativeSetId3v1GenreNumber(long handle, int genreNumber)
+            throws NativeTagLibException;
+
+    static native String[] nativeGetId3v1Genres();
+
     static native NativeTagSnapshot nativeGetTagProperties(
             long handle, String typeName
     ) throws NativeTagLibException;

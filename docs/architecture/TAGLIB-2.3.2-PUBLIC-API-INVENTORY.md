@@ -943,6 +943,16 @@ The following sections enumerate the public class/struct declarations and public
 - `void setGenreNumber(unsigned int i);`
 - `static void setStringHandler(const StringHandler *handler);`
 
+### ID3v1 TagLib-Android binding (Phase 4.9.1)
+
+`TagSession.id3v1TagInfo()` returns null when the active format has no ID3v1 accessor or no current ID3v1 tag. For a present tag it reports `ID3V1_0` or `ID3V1_1` using TagLib 2.3.2's parser rule: the reserved penultimate comment byte is zero and the final track byte is non-zero. The model also reports the raw unsigned genre byte, parsed track number, the default `ISO_8859_1` text encoding, and source/write field-width information. This version is inferred from the state TagLib exposes; TagLib has no public ID3v1 version accessor.
+
+`TagSession.id3v1GenreNumber()` reads the raw 0..255 genre byte. `setId3v1GenreNumber()` writes that byte directly and requires an existing ID3v1 tag; it does not map through the canonical genre table. The raw setter is also available in `TagWriteTransaction`. `Id3v1Genres` obtains the canonical ordered list from `ID3v1::genreList()` at runtime. `nameOf()` returns null for values outside the list, and `indexOf()` is case-sensitive like `ID3v1::genreIndex()`.
+
+Family-scoped `setProperties`, `updateProperties`, and `mergeProperties` validate the values actually consumed by TagLib's `Tag::setProperties()`: TITLE/ARTIST/ALBUM are at most 30 Latin-1 bytes, COMMENT at most 28 bytes, DATE is 0..9999 in at most four decimal digits, TRACKNUMBER is 1..255, and GENRE must exactly match a canonical TagLib genre name. Extra values remain TagLib-unhandled rather than being treated as the field value. Kotlin preflight and native validation both enforce these constraints. Unrelated updates, merges and selective property removals preserve the raw genre byte, including values unknown to the canonical table; an explicit GENRE change/removal or full property replacement retains normal PropertyMap semantics. TagLib's `render()` always emits the 28-byte comment plus separator and track layout; therefore saving an ID3v1.0 source normalizes it to the ID3v1.1 layout. No global `StringHandler` override is installed because TagLib's handler is process-global.
+
+The ID3v1 adapter is available through TagLib accessors for MPEG, FLAC, APE, MPC, TrueAudio and WavPack. Existing `createTag(AudioTagType.ID3V1)` and `stripTag(AudioTagType.ID3V1)` remain the explicit creation/removal operations where the concrete file API supports them.
+
 ### `mpeg/id3v2/id3v2.h`
 
 **`enum Version` — `EXPOSE`.** Values: `v3 = 3`, `v4 = 4`. Map through Kotlin enums/value models; preserve unknown numeric/string values where forward compatibility requires it.
@@ -3276,9 +3286,9 @@ For each symbol, the evidence should be read in this order: (1) public declarati
 
 ### 6.1 Current public Kotlin surface
 
-The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` and `ArtworkFormatDetails` models, plus common picture mutation methods), `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets (including per-artwork MIME and description ceilings), exceptions and `PublishMode`. It provides a generic metadata contract, not typed public objects for every TagLib format class.
+The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` and `ArtworkFormatDetails` models, plus common picture mutation methods), the ID3v1-specific `Id3v1TagInfo` and `Id3v1Genres` models/utilities, `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets (including per-artwork MIME and description ceilings), exceptions and `PublishMode`. It provides a generic metadata contract plus the completed ID3v1-specific surface; it does not yet expose typed objects for every TagLib format class.
 
-Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `ArtworkFormatDetails.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
+Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `ArtworkFormatDetails.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `Id3v1TagInfo.kt`, `Id3v1Genres.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
 
 `TagSession.artworkFormatDetails()` returns the immutable `ArtworkFormatDetails`
 for the active native storage representation, including represented metadata
@@ -3297,6 +3307,9 @@ payload validation result.
 - `nativeGetAudioProperties`
 - `nativeGetFormatInfo`
 - `nativeGetTagSnapshot`
+- `nativeGetId3v1TagInfo`
+- `nativeSetId3v1GenreNumber`
+- `nativeGetId3v1Genres`
 - `nativeGetIoMetrics`
 - `nativeGetArtworkInfo`
 - `nativeGetArtwork`
@@ -3313,13 +3326,14 @@ payload validation result.
 - `nativePublishContentUri`
 - `nativeClose`
 
-The bridge currently transports session open/close, audio properties, format information, common tag snapshots, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. It does not declare typed JNI operations for ID3 frames, APE items, ASF attributes, FLAC metadata blocks, MP4 atoms/items/chapters, RIFF chunks, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
+The bridge currently transports session open/close, audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. It does not declare typed JNI operations for ID3v2 frames, APE items, ASF attributes, FLAC metadata blocks, MP4 atoms/items/chapters, RIFF chunks, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
 
 ### 6.3 Existing upstream symbols used by the native bridge
 
 - `TagLib::File` / `TagLib::Tag` common property operations: `properties()`, `setProperties()`, `removeUnsupportedProperties()`, `audioProperties()` and `save()`.
 - `TagLib::AudioProperties` common duration/bitrate/sample-rate/channel interface.
 - `TagLib::PropertyMap`, `String`, `StringList`, `Variant`, `ByteVector` and `List<VariantMap>` for detached common metadata and normalized complex properties.
+- `ID3v1::Tag::genreNumber()`, `setGenreNumber()`, `track()`, `genreList()`, and the default Latin-1 representation for the typed ID3v1 details and raw genre operations.
 - Concrete `File` parser classes for the 16 admitted formats in Section 5.1.
 - Selected `dynamic_cast` checks for MPEG, FLAC, APE, WAV, AIFF, DSF, TrueAudio, WavPack and MPC in format/capability reporting.
 - FLAC-specific preservation preflight and metadata inspection, including Xiph comments, FLAC pictures, BEXT and iXML payloads.
@@ -3332,7 +3346,7 @@ The bridge currently transports session open/close, audio properties, format inf
 | Common properties and multi-value maps | Implemented through `Tag`, `File` and `PropertyMap` | Generic read/write/remove-unsupported wrapper implemented |
 | Common audio properties | Implemented through `AudioProperties` and per-format `Properties` | Detached common snapshot implemented (duration, bitrate, sample rate, channels) |
 | Artwork | Multiple typed implementations plus normalized complex-property interface | Detached snapshots, format-level native representation details, and format-specific mutation dispatch for ID3v2 APIC plus the verified FLAC/Xiph/ASF/MP4 handlers; metadata limitations are reported by `ArtworkFormatDetails` |
-| ID3v1/ID3v2 typed frames | Public frame/tag APIs and source implementations | Generic APIC artwork adapter targets ID3v2 only; the general typed frame API remains unexposed |
+| ID3v1 and ID3v2 | Public tag/frame APIs and source implementations | ID3v1 version/details, Latin-1-safe field writes, raw genre byte, canonical genre table, and selective strip are exposed for six admitted parser families; ID3v2 typed frame API remains unexposed |
 | APE items / ASF attributes | Public typed item/attribute APIs and source implementations | Not exposed as typed Kotlin API |
 | FLAC blocks / pictures | Public typed metadata-block and picture APIs | Generic artwork read/write through normalized PICTURE properties; no full typed metadata-block API |
 | Ogg/Xiph comments | Public Xiph comment APIs | Common properties; no complete typed comment API |
@@ -3340,7 +3354,7 @@ The bridge currently transports session open/close, audio properties, format inf
 | RIFF/WAV/AIFF structures | Public file/tag/properties APIs and RIFF support | Generic WAV/AIFF parser and common properties; no full chunk API |
 | DSF | Public file/properties API and source implementation | Parser admitted; common properties only |
 | DSDIFF | Public file/properties/DIIN tag API and source implementation | Not admitted |
-| MPC, TTA, WavPack, Shorten | Public parser/properties APIs and source implementations | Parser admitted; generic surface only; Shorten writing unavailable upstream |
+| MPC, TTA, WavPack, Shorten | Public parser/properties APIs and source implementations | MPC/TTA/WavPack expose the completed ID3v1 details and validated mutation where their accessors exist; Shorten writing remains unavailable upstream |
 | Matroska / EBML | Public Matroska API plus private EBML implementation headers | Not admitted |
 | MOD / IT / S3M / XM | Public parser/tag/properties APIs and source implementations | Not admitted |
 | Low-level toolkit I/O | Public C++ toolkit interfaces | Internal checked descriptor stream is used; no public TagLib stream API |
