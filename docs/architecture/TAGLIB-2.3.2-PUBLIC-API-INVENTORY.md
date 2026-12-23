@@ -3435,3 +3435,14 @@ The bridge currently transports session open/close, audio properties, format inf
 - The existing `save()` overload remains unchanged and delegates to each format's default TagLib save operation.
 - Save preflight rejects tags declaring unsynchronisation, extended headers or footers because TagLib 2.3.2's ID3v2 renderer does not preserve those structures. It also rejects non-four-byte frame identifiers and frames marked with tag-alter-preservation because the renderer discards them. TagLib writes revision zero when rendering the header. The native save path also rejects a rendered ID3v2 body larger than the 28-bit synchsafe maximum before it can be synchronized or published.
 - ID3v2.4 to ID3v2.3 conversion is not guaranteed to preserve every frame: TagLib's downgrade implementation may discard frames unsupported by ID3v2.3.
+
+
+## Phase 4.9.4 — Typed ID3v2 frame models
+
+- Kotlin semantic models and binary codecs cover the public TagLib 2.3.2 ID3v2 frame families: text identification/user text, URL/user URL, comments, unsynchronized and synchronized lyrics, attached pictures, unique identifiers, popularimeters, private frames, general encapsulated objects, ownership, relative volume, event timing, chapters, table of contents, and podcast frames.
+- Unrecognized frame IDs and malformed known frame payloads remain available as `Id3v2TypedFrame.Opaque` with their complete TagLib-rendered representation.
+- `TagSession.id3v2TypedFrames()` decodes TagLib-rendered frame representations using the active tag's ID3v2.3 or ID3v2.4 version. Frame order and duplicates remain those of the generic frame snapshot API.
+- `addId3v2TypedFrame()` and `replaceId3v2TypedFrame()` encode semantic models and delegate to the phase 4.9.3 native mutation path. Encoded frames use zero frame flags; they do not preserve flags from a replaced frame.
+- `CHAP` and `CTOC` expose embedded frames recursively with explicit nesting and item budgets. Malformed nested structures fall back to an opaque frame rather than being partially reconstructed.
+- Opaque frame models and binary-bearing typed models retain defensive copies. Text and binary payloads are bounded by the session metadata/text budgets; APIC additionally uses configured artwork count, byte, MIME and description limits.
+- The Kotlin codec handles ID3v2.3 big-endian frame sizes and ID3v2.4 synchsafe frame sizes, and enforces the version-specific text encoding sets. It does not promise source-byte identity, unsynchronisation preservation, or retention of frame flags when encoding a new typed frame.

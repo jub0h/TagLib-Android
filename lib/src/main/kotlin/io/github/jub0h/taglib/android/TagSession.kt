@@ -169,6 +169,301 @@ class TagSession internal constructor(
         NativeSessionAdapter.id3v2Frames(handle)
     }
 
+    /**
+     * Returns detached semantic snapshots for supported ID3v2 frame types.
+     *
+     * All public ID3v2 frame families implemented by TagLib 2.3.2 are decoded
+     * into typed models where their binary structure is recognized. Malformed
+     * or unrecognized frames remain available as [Id3v2TypedFrame.Opaque].
+     */
+    @Throws(TagLibException::class)
+    fun id3v2TypedFrames(): List<Id3v2TypedFrame> = withNativeSession { handle ->
+        val info = NativeSessionAdapter.id3v2TagInfo(handle)
+            ?: return@withNativeSession emptyList()
+        val typedFrames = NativeSessionAdapter.id3v2Frames(handle).map { frame ->
+            io.github.jub0h.taglib.android.internal.Id3v2TypedFrameCodec.decode(
+                frame, info.majorVersion, resourceLimits
+            )
+        }
+        val totalCounter = intArrayOf(0)
+        typedFrames.forEach { validateTypedFrameLimits(it, totalCounter = totalCounter) }
+        val artworkSizes = typedFrames.flatMap { collectTypedArtworkSizes(it, 0) }
+        require(artworkSizes.size <= resourceLimits.maxArtworkCount) {
+            "The ID3v2 artwork count exceeds maxArtworkCount."
+        }
+        var artworkBytes = 0L
+        artworkSizes.forEach { size ->
+            require(size <= resourceLimits.maxArtworkBytes) {
+                "An ID3v2 picture exceeds maxArtworkBytes."
+            }
+            require(size <= resourceLimits.maxTotalArtworkBytes -
+                minOf(artworkBytes, resourceLimits.maxTotalArtworkBytes)) {
+                "The ID3v2 artwork exceeds maxTotalArtworkBytes."
+            }
+            artworkBytes += size
+        }
+        Collections.unmodifiableList(typedFrames)
+    }
+
+    /**
+     * Appends a typed ID3v2 frame. The typed model is encoded using the
+     * current tag version and then passed through the generic native mutation
+     * path, which performs TagLib parsing and resource-budget checks.
+     */
+    @Throws(TagLibException::class)
+    fun addId3v2TypedFrame(frame: Id3v2TypedFrame) {
+        withNativeSession { handle ->
+            val info = NativeSessionAdapter.id3v2TagInfo(handle)
+                ?: throw IllegalStateException("An existing ID3v2 tag is required.")
+            validateTypedFrameLimits(frame)
+            validateTypedArtworkBudget(
+                frame, NativeSessionAdapter.id3v2Frames(handle), info.majorVersion,
+                replacingIndex = null
+            )
+            val codec = io.github.jub0h.taglib.android.internal.Id3v2TypedFrameCodec
+            require(codec.estimatedFrameSize(frame, info.majorVersion) <= resourceLimits.maxMetadataBytes) {
+                "The encoded ID3v2 frame exceeds maxMetadataBytes."
+            }
+            val bytes = codec.encode(frame, info.majorVersion)
+            require(bytes.size.toLong() <= resourceLimits.maxMetadataBytes) {
+                "The encoded ID3v2 frame exceeds maxMetadataBytes."
+            }
+            NativeSessionAdapter.addId3v2Frame(handle, bytes, resourceLimits)
+        }
+    }
+
+    /**
+     * Replaces the frame at [index] with a typed frame while retaining its
+     * position. Encoding support matches [addId3v2TypedFrame].
+     */
+    @Throws(TagLibException::class)
+    fun replaceId3v2TypedFrame(index: Int, frame: Id3v2TypedFrame) {
+        require(index >= 0) { "Frame index must not be negative." }
+        withNativeSession { handle ->
+            val info = NativeSessionAdapter.id3v2TagInfo(handle)
+                ?: throw IllegalStateException("An existing ID3v2 tag is required.")
+            validateTypedFrameLimits(frame)
+            validateTypedArtworkBudget(
+                frame, NativeSessionAdapter.id3v2Frames(handle), info.majorVersion,
+                replacingIndex = index
+            )
+            val codec = io.github.jub0h.taglib.android.internal.Id3v2TypedFrameCodec
+            require(codec.estimatedFrameSize(frame, info.majorVersion) <= resourceLimits.maxMetadataBytes) {
+                "The encoded ID3v2 frame exceeds maxMetadataBytes."
+            }
+            val bytes = codec.encode(frame, info.majorVersion)
+            require(bytes.size.toLong() <= resourceLimits.maxMetadataBytes) {
+                "The encoded ID3v2 frame exceeds maxMetadataBytes."
+            }
+            NativeSessionAdapter.replaceId3v2Frame(handle, index, bytes, resourceLimits)
+        }
+    }
+
+    private fun validateTypedArtworkBudget(
+        frame: Id3v2TypedFrame,
+        existingFrames: List<Id3v2FrameInfo>,
+        majorVersion: Int,
+        replacingIndex: Int?
+    ) {
+        val incomingSizes = collectTypedArtworkSizes(frame, 0)
+        if (incomingSizes.isEmpty()) return
+        val retainedSizes = ArrayList<Long>()
+        existingFrames.filter { it.index != replacingIndex }.forEach { item ->
+            val decoded = io.github.jub0h.taglib.android.internal.Id3v2TypedFrameCodec
+                .decode(item, majorVersion, resourceLimits)
+            retainedSizes += collectTypedArtworkSizes(decoded, 0)
+        }
+        require(retainedSizes.size + incomingSizes.size <= resourceLimits.maxArtworkCount) {
+            "The ID3v2 artwork count exceeds maxArtworkCount."
+        }
+        require((retainedSizes + incomingSizes).all { it <= resourceLimits.maxArtworkBytes }) {
+            "An ID3v2 picture exceeds maxArtworkBytes."
+        }
+        val retainedBytes = retainedSizes.fold(0L) { total, size ->
+            require(size <= resourceLimits.maxTotalArtworkBytes -
+                minOf(total, resourceLimits.maxTotalArtworkBytes)) {
+                "The existing ID3v2 artwork exceeds maxTotalArtworkBytes."
+            }
+            total + size
+        }
+        val incomingBytes = incomingSizes.fold(0L) { total, size ->
+            require(size <= resourceLimits.maxTotalArtworkBytes -
+                minOf(total, resourceLimits.maxTotalArtworkBytes)) {
+                "The new ID3v2 artwork exceeds maxTotalArtworkBytes."
+            }
+            total + size
+        }
+        require(incomingBytes <= resourceLimits.maxTotalArtworkBytes - retainedBytes) {
+            "The ID3v2 artwork exceeds maxTotalArtworkBytes."
+        }
+    }
+
+    private fun collectTypedArtworkSizes(frame: Id3v2TypedFrame, depth: Int): List<Long> {
+        require(depth <= resourceLimits.containerLimits.maxContainerDepth) {
+            "The embedded frame tree exceeds maxContainerDepth."
+        }
+        return when (frame) {
+            is Id3v2TypedFrame.Picture -> listOf(frame.imageData.size.toLong())
+            is Id3v2TypedFrame.Opaque ->
+                if (frame.frameId == "APIC") listOf(frame.frameData.size.toLong()) else emptyList()
+            is Id3v2TypedFrame.Chapter ->
+                frame.embeddedFrames.flatMap { collectTypedArtworkSizes(it, depth + 1) }
+            is Id3v2TypedFrame.TableOfContents ->
+                frame.embeddedFrames.flatMap { collectTypedArtworkSizes(it, depth + 1) }
+            else -> emptyList()
+        }
+    }
+
+    private fun validateTypedFrameLimits(
+        frame: Id3v2TypedFrame,
+        depth: Int = 0,
+        totalCounter: IntArray = intArrayOf(0)
+    ) {
+        totalCounter[0]++
+        require(totalCounter[0] <= resourceLimits.containerLimits.maxTotalContainerItems) {
+            "The typed ID3v2 frame tree exceeds maxTotalContainerItems."
+        }
+        require(depth <= resourceLimits.containerLimits.maxContainerDepth) {
+            "The typed ID3v2 frame nesting exceeds maxContainerDepth."
+        }
+        when (frame) {
+            is Id3v2TypedFrame.Text -> {
+                require(frame.values.size <= resourceLimits.maxTextFields) {
+                    "The text frame exceeds maxTextFields."
+                }
+                frame.values.forEach { value ->
+                    require(value.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes) {
+                        "A text value exceeds maxTextFieldBytes."
+                    }
+                }
+                require((frame.description?.toByteArray(Charsets.UTF_8)?.size ?: 0)
+                    <= resourceLimits.maxTextFieldBytes) {
+                    "The text frame description exceeds maxTextFieldBytes."
+                }
+            }
+            is Id3v2TypedFrame.Url -> {
+                require(frame.url.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes &&
+                    (frame.description?.toByteArray(Charsets.UTF_8)?.size ?: 0) <= resourceLimits.maxTextFieldBytes) {
+                    "The URL frame exceeds maxTextFieldBytes."
+                }
+            }
+            is Id3v2TypedFrame.Comment -> {
+                require(frame.description.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes &&
+                    frame.text.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes) {
+                    "The comment exceeds maxTextFieldBytes."
+                }
+            }
+            is Id3v2TypedFrame.Lyrics -> {
+                require(frame.description.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes &&
+                    frame.text.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes) {
+                    "The lyrics frame exceeds maxTextFieldBytes."
+                }
+            }
+            is Id3v2TypedFrame.Picture -> {
+                require(frame.imageData.size.toLong() <= resourceLimits.maxArtworkBytes) {
+                    "The picture exceeds maxArtworkBytes."
+                }
+                require(frame.mimeType.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxArtworkMimeBytes) {
+                    "The picture MIME type exceeds maxArtworkMimeBytes."
+                }
+                require(frame.description.toByteArray(Charsets.UTF_8).size <=
+                    resourceLimits.maxArtworkDescriptionBytes) {
+                    "The picture description exceeds maxArtworkDescriptionBytes."
+                }
+            }
+            is Id3v2TypedFrame.SynchronizedLyrics -> {
+                require(frame.segments.size <= resourceLimits.maxTextFields) {
+                    "The synchronized lyrics exceed maxTextFields."
+                }
+                require(frame.description.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes &&
+                    frame.segments.all { it.text.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes }) {
+                    "The synchronized lyrics exceed maxTextFieldBytes."
+                }
+            }
+            is Id3v2TypedFrame.Identifier -> {
+                require(frame.owner.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes &&
+                    frame.identifier.size.toLong() <= resourceLimits.maxMetadataBytes) {
+                    "The unique identifier exceeds the configured metadata budget."
+                }
+            }
+            is Id3v2TypedFrame.Popularimeter -> {
+                require(frame.email.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes &&
+                    frame.counter.size.toLong() <= resourceLimits.maxMetadataBytes) {
+                    "The popularimeter exceeds the configured metadata budget."
+                }
+            }
+            is Id3v2TypedFrame.Private -> {
+                require(frame.owner.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes &&
+                    frame.data.size.toLong() <= resourceLimits.maxMetadataBytes) {
+                    "The private frame exceeds the configured metadata budget."
+                }
+            }
+            is Id3v2TypedFrame.EncapsulatedObject -> {
+                require(frame.mimeType.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxArtworkMimeBytes &&
+                    frame.fileName.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes &&
+                    frame.description.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes &&
+                    frame.objectData.size.toLong() <= resourceLimits.maxMetadataBytes) {
+                    "The encapsulated object exceeds the configured metadata budget."
+                }
+            }
+            is Id3v2TypedFrame.Ownership -> {
+                require(frame.price.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes &&
+                    frame.seller.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes) {
+                    "The ownership frame exceeds maxTextFieldBytes."
+                }
+            }
+            is Id3v2TypedFrame.RelativeVolume -> {
+                require(frame.identification.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes &&
+                    frame.channels.size <= resourceLimits.maxTextFields) {
+                    "The relative-volume frame exceeds the configured metadata budget."
+                }
+            }
+            is Id3v2TypedFrame.EventTiming -> {
+                require(frame.events.size <= resourceLimits.maxTextFields) {
+                    "The event-timing frame exceeds maxTextFields."
+                }
+            }
+            is Id3v2TypedFrame.Chapter -> {
+                require(frame.elementId.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes &&
+                    frame.embeddedFrames.size <= resourceLimits.containerLimits.maxContainerItemsPerLevel) {
+                    "The chapter frame exceeds the configured container budget."
+                }
+                require(frame.embeddedFrames.size <= resourceLimits.containerLimits.maxTotalContainerItems) {
+                    "The chapter frame exceeds maxTotalContainerItems."
+                }
+                frame.embeddedFrames.forEach { validateTypedFrameLimits(it, depth + 1, totalCounter) }
+            }
+            is Id3v2TypedFrame.TableOfContents -> {
+                require(frame.elementId.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes &&
+                    frame.childElementIds.size <= resourceLimits.containerLimits.maxContainerItemsPerLevel &&
+                    frame.embeddedFrames.size <= resourceLimits.containerLimits.maxContainerItemsPerLevel) {
+                    "The table-of-contents frame exceeds the configured container budget."
+                }
+                require(frame.childElementIds.size <=
+                    resourceLimits.containerLimits.maxTotalContainerItems - totalCounter[0]) {
+                    "The table-of-contents child list exceeds maxTotalContainerItems."
+                }
+                totalCounter[0] += frame.childElementIds.size
+                frame.childElementIds.forEach { child ->
+                    require(child.toByteArray(Charsets.UTF_8).size <= resourceLimits.maxTextFieldBytes) {
+                        "A table-of-contents child ID exceeds maxTextFieldBytes."
+                    }
+                }
+                frame.embeddedFrames.forEach { validateTypedFrameLimits(it, depth + 1, totalCounter) }
+            }
+            is Id3v2TypedFrame.Podcast -> {
+                require(frame.data.size.toLong() <= resourceLimits.maxMetadataBytes) {
+                    "The podcast frame exceeds maxMetadataBytes."
+                }
+            }
+            is Id3v2TypedFrame.Opaque -> {
+                require(frame.frameData.size.toLong() <= resourceLimits.maxMetadataBytes) {
+                    "The opaque frame exceeds maxMetadataBytes."
+                }
+            }
+        }
+    }
+
     /** Returns every frame with [frameId], preserving their relative order. */
     @Throws(TagLibException::class)
     fun id3v2Frames(frameId: String): List<Id3v2FrameInfo> {

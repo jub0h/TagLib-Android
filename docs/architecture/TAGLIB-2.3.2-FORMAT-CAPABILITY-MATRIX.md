@@ -395,3 +395,11 @@ The audit uses the supplied TagLib 2.3.2 source archive. Relevant upstream imple
 - Structural snapshots are available for present ID3v2 tags in MPEG, FLAC, WAV, AIFF, DSF and TrueAudio. AIFF continues to use the public `AIFF_TAG` family identifier; the structural accessor does not rename that family.
 - Explicit version-selectable ID3v2.3/2.4 save is available for MPEG, WAV, AIFF and DSF, matching the concrete TagLib 2.3.2 overloads. FLAC and TrueAudio retain their default save behavior and reject an explicit version request.
 - Save preflight rejects tag-level unsynchronisation, extended headers, footers, and frame identifiers whose byte length is not four, preventing known TagLib 2.3.2 renderer data loss.
+
+
+### Typed ID3v2 frame models (phase 4.9.4)
+
+- Typed semantic models are implemented in the Kotlin layer over the generic ID3v2 frame snapshot and mutation operations; no additional TagLib/JNI subclass binding is required.
+- Semantic coverage includes text identification/user text (`T***`, `TXXX`), URL/user URL (`W***`, `WXXX`), `COMM`, `USLT`, `SYLT`, `APIC`, `UFID`, `POPM`, `PRIV`, `GEOB`, `OWNE`, `RVA2`, `ETCO`, `CHAP`, `CTOC`, and `PCST`. Unrecognized or malformed frames remain opaque.
+- `CHAP` and `CTOC` embedded frames are represented recursively, bounded by configured container depth/item limits.
+- Typed encoding is restricted to existing ID3v2.3/2.4 tags and writes zero frame flags. Replacement therefore does not preserve the replaced frame's grouping, compression, encryption, unsynchronisation, data-length-indicator, or preservation flags. Generic phase 4.9.3 binary frame operations remain available when caller-supplied complete frame bytes are required.

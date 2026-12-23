@@ -385,3 +385,13 @@ TagLib patch and is not claimed by this phase.
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagFamilySnapshot.java` | Immutable Java DTO for one concrete tag-family snapshot. |
 | `lib/src/main/cpp/native_bridge.cpp` | Resolves concrete TagLib tag objects through format-specific accessors, performs family-scoped operations, and reports only verified selective-strip support. |
 | `docs/architecture/PHASE-4.7.3-TAGS-AND-TAG-UNIONS.md` | Documents the public API, TagLib 2.3.2 family matrix, TagUnion behavior, mutation semantics, and limitations. |
+
+
+## Typed ID3v2 frame API (Phase 4.9.4)
+
+| File | Responsibility |
+|---|---|
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v2TypedFrame.kt` | Public immutable semantic models for all TagLib 2.3.2 ID3v2 frame classes, including nested chapter/table-of-contents frames and opaque unknown frames. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/Id3v2TypedFrameCodec.kt` | Decodes and encodes typed ID3v2.3/2.4 frame representations, including nested frames and version-aware text encodings, without another JNI transport layer. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes typed frame snapshots, typed append and indexed typed replacement while reusing the generic frame mutation safeguards from phase 4.9.3. |
+| `docs/architecture/PHASE-4.9.4-TYPED-ID3V2-FRAMES.md` | Documents typed coverage, frame encoding rules, mutation behavior, resource budgets and preservation limitations. |
