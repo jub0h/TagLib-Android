@@ -3276,9 +3276,15 @@ For each symbol, the evidence should be read in this order: (1) public declarati
 
 ### 6.1 Current public Kotlin surface
 
-The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` model and common picture mutation methods), `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets, exceptions and `PublishMode`. It provides a generic metadata contract, not typed public objects for every TagLib format class.
+The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` and `ArtworkFormatDetails` models, plus common picture mutation methods), `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets, exceptions and `PublishMode`. It provides a generic metadata contract, not typed public objects for every TagLib format class.
 
-Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
+Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `ArtworkFormatDetails.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
+
+`TagSession.artworkFormatDetails()` returns the immutable `ArtworkFormatDetails`
+for the active native storage representation, including represented metadata
+fields, mutation availability, picture-count constraints where known, and
+format limitations. It is a format-level descriptor rather than a per-image
+payload validation result.
 
 ### 6.2 Current JNI operations
 
@@ -3317,7 +3323,7 @@ The bridge currently transports session open/close, audio properties, format inf
 - Concrete `File` parser classes for the 16 admitted formats in Section 5.1.
 - Selected `dynamic_cast` checks for MPEG, FLAC, APE, WAV, AIFF, DSF, TrueAudio, WavPack and MPC in format/capability reporting.
 - FLAC-specific preservation preflight and metadata inspection, including Xiph comments, FLAC pictures, BEXT and iXML payloads.
-- Generic normalized `PICTURE` complex properties for artwork extraction and mutation. The binding preserves complete normalized picture records during common add/replace/remove operations where the active format handler has verified collection semantics; it does not expose the full typed frame/item/block APIs that can produce artwork.
+- Format-specific artwork adapters for ID3v2 APIC, FLAC picture blocks, Xiph comment pictures, ASF WM/Picture attributes, and MP4 covr cover art. MPEG artwork is explicitly scoped to ID3v2 so ID3v1 and APE tag families are not modified. Other formats continue to use normalized `PICTURE` complex properties where available.
 
 ### 6.4 Current implementation status summary
 
@@ -3325,8 +3331,8 @@ The bridge currently transports session open/close, audio properties, format inf
 |---|---|---|
 | Common properties and multi-value maps | Implemented through `Tag`, `File` and `PropertyMap` | Generic read/write/remove-unsupported wrapper implemented |
 | Common audio properties | Implemented through `AudioProperties` and per-format `Properties` | Detached common snapshot implemented (duration, bitrate, sample rate, channels) |
-| Artwork | Multiple typed implementations plus normalized complex-property interface | Detached artwork snapshots and bytes plus generic add, replace, indexed remove, and remove-all operations implemented for verified format handlers; format-specific metadata limitations remain |
-| ID3v1/ID3v2 typed frames | Public frame/tag APIs and source implementations | Not exposed as typed Kotlin API |
+| Artwork | Multiple typed implementations plus normalized complex-property interface | Detached snapshots, format-level native representation details, and format-specific mutation dispatch for ID3v2 APIC plus the verified FLAC/Xiph/ASF/MP4 handlers; metadata limitations are reported by `ArtworkFormatDetails` |
+| ID3v1/ID3v2 typed frames | Public frame/tag APIs and source implementations | Generic APIC artwork adapter targets ID3v2 only; the general typed frame API remains unexposed |
 | APE items / ASF attributes | Public typed item/attribute APIs and source implementations | Not exposed as typed Kotlin API |
 | FLAC blocks / pictures | Public typed metadata-block and picture APIs | Generic artwork read/write through normalized PICTURE properties; no full typed metadata-block API |
 | Ogg/Xiph comments | Public Xiph comment APIs | Common properties; no complete typed comment API |

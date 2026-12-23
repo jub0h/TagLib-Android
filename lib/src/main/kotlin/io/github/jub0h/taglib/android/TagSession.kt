@@ -607,6 +607,16 @@ class TagSession internal constructor(
     }
 
     /**
+     * Returns the native artwork representation and the fields it can preserve
+     * for the detected format. This is a format-level descriptor, not a
+     * per-image validation result.
+     */
+    @Throws(TagLibException::class)
+    fun artworkFormatDetails(): ArtworkFormatDetails = withNativeSession { handle ->
+        ArtworkFormatDetails.forFormat(NativeSessionAdapter.formatInfo(handle).format)
+    }
+
+    /**
      * Returns a detached copy of one embedded picture's original bytes.
      *
      * The index is the position in [artwork]'s ordered snapshot. The session

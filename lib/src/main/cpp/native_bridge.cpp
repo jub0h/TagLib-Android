@@ -1238,6 +1238,7 @@ public:
 
     bool supportsArtworkMutation() const {
         switch (format_) {
+            case Format::MPEG: // The adapter writes only ID3v2 APIC frames.
             case Format::FLAC:
             case Format::OGG_OPUS:
             case Format::OGG_VORBIS:
@@ -1245,7 +1246,6 @@ public:
             case Format::MP4:
             case Format::ASF:
                 return true;
-            case Format::MPEG: // TagUnion reads one picture list but writes to every underlying tag family.
             case Format::OGG_FLAC: // Its specialized save path is not enabled for artwork writes.
             case Format::APE: // TagLib's APE mapping collapses arbitrary picture collections to two items.
             case Format::WAV:
@@ -1334,7 +1334,20 @@ public:
         taglib_android::ScopedContainerBudget containerScope(containerBudget_);
         verifyBudgetState(operation);
         ensureSupportedComplexKey(key, operation);
-        const TagLib::List<TagLib::VariantMap> values = file_->complexProperties(key);
+        TagLib::List<TagLib::VariantMap> values;
+        if (format_ == Format::MPEG && key.upper() == "PICTURE") {
+            // MPEG artwork is deliberately scoped to ID3v2 APIC frames. Going
+            // through TagUnion would merge families on read and fan writes out
+            // to every underlying tag family.
+            auto *mpegFile = dynamic_cast<TagLib::MPEG::File *>(file_.get());
+            TagLib::ID3v2::Tag *id3v2 = mpegFile == nullptr
+                    ? nullptr : mpegFile->ID3v2Tag(false);
+            if (id3v2 != nullptr) {
+                values = id3v2->complexProperties(key);
+            }
+        } else {
+            values = file_->complexProperties(key);
+        }
         verifyStream(operation);
         if (static_cast<uint64_t>(values.size()) > maxContainerItemsPerLevel()) {
             throw NativeFailure(kResourceLimit, operation,
@@ -1368,7 +1381,20 @@ public:
         }
         saved_ = false;
         try {
-            const bool applied = file_->setComplexProperties(key, values);
+            bool applied = false;
+            if (format_ == Format::MPEG && key.upper() == "PICTURE") {
+                // Create or update only ID3v2; preserve ID3v1 and APE tags.
+                auto *mpegFile = dynamic_cast<TagLib::MPEG::File *>(file_.get());
+                TagLib::ID3v2::Tag *id3v2 = mpegFile == nullptr
+                        ? nullptr : mpegFile->ID3v2Tag(!values.isEmpty());
+                // Removing artwork from a file without ID3v2 is a successful
+                // no-op; do not create an otherwise empty ID3v2 tag.
+                applied = id3v2 == nullptr
+                        ? values.isEmpty()
+                        : id3v2->setComplexProperties(key, values);
+            } else {
+                applied = file_->setComplexProperties(key, values);
+            }
             verifyStream("setComplexProperties");
             return applied;
         } catch (...) {
@@ -2353,7 +2379,7 @@ public:
         // TagLib's normalized complex-property API preserves format-specific
         // parsing while giving this bridge one consistent picture contract.
         const TagLib::List<TagLib::VariantMap> pictures =
-                file_->complexProperties("PICTURE");
+                complexProperties(TagLib::String("PICTURE"), operation);
         verifyStream(operation);
 
         if (static_cast<uint64_t>(pictures.size()) > maxArtworkCount_) {

@@ -15,6 +15,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `docs/architecture/PHASE-4.7.4-WRITE-MANAGEMENT.md` | Defines grouped Working Copy write execution, preflight validation, per-operation outcomes, save-once behavior, native-session invalidation, and the separation between save and publication. |
 | `docs/architecture/PHASE-4.8.1-ARTWORK-MODEL.md` | Defines the common artwork input model, picture-type normalization, defensive byte ownership, metadata validation, and the boundary between artwork models and later mutation phases. |
 | `docs/architecture/PHASE-4.8.2-ARTWORK-WRITE.md` | Defines generic PICTURE mutation, snapshot-preserving add/replace/remove operations, TagLib format limitations, resource checks, and capability reporting. |
+| `docs/architecture/PHASE-4.8.3-ARTWORK-ADAPTERS.md` | Defines the native artwork representations, the ID3v2-only MPEG APIC adapter, format-level artwork details, and metadata preservation limitations. |
 
 ## Root Configuration
 
@@ -55,6 +56,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the public exception hierarchy for source, parser, resource-limit, source-change, permission-recovery, publication-integrity, reason-coded publication, and cleanup failures. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioProperties.kt` | Defines the public immutable snapshot of common technical audio properties, including duration, bitrate, sample rate, and channel count. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Artwork.kt` | Defines public embedded-picture metadata, standardized picture categories, detached picture-byte snapshots, and conversion between the common input model and TagLib PICTURE records. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkFormatDetails.kt` | Describes the native artwork storage adapter selected for a format and the picture metadata fields that representation can preserve. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkInput.kt` | Defines validated immutable input metadata and defensively owned image bytes for artwork mutation; it does not perform image decoding. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, granular operation-capability, and tag-family identifiers, together with an immutable format snapshot that separates format support, session availability, and their effective intersection. Existing capability identifiers retain their original ordinals; unimplemented operations are never advertised. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Defines the common metadata read/write contract, including multi-value properties, explicit unsupported-data removal, and nullable convenience fields. |
