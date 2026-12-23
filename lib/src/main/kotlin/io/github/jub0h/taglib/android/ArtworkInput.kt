@@ -11,7 +11,7 @@ package io.github.jub0h.taglib.android
  * Empty byte arrays are intentionally accepted at this stage. Their operation
  * semantics are defined by the artwork mutation phase rather than this model.
  *
- * @property mimeType A syntactically valid `image/*` media type.
+ * @property mimeType A syntactically valid `image/<subtype>` media type.
  * @property description Optional picture description.
  * @property type Standardized picture category.
  * @property nativeType Optional original category string for [PictureType.UNKNOWN].
