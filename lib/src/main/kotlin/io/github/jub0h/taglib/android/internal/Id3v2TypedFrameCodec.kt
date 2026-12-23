@@ -12,6 +12,7 @@ import java.util.Collections
 
 internal object Id3v2TypedFrameCodec {
     private val latin1 = StandardCharsets.ISO_8859_1
+    private val utf8 = StandardCharsets.UTF_8
     private val utf16 = Charset.forName("UTF-16")
     private val utf16Be = Charset.forName("UTF-16BE")
 
@@ -210,7 +211,7 @@ internal object Id3v2TypedFrameCodec {
         require(majorVersion == 3 || majorVersion == 4) {
             "Typed ID3v2 frame writing requires an ID3v2.3 or ID3v2.4 tag."
         }
-        require(depth <= budget.maxDepth) { "ID3v2 embedded-frame nesting is too deep." }
+        require(depth <= MAX_NESTED_DEPTH) { "ID3v2 embedded-frame nesting is too deep." }
         val body = when (frame) {
             is Id3v2TypedFrame.Text -> {
                 requireValidEncoding(frame.encoding, majorVersion)
