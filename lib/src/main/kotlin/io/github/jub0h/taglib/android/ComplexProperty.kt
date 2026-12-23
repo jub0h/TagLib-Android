@@ -35,6 +35,7 @@ sealed interface ComplexValue {
     class BytesValue(bytes: ByteArray) : ComplexValue {
         private val content = bytes.copyOf()
         val value: ByteArray get() = content.copyOf()
+        internal val sizeBytes: Int get() = content.size
 
         override fun equals(other: Any?): Boolean =
             other is BytesValue && content.contentEquals(other.content)

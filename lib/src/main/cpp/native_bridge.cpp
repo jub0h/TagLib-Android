@@ -1202,6 +1202,12 @@ public:
             case Format::WAVPACK:
                 result.emplace_back("COMMON_TAG_WRITE");
                 result.emplace_back("EMBEDDED_PICTURES_READ");
+                if (supportsArtworkMutation()) {
+                    result.emplace_back("EMBEDDED_PICTURES_WRITE");
+                    result.emplace_back("EMBEDDED_PICTURES_CREATE");
+                    result.emplace_back("EMBEDDED_PICTURES_REPLACE");
+                    result.emplace_back("EMBEDDED_PICTURES_REMOVE");
+                }
                 break;
             case Format::SHORTEN:
                 // TagLib's Shorten tag is a read-only stub without picture support.
@@ -1220,8 +1226,38 @@ public:
         };
         if (hasWritableTagSession()) {
             result.emplace_back("COMMON_TAG_WRITE");
+            if (supportsArtworkMutation()) {
+                result.emplace_back("EMBEDDED_PICTURES_WRITE");
+                result.emplace_back("EMBEDDED_PICTURES_CREATE");
+                result.emplace_back("EMBEDDED_PICTURES_REPLACE");
+                result.emplace_back("EMBEDDED_PICTURES_REMOVE");
+            }
         }
         return result;
+    }
+
+    bool supportsArtworkMutation() const {
+        switch (format_) {
+            case Format::FLAC:
+            case Format::OGG_OPUS:
+            case Format::OGG_VORBIS:
+            case Format::OGG_SPEEX:
+            case Format::MP4:
+            case Format::ASF:
+                return true;
+            case Format::MPEG: // TagUnion reads one picture list but writes to every underlying tag family.
+            case Format::OGG_FLAC: // Its specialized save path is not enabled for artwork writes.
+            case Format::APE: // TagLib's APE mapping collapses arbitrary picture collections to two items.
+            case Format::WAV:
+            case Format::AIFF:
+            case Format::DSF:
+            case Format::MPC:
+            case Format::SHORTEN:
+            case Format::TRUEAUDIO:
+            case Format::WAVPACK:
+                return false;
+        }
+        return false;
     }
 
     bool hasWritableTagSession() const {
@@ -1306,6 +1342,9 @@ public:
                     "maxContainerItemsPerLevel", static_cast<jlong>(values.size()),
                     static_cast<jlong>(maxContainerItemsPerLevel()));
         }
+        if (key.upper() == "PICTURE") {
+            validateArtworkRecords(values, operation);
+        }
         return values;
     }
 
@@ -1323,6 +1362,9 @@ public:
                     "Complex-property records exceed maxContainerItemsPerLevel.", 0,
                     "maxContainerItemsPerLevel", static_cast<jlong>(values.size()),
                     static_cast<jlong>(maxContainerItemsPerLevel()));
+        }
+        if (key.upper() == "PICTURE") {
+            validateArtworkRecords(values, "setComplexProperties");
         }
         saved_ = false;
         try {
@@ -1407,6 +1449,43 @@ public:
         if (!changed) return TagLib::PropertyMap();
         validatePropertyMap(updated, "removeProperties");
         return applyProperties("removeProperties", updated);
+    }
+
+    void validateArtworkRecords(
+            const TagLib::List<TagLib::VariantMap> &pictures,
+            const char *operation
+    ) const {
+        if (static_cast<uint64_t>(pictures.size()) > maxArtworkCount_) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "Artwork records exceed maxArtworkCount.", 0,
+                    "maxArtworkCount", static_cast<jlong>(pictures.size()),
+                    static_cast<jlong>(maxArtworkCount_));
+        }
+        uint64_t totalBytes = 0U;
+        for (const TagLib::VariantMap &picture : pictures) {
+            bool valid = false;
+            const TagLib::ByteVector data = picture.value("data").toByteVector(&valid);
+            if (!valid) {
+                throw NativeFailure(kInvalidArgument, operation,
+                        "Every PICTURE record must contain binary data.");
+            }
+            const uint64_t size = static_cast<uint64_t>(data.size());
+            if (size > maxArtworkBytes_) {
+                throw NativeFailure(kResourceLimit, operation,
+                        "An artwork record exceeds maxArtworkBytes.", 0,
+                        "maxArtworkBytes", static_cast<jlong>(size),
+                        static_cast<jlong>(maxArtworkBytes_));
+            }
+            if (size > maxTotalArtworkBytes_ - std::min(totalBytes, maxTotalArtworkBytes_)) {
+                const uint64_t attempted = size > std::numeric_limits<uint64_t>::max() - totalBytes
+                        ? std::numeric_limits<uint64_t>::max() : totalBytes + size;
+                throw NativeFailure(kResourceLimit, operation,
+                        "Artwork records exceed maxTotalArtworkBytes.", 0,
+                        "maxTotalArtworkBytes", static_cast<jlong>(attempted),
+                        static_cast<jlong>(maxTotalArtworkBytes_));
+            }
+            totalBytes += size;
+        }
     }
 
     void ensureSupportedComplexKey(const TagLib::String &key, const char *operation) const {
@@ -1964,6 +2043,15 @@ public:
         if (tag == nullptr) return TagLib::List<TagLib::VariantMap>();
         const TagLib::List<TagLib::VariantMap> result = tag->complexProperties(key);
         verifyStream("tagComplexProperties");
+        if (static_cast<uint64_t>(result.size()) > maxContainerItemsPerLevel()) {
+            throw NativeFailure(kResourceLimit, "tagComplexProperties",
+                    "Tag-family complex-property records exceed maxContainerItemsPerLevel.", 0,
+                    "maxContainerItemsPerLevel", static_cast<jlong>(result.size()),
+                    static_cast<jlong>(maxContainerItemsPerLevel()));
+        }
+        if (key.upper() == "PICTURE") {
+            validateArtworkRecords(result, "tagComplexProperties");
+        }
         return result;
     }
 
@@ -1979,6 +2067,9 @@ public:
         ensureSupportedComplexKey(key, "setTagComplexProperties");
         TagLib::Tag *tag = tagForType(typeName, false, "setTagComplexProperties");
         validateComplexPropertiesSnapshot(values, *this, "setTagComplexProperties");
+        if (key.upper() == "PICTURE") {
+            validateArtworkRecords(values, "setTagComplexProperties");
+        }
         saved_ = false;
         try {
             const bool applied = tag->setComplexProperties(key, values);

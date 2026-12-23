@@ -7,6 +7,8 @@ import io.github.jub0h.taglib.android.AudioFormatInfo
 import io.github.jub0h.taglib.android.AudioProperties
 import io.github.jub0h.taglib.android.AudioTagType
 import io.github.jub0h.taglib.android.ArtworkInfo
+import io.github.jub0h.taglib.android.ArtworkInput
+import io.github.jub0h.taglib.android.toNativePictureType
 import io.github.jub0h.taglib.android.EmbeddedPicture
 import io.github.jub0h.taglib.android.ComplexValue
 import io.github.jub0h.taglib.android.OpenOptions
@@ -364,7 +366,7 @@ internal object NativeSessionAdapter {
             val native = NativeBridge.nativeGetComplexProperties(handle, key)
             val budget = ComplexValidationBudget(limits)
             budget.addItems(native.size, 1)
-            Collections.unmodifiableList(native.map { property ->
+            val snapshot = native.map { property ->
                 val values = LinkedHashMap<String, ComplexValue>(property.keys.size)
                 budget.addItems(property.keys.size, 2)
                 property.keys.indices.forEach { index ->
@@ -376,7 +378,11 @@ internal object NativeSessionAdapter {
                     values[mapKey] = fromNativeComplexValue(property.values[index], budget, 3)
                 }
                 Collections.unmodifiableMap(values)
-            })
+            }
+            if (key.equals("PICTURE", ignoreCase = true)) {
+                validateArtworkRecords(snapshot, limits)
+            }
+            Collections.unmodifiableList(snapshot)
         }
     }
 
@@ -402,12 +408,44 @@ internal object NativeSessionAdapter {
         validateTextEntries(keys, limits)
     }
 
+    internal fun validateArtworkInput(input: ArtworkInput, limits: ResourceLimits) {
+        require(input.sizeBytes <= limits.maxArtworkBytes) {
+            "Artwork data exceeds maxArtworkBytes."
+        }
+        require(input.sizeBytes <= limits.maxMetadataBytes) {
+            "Artwork data exceeds maxMetadataBytes."
+        }
+        val metadataOnly = mapOf(
+            "data" to ComplexValue.BytesValue(ByteArray(0)),
+            "mimeType" to ComplexValue.StringValue(input.mimeType),
+            "description" to ComplexValue.StringValue(input.description.orEmpty()),
+            "pictureType" to ComplexValue.StringValue(input.nativeType ?: input.type.toNativePictureType()),
+            "width" to ComplexValue.IntValue(input.width ?: 0),
+            "height" to ComplexValue.IntValue(input.height ?: 0),
+            "colorDepth" to ComplexValue.IntValue(input.colorDepth ?: 0),
+            "numColors" to ComplexValue.IntValue(input.numberOfColors ?: 0)
+        )
+        validateComplexPropertiesInput("PICTURE", listOf(metadataOnly), limits)
+        val metadataBytes = metadataOnly.entries.sumOf { (key, value) ->
+            val keyBytes = key.toByteArray(Charsets.UTF_8).size.toLong()
+            val valueBytes = (value as? ComplexValue.StringValue)
+                ?.value?.toByteArray(Charsets.UTF_8)?.size?.toLong() ?: 0L
+            keyBytes + valueBytes
+        }
+        require(input.sizeBytes <= limits.maxMetadataBytes - metadataBytes) {
+            "Artwork input and metadata exceed maxMetadataBytes."
+        }
+    }
+
     internal fun validateComplexPropertiesInput(
         key: String,
         values: List<Map<String, ComplexValue>>,
         limits: ResourceLimits
     ) {
         validateComplexKey(key, limits)
+        if (key.equals("PICTURE", ignoreCase = true)) {
+            validateArtworkRecords(values, limits)
+        }
         val budget = ComplexValidationBudget(limits)
         budget.addItems(values.size, 1)
         values.forEach { property ->
@@ -422,13 +460,35 @@ internal object NativeSessionAdapter {
         }
     }
 
+    private fun validateArtworkRecords(
+        values: List<Map<String, ComplexValue>>,
+        limits: ResourceLimits
+    ) {
+        require(values.size <= limits.maxArtworkCount) {
+            "Artwork records exceed maxArtworkCount."
+        }
+        var totalArtworkBytes = 0L
+        values.forEach { record ->
+            val data = record["data"] as? ComplexValue.BytesValue
+                ?: throw IllegalArgumentException("Every PICTURE record must contain binary data.")
+            val size = data.sizeBytes.toLong()
+            require(size <= limits.maxArtworkBytes) {
+                "An artwork record exceeds maxArtworkBytes."
+            }
+            require(size <= limits.maxTotalArtworkBytes - totalArtworkBytes) {
+                "Artwork records exceed maxTotalArtworkBytes."
+            }
+            totalArtworkBytes += size
+        }
+    }
+
     fun setComplexProperties(
         handle: Long,
         key: String,
         values: List<Map<String, ComplexValue>>,
         limits: ResourceLimits
     ): Boolean {
-        validateComplexKey(key, limits)
+        validateComplexPropertiesInput(key, values, limits)
         val budget = ComplexValidationBudget(limits)
         budget.addItems(values.size, 1)
         val snapshot = values.map { property ->
@@ -465,7 +525,7 @@ internal object NativeSessionAdapter {
             val native = NativeBridge.nativeGetTagComplexProperties(handle, type.name, key)
             val budget = ComplexValidationBudget(limits)
             budget.addItems(native.size, 1)
-            Collections.unmodifiableList(native.map { property ->
+            val snapshot = native.map { property ->
                 val values = LinkedHashMap<String, ComplexValue>(property.keys.size)
                 budget.addItems(property.keys.size, 2)
                 property.keys.indices.forEach { index ->
@@ -477,7 +537,11 @@ internal object NativeSessionAdapter {
                     values[mapKey] = fromNativeComplexValue(property.values[index], budget, 3)
                 }
                 Collections.unmodifiableMap(values)
-            })
+            }
+            if (key.equals("PICTURE", ignoreCase = true)) {
+                validateArtworkRecords(snapshot, limits)
+            }
+            Collections.unmodifiableList(snapshot)
         }
     }
 
@@ -485,7 +549,7 @@ internal object NativeSessionAdapter {
         handle: Long, type: AudioTagType, key: String,
         values: List<Map<String, ComplexValue>>, limits: ResourceLimits
     ): Boolean {
-        validateComplexKey(key, limits)
+        validateComplexPropertiesInput(key, values, limits)
         val budget = ComplexValidationBudget(limits)
         budget.addItems(values.size, 1)
         val snapshot = values.map { property ->

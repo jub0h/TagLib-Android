@@ -3276,7 +3276,7 @@ For each symbol, the evidence should be read in this order: (1) public declarati
 
 ### 6.1 Current public Kotlin surface
 
-The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` model), `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets, exceptions and `PublishMode`. It provides a generic metadata contract, not typed public objects for every TagLib format class.
+The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` model and common picture mutation methods), `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets, exceptions and `PublishMode`. It provides a generic metadata contract, not typed public objects for every TagLib format class.
 
 Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
 
@@ -3294,6 +3294,12 @@ Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, 
 - `nativeGetIoMetrics`
 - `nativeGetArtworkInfo`
 - `nativeGetArtwork`
+- `nativeGetComplexPropertyKeys`
+- `nativeGetComplexProperties`
+- `nativeSetComplexProperties`
+- `nativeGetTagComplexPropertyKeys`
+- `nativeGetTagComplexProperties`
+- `nativeSetTagComplexProperties`
 - `nativeSetProperties`
 - `nativeRemoveUnsupportedProperties`
 - `nativeSave`
@@ -3301,7 +3307,7 @@ Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, 
 - `nativePublishContentUri`
 - `nativeClose`
 
-The bridge currently transports session open/close, audio properties, format information, common tag snapshots, I/O metrics, artwork metadata/bytes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. It does not declare typed JNI operations for ID3 frames, APE items, ASF attributes, FLAC metadata blocks, MP4 atoms/items/chapters, RIFF chunks, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
+The bridge currently transports session open/close, audio properties, format information, common tag snapshots, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. It does not declare typed JNI operations for ID3 frames, APE items, ASF attributes, FLAC metadata blocks, MP4 atoms/items/chapters, RIFF chunks, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
 
 ### 6.3 Existing upstream symbols used by the native bridge
 
@@ -3311,7 +3317,7 @@ The bridge currently transports session open/close, audio properties, format inf
 - Concrete `File` parser classes for the 16 admitted formats in Section 5.1.
 - Selected `dynamic_cast` checks for MPEG, FLAC, APE, WAV, AIFF, DSF, TrueAudio, WavPack and MPC in format/capability reporting.
 - FLAC-specific preservation preflight and metadata inspection, including Xiph comments, FLAC pictures, BEXT and iXML payloads.
-- Generic normalized `PICTURE` complex properties for current artwork extraction. The current binding does not expose the full typed frame/item/block APIs that can produce artwork.
+- Generic normalized `PICTURE` complex properties for artwork extraction and mutation. The binding preserves complete normalized picture records during common add/replace/remove operations where the active format handler has verified collection semantics; it does not expose the full typed frame/item/block APIs that can produce artwork.
 
 ### 6.4 Current implementation status summary
 
@@ -3319,10 +3325,10 @@ The bridge currently transports session open/close, audio properties, format inf
 |---|---|---|
 | Common properties and multi-value maps | Implemented through `Tag`, `File` and `PropertyMap` | Generic read/write/remove-unsupported wrapper implemented |
 | Common audio properties | Implemented through `AudioProperties` and per-format `Properties` | Detached common snapshot implemented (duration, bitrate, sample rate, channels) |
-| Artwork | Multiple typed implementations plus normalized complex-property interface | Read-only detached artwork snapshots and bytes implemented; validated immutable `ArtworkInput` model added for later mutation phases, with no write operation exposed yet |
+| Artwork | Multiple typed implementations plus normalized complex-property interface | Detached artwork snapshots and bytes plus generic add, replace, indexed remove, and remove-all operations implemented for verified format handlers; format-specific metadata limitations remain |
 | ID3v1/ID3v2 typed frames | Public frame/tag APIs and source implementations | Not exposed as typed Kotlin API |
 | APE items / ASF attributes | Public typed item/attribute APIs and source implementations | Not exposed as typed Kotlin API |
-| FLAC blocks / pictures | Public typed metadata-block and picture APIs | Limited preservation preflight and generic artwork extraction; not full typed API |
+| FLAC blocks / pictures | Public typed metadata-block and picture APIs | Generic artwork read/write through normalized PICTURE properties; no full typed metadata-block API |
 | Ogg/Xiph comments | Public Xiph comment APIs | Common properties; no complete typed comment API |
 | MP4 items, atoms, cover art, chapters | Public typed APIs and source implementations | Generic properties/artwork only; no typed items/atoms/chapters |
 | RIFF/WAV/AIFF structures | Public file/tag/properties APIs and RIFF support | Generic WAV/AIFF parser and common properties; no full chunk API |

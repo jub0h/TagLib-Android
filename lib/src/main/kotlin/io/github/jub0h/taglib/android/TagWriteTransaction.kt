@@ -148,6 +148,39 @@ class TagWriteTransaction internal constructor() {
         }
     }
 
+    /** Adds an embedded picture and preserves pictures already present. */
+    fun addArtwork(input: ArtworkInput) = add(
+        "addArtwork",
+        { NativeSessionAdapter.validateArtworkInput(input, it) }
+    ) { if (it.addArtwork(input)) TagWriteTransactionOutcome() else notAppliedArtwork() }
+
+    /** Replaces the picture at its current snapshot index. */
+    fun replaceArtwork(index: Int, input: ArtworkInput) {
+        require(index >= 0) { "Artwork index must not be negative." }
+        add(
+            "replaceArtwork($index)",
+            { NativeSessionAdapter.validateArtworkInput(input, it) }
+        ) { if (it.replaceArtwork(index, input)) TagWriteTransactionOutcome() else notAppliedArtwork() }
+    }
+
+    /** Removes the picture at its current snapshot index. */
+    fun removeArtwork(index: Int) {
+        require(index >= 0) { "Artwork index must not be negative." }
+        add("removeArtwork($index)") {
+            if (it.removeArtwork(index)) TagWriteTransactionOutcome() else notAppliedArtwork()
+        }
+    }
+
+    /** Removes all embedded pictures. */
+    fun removeAllArtwork() = add("removeAllArtwork") {
+        if (it.removeAllArtwork()) TagWriteTransactionOutcome() else notAppliedArtwork()
+    }
+
+    private fun notAppliedArtwork() = TagWriteTransactionOutcome(
+        TagWriteOperationStatus.NOT_APPLIED,
+        "TagLib declined the artwork update."
+    )
+
     /** Creates an in-memory tag object for the selected family. */
     fun createTag(type: AudioTagType) = add("createTag($type)") {
         it.createTag(type)

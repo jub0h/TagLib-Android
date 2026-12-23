@@ -623,6 +623,66 @@ class TagSession internal constructor(
     }
 
     /**
+     * Adds an embedded picture while preserving the current picture snapshot.
+     * Returns false if the active format/session does not support artwork
+     * mutation or TagLib declines the complete picture collection.
+     */
+    @Throws(TagLibException::class)
+    fun addArtwork(input: ArtworkInput): Boolean {
+        NativeSessionAdapter.validateArtworkInput(input, resourceLimits)
+        return mutateArtwork { records -> records.add(input.toComplexProperty()) }
+    }
+
+    /**
+     * Replaces one picture at its current snapshot index.
+     * Returns false if artwork mutation is unsupported or TagLib declines the collection.
+     */
+    @Throws(TagLibException::class)
+    fun replaceArtwork(index: Int, input: ArtworkInput): Boolean {
+        require(index >= 0) { "Artwork index must not be negative." }
+        NativeSessionAdapter.validateArtworkInput(input, resourceLimits)
+        return mutateArtwork { records ->
+            require(index < records.size) { "No embedded picture exists at index $index." }
+            records[index] = input.toComplexProperty()
+        }
+    }
+
+    /**
+     * Removes one picture at its current snapshot index.
+     * Returns false if artwork mutation is unsupported or TagLib declines the collection.
+     */
+    @Throws(TagLibException::class)
+    fun removeArtwork(index: Int): Boolean {
+        require(index >= 0) { "Artwork index must not be negative." }
+        return mutateArtwork { records ->
+            require(index < records.size) { "No embedded picture exists at index $index." }
+            records.removeAt(index)
+        }
+    }
+
+    /**
+     * Removes every embedded picture from the current file.
+     * Returns false if artwork mutation is unsupported or TagLib declines the empty collection.
+     */
+    @Throws(TagLibException::class)
+    fun removeAllArtwork(): Boolean = mutateArtwork { records -> records.clear() }
+
+    private inline fun mutateArtwork(
+        mutation: (MutableList<Map<String, ComplexValue>>) -> Unit
+    ): Boolean = synchronized(lock) {
+        check(!closed) { "The TagLib session is already closed." }
+        val handle = nativeHandle
+        if (AudioCapability.EMBEDDED_PICTURES_WRITE !in NativeSessionAdapter.formatInfo(handle).capabilities) {
+            return@synchronized false
+        }
+        val records = ArrayList(
+            NativeSessionAdapter.complexProperties(handle, "PICTURE", resourceLimits)
+        )
+        mutation(records)
+        NativeSessionAdapter.setComplexProperties(handle, "PICTURE", records, resourceLimits)
+    }
+
+    /**
      * Returns identifiers for metadata that TagLib could not map to common
      * textual properties.
      */

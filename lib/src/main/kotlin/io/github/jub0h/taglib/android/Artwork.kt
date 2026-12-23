@@ -100,3 +100,43 @@ class EmbeddedPicture internal constructor(
     val sizeBytes: Long
         get() = content.size.toLong()
 }
+
+/** Converts the common input model to TagLib's normalized PICTURE record. */
+internal fun ArtworkInput.toComplexProperty(): Map<String, ComplexValue> {
+    val nativePictureType = nativeType ?: type.toNativePictureType()
+    return linkedMapOf(
+        "data" to ComplexValue.BytesValue(data),
+        "mimeType" to ComplexValue.StringValue(mimeType.lowercase(java.util.Locale.ROOT)),
+        "description" to ComplexValue.StringValue(description.orEmpty()),
+        "pictureType" to ComplexValue.StringValue(nativePictureType),
+        "width" to ComplexValue.IntValue(width ?: 0),
+        "height" to ComplexValue.IntValue(height ?: 0),
+        "colorDepth" to ComplexValue.IntValue(colorDepth ?: 0),
+        "numColors" to ComplexValue.IntValue(numberOfColors ?: 0)
+    )
+}
+
+internal fun PictureType.toNativePictureType(): String = when (this) {
+    PictureType.OTHER -> "Other"
+    PictureType.FILE_ICON -> "File Icon"
+    PictureType.OTHER_FILE_ICON -> "Other File Icon"
+    PictureType.FRONT_COVER -> "Front Cover"
+    PictureType.BACK_COVER -> "Back Cover"
+    PictureType.LEAFLET -> "Leaflet Page"
+    PictureType.MEDIA -> "Media"
+    PictureType.LEAD_ARTIST -> "Lead Artist"
+    PictureType.ARTIST -> "Artist"
+    PictureType.CONDUCTOR -> "Conductor"
+    PictureType.BAND -> "Band"
+    PictureType.COMPOSER -> "Composer"
+    PictureType.LYRICIST -> "Lyricist"
+    PictureType.RECORDING_LOCATION -> "Recording Location"
+    PictureType.DURING_RECORDING -> "During Recording"
+    PictureType.DURING_PERFORMANCE -> "During Performance"
+    PictureType.VIDEO_CAPTURE -> "Movie Screen Capture"
+    PictureType.BRIGHT_COLORED_FISH -> "Coloured Fish"
+    PictureType.ILLUSTRATION -> "Illustration"
+    PictureType.BAND_LOGO -> "Band Logo"
+    PictureType.PUBLISHER_LOGO -> "Publisher Logo"
+    PictureType.UNKNOWN -> "Other"
+}
