@@ -150,6 +150,15 @@ class TagSession internal constructor(
         }
     }
 
+    /**
+     * Returns a detached ID3v2 structural snapshot, or null when no ID3v2 tag
+     * is present. Frame identifiers retain TagLib's parsed order and duplicates.
+     */
+    @Throws(TagLibException::class)
+    fun id3v2TagInfo(): Id3v2TagInfo? = withNativeSession { handle ->
+        NativeSessionAdapter.id3v2TagInfo(handle)
+    }
+
     /** Returns the raw unsigned ID3v1 genre byte, or null when no ID3v1 tag exists. */
     @Throws(TagLibException::class)
     fun id3v1GenreNumber(): Int? = id3v1TagInfo()?.genreNumber
@@ -446,6 +455,18 @@ class TagSession internal constructor(
     @Throws(TagLibException::class)
     fun save() {
         withNativeSession(NativeSessionAdapter::save)
+    }
+
+    /**
+     * Saves using an explicit ID3v2 version on formats whose TagLib 2.3.2
+     * adapter exposes a versioned save operation. MPEG, WAV, AIFF and DSF are
+     * supported; other formats reject this overload rather than silently
+     * ignoring the requested version. The original destination is not changed
+     * until [publish] is called.
+     */
+    @Throws(TagLibException::class)
+    fun save(version: Id3v2WriteVersion) {
+        withNativeSession { handle -> NativeSessionAdapter.save(handle, version) }
     }
 
     /**

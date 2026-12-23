@@ -3425,3 +3425,13 @@ The bridge currently transports session open/close, audio properties, format inf
 - Known Shorten and Ogg FLAC limitations are recorded.
 - Follow-up phases are traceable to the relevant API families.
 - `docs/architecture/FILES.md` registers this inventory and reflects the current phase status relevant to the roadmap.
+
+
+## Phase 4.9.2 — ID3v2 tag structure
+
+- `Id3v2TagInfo` exposes the parsed major/revision version, TagLib-supported header indicators, extended-header size when available, declared and complete tag sizes, derived padding when internally consistent, and frame identifiers in parsed order.
+- `TagSession.id3v2TagInfo()` returns `null` when the current source has no ID3v2 tag. The frame identifier list is detached and immutable; duplicate identifiers and their order are preserved.
+- `Id3v2WriteVersion` and `TagSession.save(version)` request ID3v2.3 or ID3v2.4 serialization. TagLib 2.3.2 exposes versioned save overloads for MPEG, WAV, AIFF and DSF. Other admitted formats reject the overload rather than ignore the requested version.
+- The existing `save()` overload remains unchanged and delegates to each format's default TagLib save operation.
+- Save preflight rejects tags declaring unsynchronisation, extended headers or footers because TagLib 2.3.2's ID3v2 renderer does not preserve those structures. It also rejects non-four-byte frame identifiers and frames marked with tag-alter-preservation because the renderer discards them. TagLib writes revision zero when rendering the header. The native save path also rejects a rendered ID3v2 body larger than the 28-bit synchsafe maximum before it can be synchronized or published.
+- ID3v2.4 to ID3v2.3 conversion is not guaranteed to preserve every frame: TagLib's downgrade implementation may discard frames unsupported by ID3v2.3.

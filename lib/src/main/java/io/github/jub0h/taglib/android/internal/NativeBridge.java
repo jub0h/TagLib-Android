@@ -86,6 +86,9 @@ final class NativeBridge {
     static native int[] nativeGetId3v1TagInfo(long handle)
             throws NativeTagLibException;
 
+    static native NativeId3v2Info nativeGetId3v2TagInfo(long handle)
+            throws NativeTagLibException;
+
     static native void nativeSetId3v1GenreNumber(long handle, int genreNumber)
             throws NativeTagLibException;
 
@@ -188,7 +191,8 @@ final class NativeBridge {
     ) throws NativeTagLibException;
 
     static native void nativeSave(
-            long handle
+            long handle,
+            int id3v2Version
     ) throws NativeTagLibException;
 
     static native void nativeInvalidateWriteState(

@@ -17,6 +17,10 @@
     *;
 }
 
+-keep class io.github.jub0h.taglib.android.internal.NativeId3v2Info {
+    *;
+}
+
 -keep class io.github.jub0h.taglib.android.internal.NativeTagSnapshot {
     *;
 }

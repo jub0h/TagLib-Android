@@ -7,6 +7,8 @@ import io.github.jub0h.taglib.android.AudioFormatInfo
 import io.github.jub0h.taglib.android.AudioProperties
 import io.github.jub0h.taglib.android.AudioTagType
 import io.github.jub0h.taglib.android.Id3v1Genres
+import io.github.jub0h.taglib.android.Id3v2TagInfo
+import io.github.jub0h.taglib.android.Id3v2WriteVersion
 import io.github.jub0h.taglib.android.ArtworkInfo
 import io.github.jub0h.taglib.android.ArtworkInput
 import io.github.jub0h.taglib.android.toNativePictureType
@@ -182,6 +184,26 @@ internal object NativeSessionAdapter {
 
     fun id3v1TagInfo(handle: Long): IntArray? = translate {
         NativeBridge.nativeGetId3v1TagInfo(handle)
+    }
+
+    fun id3v2TagInfo(handle: Long): Id3v2TagInfo? = translate {
+        NativeBridge.nativeGetId3v2TagInfo(handle)?.let { native ->
+            Id3v2TagInfo(
+                majorVersion = native.majorVersion,
+                revisionNumber = native.revisionNumber,
+                unsynchronisation = native.unsynchronisation,
+                hasExtendedHeader = native.hasExtendedHeader,
+                extendedHeaderSizeBytes = native.extendedHeaderSizeBytes
+                    .takeIf { native.hasExtendedHeader && it >= 0 }
+                    ?.toLong(),
+                experimentalIndicator = native.experimentalIndicator,
+                footerPresent = native.footerPresent,
+                tagSizeBytes = native.tagSizeBytes,
+                completeTagSizeBytes = native.completeTagSizeBytes,
+                paddingBytes = native.paddingBytes.takeIf { it >= 0 },
+                frameIds = native.frameIdsInOrder.toList()
+            )
+        }
     }
 
     fun setId3v1GenreNumber(handle: Long, genreNumber: Int) {
@@ -974,7 +996,15 @@ internal object NativeSessionAdapter {
     }
 
     fun save(handle: Long) {
-        translate { NativeBridge.nativeSave(handle) }
+        translate { NativeBridge.nativeSave(handle, 0) }
+    }
+
+    fun save(handle: Long, version: Id3v2WriteVersion) {
+        val nativeVersion = when (version) {
+            Id3v2WriteVersion.V2_3 -> 3
+            Id3v2WriteVersion.V2_4 -> 4
+        }
+        translate { NativeBridge.nativeSave(handle, nativeVersion) }
     }
 
     fun invalidateWriteState(handle: Long) {

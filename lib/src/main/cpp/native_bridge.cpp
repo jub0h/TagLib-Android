@@ -35,6 +35,9 @@
 #include "mpeg/id3v1/id3v1tag.h"
 #include "mpeg/id3v1/id3v1genres.h"
 #include "mpeg/id3v2/id3v2tag.h"
+#include "mpeg/id3v2/id3v2header.h"
+#include "mpeg/id3v2/id3v2extendedheader.h"
+#include "mpeg/id3v2/id3v2frame.h"
 #include "ape/apetag.h"
 #include "ogg/xiphcomment.h"
 #include "mp4/mp4tag.h"
@@ -964,6 +967,20 @@ struct NativeWriteSnapshot {
     std::vector<std::vector<std::string>> values;
 };
 
+struct NativeId3v2Info {
+    jint majorVersion = 0;
+    jint revisionNumber = 0;
+    bool unsynchronisation = false;
+    bool hasExtendedHeader = false;
+    jint extendedHeaderSizeBytes = -1;
+    bool experimentalIndicator = false;
+    bool footerPresent = false;
+    jlong tagSizeBytes = 0;
+    jlong completeTagSizeBytes = 0;
+    jlong paddingBytes = -1;
+    std::vector<std::string> frameIdsInOrder;
+};
+
 struct NativeArtworkRecord {
     TagLib::ByteVector data;
     uint64_t sizeBytes = 0U;
@@ -1743,7 +1760,7 @@ public:
         }
     }
 
-    void saveAndVerify();
+    void saveAndVerify(jint requestedId3v2Version = 0);
     jint publishLocal(int directoryDescriptor, const std::string &destinationName,
                       const std::string &temporaryName,
                       const std::shared_ptr<std::mutex> &resourceMutex);
@@ -1916,6 +1933,120 @@ public:
         verifyStream("id3v1TagInfo");
         return {trackNumber > 0 ? 1 : 0,
                 static_cast<jint>(tag->genreNumber()), trackNumber};
+    }
+
+    TagLib::ID3v2::Tag *id3v2TagIfPresent() const {
+        switch (format_) {
+            case Format::MPEG: {
+                auto *file = dynamic_cast<TagLib::MPEG::File *>(file_.get());
+                return file == nullptr ? nullptr : file->ID3v2Tag(false);
+            }
+            case Format::FLAC: {
+                auto *file = dynamic_cast<TagLib::FLAC::File *>(file_.get());
+                return file == nullptr ? nullptr : file->ID3v2Tag(false);
+            }
+            case Format::WAV: {
+                auto *file = dynamic_cast<TagLib::RIFF::WAV::File *>(file_.get());
+                return file == nullptr ? nullptr : file->ID3v2Tag();
+            }
+            case Format::AIFF: {
+                auto *file = dynamic_cast<TagLib::RIFF::AIFF::File *>(file_.get());
+                if (file == nullptr) return nullptr;
+                TagLib::ID3v2::Tag *tag = file->tag();
+                return tag != nullptr && (file->hasID3v2Tag() || !tag->isEmpty())
+                        ? tag : nullptr;
+            }
+            case Format::DSF: {
+                auto *file = dynamic_cast<TagLib::DSF::File *>(file_.get());
+                if (file == nullptr) return nullptr;
+                TagLib::ID3v2::Tag *tag = file->tag();
+                return tag != nullptr && !tag->isEmpty() ? tag : nullptr;
+            }
+            case Format::TRUEAUDIO: {
+                auto *file = dynamic_cast<TagLib::TrueAudio::File *>(file_.get());
+                return file == nullptr ? nullptr : file->ID3v2Tag(false);
+            }
+            case Format::OGG_OPUS:
+            case Format::OGG_VORBIS:
+            case Format::OGG_FLAC:
+            case Format::MP4:
+            case Format::APE:
+            case Format::ASF:
+            case Format::MPC:
+            case Format::OGG_SPEEX:
+            case Format::SHORTEN:
+            case Format::WAVPACK:
+                return nullptr;
+        }
+        return nullptr;
+    }
+
+    bool id3v2TagInfo(NativeId3v2Info *result) {
+        ensureOpen("id3v2TagInfo");
+        if (result == nullptr) {
+            throw NativeFailure(kInvalidArgument, "id3v2TagInfo",
+                    "The ID3v2 information destination is invalid.");
+        }
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState("id3v2TagInfo");
+        TagLib::ID3v2::Tag *tag = id3v2TagIfPresent();
+        if (tag == nullptr) return false;
+
+        const TagLib::ID3v2::Header *header = tag->header();
+        if (header == nullptr) return false;
+        result->majorVersion = static_cast<jint>(header->majorVersion());
+        result->revisionNumber = static_cast<jint>(header->revisionNumber());
+        result->unsynchronisation = header->unsynchronisation();
+        result->hasExtendedHeader = header->extendedHeader();
+        result->experimentalIndicator = header->experimentalIndicator();
+        result->footerPresent = header->footerPresent();
+        result->tagSizeBytes = static_cast<jlong>(header->tagSize());
+        result->completeTagSizeBytes = static_cast<jlong>(header->completeTagSize());
+        if (result->hasExtendedHeader) {
+            const TagLib::ID3v2::ExtendedHeader *extended = tag->extendedHeader();
+            if (extended != nullptr && extended->size() > 0U) {
+                result->extendedHeaderSizeBytes = static_cast<jint>(extended->size());
+            }
+        } else {
+            result->extendedHeaderSizeBytes = 0;
+        }
+
+        uint64_t frameBytes = 0U;
+        bool paddingReliable = !result->unsynchronisation;
+        for (const TagLib::ID3v2::Frame *frame : tag->frameList()) {
+            if (frame == nullptr) continue;
+            if (result->frameIdsInOrder.size() >= maxTextFields_) {
+                throw NativeFailure(kResourceLimit, "id3v2TagInfo",
+                        "The ID3v2 frame list exceeds the session metadata item budget.", 0,
+                        "maxTextFields", static_cast<jlong>(result->frameIdsInOrder.size() + 1U),
+                        static_cast<jlong>(maxTextFields_));
+            }
+            const TagLib::ByteVector frameId = frame->frameID();
+            result->frameIdsInOrder.push_back(
+                    TagLib::String(frameId, TagLib::String::Latin1).to8Bit(true));
+            if (frame->header()->unsynchronisation()
+                    || frame->header()->version() != header->majorVersion()) {
+                paddingReliable = false;
+            }
+            const uint64_t frameSize = static_cast<uint64_t>(frame->size())
+                    + static_cast<uint64_t>(frame->headerSize());
+            if (frameSize > std::numeric_limits<uint64_t>::max() - frameBytes) {
+                frameBytes = std::numeric_limits<uint64_t>::max();
+            } else {
+                frameBytes += frameSize;
+            }
+        }
+
+        const uint64_t extendedBytes = result->extendedHeaderSizeBytes < 0
+                ? std::numeric_limits<uint64_t>::max()
+                : static_cast<uint64_t>(result->extendedHeaderSizeBytes);
+        const uint64_t declaredBody = static_cast<uint64_t>(header->tagSize());
+        if (paddingReliable && extendedBytes <= declaredBody
+                && frameBytes <= declaredBody - extendedBytes) {
+            result->paddingBytes = static_cast<jlong>(declaredBody - extendedBytes - frameBytes);
+        }
+        verifyStream("id3v2TagInfo");
+        return true;
     }
 
     void setId3v1GenreNumber(jint genreNumber) {
@@ -3764,8 +3895,19 @@ std::unique_ptr<TagLib::File> createParser(
     return nullptr;
 }
 
-void NativeSession::saveAndVerify() {
+void NativeSession::saveAndVerify(jint requestedId3v2Version) {
     ensureWritable("save");
+    if (requestedId3v2Version != 0
+            && requestedId3v2Version != 3 && requestedId3v2Version != 4) {
+        throw NativeFailure(kInvalidArgument, "save",
+                "The requested ID3v2 version must be 3 or 4.");
+    }
+    if (requestedId3v2Version != 0
+            && format_ != Format::MPEG && format_ != Format::WAV
+            && format_ != Format::AIFF && format_ != Format::DSF) {
+        throw NativeFailure(kSaveRejected, "save",
+                "The detected format does not expose a version-selectable ID3v2 save operation in TagLib 2.3.2.");
+    }
     try {
         saved_ = false;
         verifyBudgetState("save");
@@ -3812,11 +3954,81 @@ void NativeSession::saveAndVerify() {
             }
         }
 
+        TagLib::ID3v2::Tag *id3v2Tag = id3v2TagIfPresent();
+        if (id3v2Tag != nullptr) {
+            const TagLib::ID3v2::Header *header = id3v2Tag->header();
+            if (header != nullptr && (header->unsynchronisation()
+                    || header->extendedHeader() || header->footerPresent())) {
+                throw NativeFailure(kSaveRejected, "save",
+                        "Saving this ID3v2 tag was rejected because TagLib 2.3.2 cannot preserve tag-level unsynchronisation, extended headers, or footers.");
+            }
+            if (header != nullptr) {
+                for (const TagLib::ID3v2::Frame *frame : id3v2Tag->frameList()) {
+                    if (frame != nullptr && frame->frameID().size() != 4U) {
+                        throw NativeFailure(kSaveRejected, "save",
+                                "Saving this ID3v2 tag was rejected because TagLib 2.3.2 would discard a frame whose identifier is not four bytes.");
+                    }
+                    if (frame != nullptr && frame->header()->tagAlterPreservation()) {
+                        throw NativeFailure(kSaveRejected, "save",
+                                "Saving this ID3v2 tag was rejected because TagLib 2.3.2 would discard a frame marked for removal when the tag is altered.");
+                    }
+                }
+            }
+        }
+
         bool saveAccepted = false;
         {
             taglib_android::ScopedContainerBudget containerScope(containerBudget_);
             taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
-            saveAccepted = file_->save();
+            if (requestedId3v2Version == 0) {
+                saveAccepted = file_->save();
+            } else {
+                const TagLib::ID3v2::Version version = requestedId3v2Version == 3
+                        ? TagLib::ID3v2::v3 : TagLib::ID3v2::v4;
+                switch (format_) {
+                    case Format::MPEG: {
+                        auto *file = dynamic_cast<TagLib::MPEG::File *>(file_.get());
+                        saveAccepted = file != nullptr && file->save(
+                                TagLib::MPEG::File::AllTags,
+                                TagLib::MPEG::File::StripOthers,
+                                version,
+                                TagLib::MPEG::File::Duplicate);
+                        break;
+                    }
+                    case Format::WAV: {
+                        auto *file = dynamic_cast<TagLib::RIFF::WAV::File *>(file_.get());
+                        saveAccepted = file != nullptr && file->save(
+                                TagLib::RIFF::WAV::File::AllTags,
+                                TagLib::RIFF::WAV::File::StripOthers,
+                                version);
+                        break;
+                    }
+                    case Format::AIFF: {
+                        auto *file = dynamic_cast<TagLib::RIFF::AIFF::File *>(file_.get());
+                        saveAccepted = file != nullptr && file->save(version);
+                        break;
+                    }
+                    case Format::DSF: {
+                        auto *file = dynamic_cast<TagLib::DSF::File *>(file_.get());
+                        saveAccepted = file != nullptr && file->save(version);
+                        break;
+                    }
+                    case Format::FLAC:
+                    case Format::OGG_OPUS:
+                    case Format::OGG_VORBIS:
+                    case Format::OGG_FLAC:
+                    case Format::MP4:
+                    case Format::APE:
+                    case Format::ASF:
+                    case Format::MPC:
+                    case Format::OGG_SPEEX:
+                    case Format::SHORTEN:
+                    case Format::TRUEAUDIO:
+                    case Format::WAVPACK:
+                        throw NativeFailure(kSaveRejected, "save",
+                                "The detected format does not expose a version-selectable ID3v2 save operation in TagLib 2.3.2.");
+                }
+            }
         }
         verifyBudgetState("save");
         if (stream_->hasError()) {
@@ -3825,6 +4037,18 @@ void NativeSession::saveAndVerify() {
         if (!saveAccepted) {
             throw NativeFailure(kSaveRejected, "save",
                     "TagLib rejected saving this format or metadata state.");
+        }
+        constexpr uint64_t kId3v2MaximumBodySize = 0x0FFFFFFFULL;
+        if (TagLib::ID3v2::Tag *savedId3v2Tag = id3v2TagIfPresent()) {
+            const uint64_t renderedBodySize =
+                    static_cast<uint64_t>(savedId3v2Tag->header()->tagSize());
+            if (renderedBodySize > kId3v2MaximumBodySize) {
+                throw NativeFailure(kSaveRejected, "save",
+                        "The rendered ID3v2 body exceeds the 28-bit synchsafe size limit; the Working Copy will not be published.",
+                        0, "maxId3v2TagBodyBytes",
+                        static_cast<jlong>(renderedBodySize),
+                        static_cast<jlong>(kId3v2MaximumBodySize));
+            }
         }
         int syncResult;
         do {
@@ -4536,6 +4760,39 @@ jobject newArtworkObject(
     if (pictureType != nullptr) environment->DeleteLocalRef(pictureType);
     environment->DeleteLocalRef(data);
     environment->DeleteLocalRef(dtoClass);
+    return result;
+}
+
+jobject newId3v2Info(JNIEnv *environment, const NativeId3v2Info &info) {
+    jobjectArray frameIds = newStringArray(environment, info.frameIdsInOrder);
+    if (frameIds == nullptr || environment->ExceptionCheck()) return nullptr;
+
+    jclass dtoClass = environment->FindClass(
+            "io/github/jub0h/taglib/android/internal/NativeId3v2Info");
+    if (dtoClass == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(frameIds);
+        return nullptr;
+    }
+    jmethodID constructor = environment->GetMethodID(
+            dtoClass, "<init>", "(IIZZIZZJJJ[Ljava/lang/String;)V");
+    jobject result = nullptr;
+    if (constructor != nullptr && !environment->ExceptionCheck()) {
+        result = environment->NewObject(
+                dtoClass, constructor,
+                info.majorVersion,
+                info.revisionNumber,
+                static_cast<jboolean>(info.unsynchronisation),
+                static_cast<jboolean>(info.hasExtendedHeader),
+                info.extendedHeaderSizeBytes,
+                static_cast<jboolean>(info.experimentalIndicator),
+                static_cast<jboolean>(info.footerPresent),
+                info.tagSizeBytes,
+                info.completeTagSizeBytes,
+                info.paddingBytes,
+                frameIds);
+    }
+    environment->DeleteLocalRef(dtoClass);
+    environment->DeleteLocalRef(frameIds);
     return result;
 }
 
@@ -5438,6 +5695,24 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetId3v1TagInfo(
     }
 }
 
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetId3v2TagInfo(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        NativeId3v2Info info;
+        if (!session->id3v2TagInfo(&info)) return nullptr;
+        return newId3v2Info(environment, info);
+    } catch (...) {
+        throwCurrentException(environment, "id3v2TagInfo");
+        return nullptr;
+    }
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeSetId3v1GenreNumber(
         JNIEnv *environment, jclass bridgeClass, jlong handle, jint genreNumber
@@ -5967,14 +6242,14 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeRemoveUnsupporte
 
 extern "C" JNIEXPORT void JNICALL
 Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeSave(
-        JNIEnv *environment, jclass bridgeClass, jlong handle
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jint id3v2Version
 ) {
     (void) bridgeClass;
     try {
         if (environment->ExceptionCheck()) return;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
         std::lock_guard<std::mutex> guard(session->mutex());
-        session->saveAndVerify();
+        session->saveAndVerify(id3v2Version);
     } catch (...) {
         throwCurrentException(environment, "save");
     }

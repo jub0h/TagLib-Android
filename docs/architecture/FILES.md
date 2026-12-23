@@ -17,6 +17,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `docs/architecture/PHASE-4.8.2-ARTWORK-WRITE.md` | Defines generic PICTURE mutation, snapshot-preserving add/replace/remove operations, TagLib format limitations, resource checks, and capability reporting. |
 | `docs/architecture/PHASE-4.8.3-ARTWORK-ADAPTERS.md` | Defines the native artwork representations, the ID3v2-only MPEG APIC adapter, format-level artwork details, and metadata preservation limitations. |
 | `docs/architecture/PHASE-4.9.1-ID3V1.md` | Defines ID3v1.0/1.1 detection, Latin-1 and field-width write validation, raw genre-byte access, the TagLib genre table, and supported parser families. |
+| `docs/architecture/PHASE-4.9.2-ID3V2-TAG.md` | Defines ID3v2 header/frame-order snapshots, safe padding derivation, explicit ID3v2.3/2.4 serialization, TagLib 2.3.2 structural write limitations, and format-specific version support. |
 
 ## Root Configuration
 
@@ -51,7 +52,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/consumer-rules.pro` | Preserves JNI bridge methods, native exception metadata, and transport DTO members accessed from C++, including the grouped resource-budget DTO. |
 | `lib/src/main/assets/third_party/taglib-notice.txt` | Packages the TagLib 2.3.2 MPL-1.1 attribution and source-availability notice with the Android library. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLib.kt` | Provides the public entry point for opening local files, filesystem paths, and supported Android URIs with immutable open options; Context-backed File/path and content URI sessions expose their respective publication paths, and MediaStore batch write-permission requests are created without launching UI. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android source descriptor, opaque native handle, optional private working copy, and local or content URI publication target; serializes session operations, executes grouped metadata and artwork mutations with one save and no publication, exposes ID3v1 details/raw genre operations, and implements FAST/VERIFIED content publication with pre-write Working Copy hashing and post-write read-back. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android source descriptor, opaque native handle, optional private working copy, and local or content URI publication target; serializes session operations, executes grouped metadata and artwork mutations with one save and no publication, exposes ID3v1 details/raw genre operations, ID3v2 structural snapshots, and explicit ID3v2 versioned saving, and implements FAST/VERIFIED content publication with pre-write Working Copy hashing and post-write read-back. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Defines immutable open options, resource profiles, and the source, read, text, artwork payload/count/aggregate/MIME/description, container, compression, and scan policy groups. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ResourceBudgets.kt` | Defines validated immutable container, compression, and scan budget groups with absolute ceilings. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the public exception hierarchy for source, parser, resource-limit, source-change, permission-recovery, publication-integrity, reason-coded publication, and cleanup failures. |
@@ -62,6 +63,8 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, granular operation-capability, and tag-family identifiers, together with an immutable format snapshot that separates format support, session availability, and their effective intersection. Existing capability identifiers retain their original ordinals; unimplemented operations are never advertised. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v1TagInfo.kt` | Defines the detected ID3v1 version, raw genre byte, track number, default text encoding, and source/write field-width details. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v1Genres.kt` | Exposes TagLib's canonical ID3v1 genre table and case-sensitive name/index lookups without duplicating the upstream table. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v2TagInfo.kt` | Defines the immutable ID3v2 header, size, padding, and ordered frame-identifier snapshot. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v2WriteVersion.kt` | Selects ID3v2.3 or ID3v2.4 for explicit versioned saves on supported formats. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Defines the common metadata read/write contract, including multi-value properties, explicit unsupported-data removal, and nullable convenience fields. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteResult.kt` | Defines the immutable result of common metadata mutation, including values TagLib could not apply. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransaction.kt` | Defines the ordered write-transaction DSL for grouping common, family-scoped, unsupported-data, complex-property, artwork, tag-family, and raw ID3v1 genre mutations before one save. |
@@ -74,18 +77,19 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/WorkingCopyManager.kt` | Creates exclusive private working-copy files, validates directory and source identity, checks available storage and source-size budgets, copies and verifies content with a fixed buffer, synchronizes the copy, acquires its exclusive advisory lock, and opportunistically removes only verified orphan copies while holding the directory coordination lock. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/WorkingCopy.kt` | Owns a session working-copy descriptor and lock; safely removes only the original file identity it created and releases the descriptor on session close. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeExceptionMapper.kt` | Maps stable internal JNI error codes into the public Kotlin exception hierarchy, including read-only metadata and ID3v1 genre writes, save, storage, source-change, and publication failures. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter, validates common, ID3v1-specific and artwork complex-property inputs, passes source and Working Copy descriptors with the resource policy, transports metadata mutations and raw ID3v1 genre operations, write-state invalidation, save and local/content URI publication operations, exposes checked advisory file-lock operations, and converts native snapshots/results—including separate format and session capability sets—into public Kotlin models. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter, validates common, ID3v1-specific and artwork complex-property inputs, passes source and Working Copy descriptors with the resource policy, transports metadata mutations, raw ID3v1 genre operations, ID3v2 structural snapshots and versioned saves, write-state invalidation, save and local/content URI publication operations, exposes checked advisory file-lock operations, and converts native snapshots/results—including separate format and session capability sets—into public Kotlin models. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/IoMetricsSnapshot.kt` | Defines the internal detached snapshot of stream, container, decompression, and artwork-transfer counters. |
 
 ## Internal Java JNI Contract
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares package-private native entry points, loads the JNI library on demand, and exposes backend version, advisory file-lock operations, separate source and working-copy descriptor session opening with artwork MIME/description budgets, metadata, ID3v1 details/raw genre operations and genre-table access, I/O metrics, common-property mutation, unsupported-data removal, write-state inspection and invalidation, Working Copy save, and local/content URI publication. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares package-private native entry points, loads the JNI library on demand, and exposes backend version, advisory file-lock operations, separate source and working-copy descriptor session opening with artwork MIME/description budgets, metadata, ID3v1 details/raw genre operations and genre-table access, ID3v2 structural snapshots and versioned saves, I/O metrics, common-property mutation, unsupported-data removal, write-state inspection and invalidation, Working Copy save, and local/content URI publication. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeErrorCode.java` | Defines stable numeric error codes exchanged between JNI and the Kotlin adapter. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagLibException.java` | Carries structured native error information, including code, operation, message, optional POSIX errno, resource name, measured actual/maximum values, and whether a failed content publication may have modified its destination. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeResourceBudgets.java` | Transports the immutable container, compression, and scan limits to JNI as flat primitive fields. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeAudioProperties.java` | Transports common technical audio measurements from JNI to the Kotlin adapter. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeId3v2Info.java` | Carries a detached ID3v2 structural snapshot across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeFormatInfo.java` | Transports detected format, MIME type, independently reported format and session capability names, and present tag types from JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagSnapshot.java` | Transports common textual property keys, multivalue rows, and unsupported metadata as a detached snapshot. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeIoMetrics.java` | Transports measured per-session stream, container, decompression, and artwork-transfer counters. |
@@ -309,6 +313,20 @@ TagLib patch and is not claimed by this phase.
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares detached ID3v1 info, raw genre-byte mutation, and canonical genre-table JNI operations. |
 | `lib/src/main/cpp/native_bridge.cpp` | Uses TagLib's ID3v1 tag and genre APIs, repeats write validation natively, and preserves unknown raw genre bytes. |
 | `docs/architecture/PHASE-4.9.1-ID3V1.md` | Documents ID3v1 version detection, write constraints, genre semantics, format coverage, and TagLib normalization behavior. |
+
+## ID3v2 Tag API (Phase 4.9.2)
+
+| File | Responsibility |
+|---|---|
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v2TagInfo.kt` | Defines the immutable ID3v2 header, size, padding, and ordered frame-identifier snapshot. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v2WriteVersion.kt` | Selects ID3v2.3 or ID3v2.4 for explicit versioned saves on supported formats. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes nullable ID3v2 structural snapshots and explicit versioned save while keeping publication separate. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts the detached ID3v2 snapshot and maps public write versions to native version values. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeId3v2Info.java` | Carries a detached ID3v2 structural snapshot across JNI. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares ID3v2 snapshot and versioned-save JNI operations. |
+| `lib/src/main/cpp/native_bridge.cpp` | Reads TagLib ID3v2 header/frame details, derives safe padding, rejects known lossy structural states, and dispatches versioned saves only to formats with upstream overloads. |
+| `lib/consumer-rules.pro` | Preserves the JNI ID3v2 snapshot DTO constructor and fields. |
+| `docs/architecture/PHASE-4.9.2-ID3V2-TAG.md` | Documents ID3v2 structural inspection, version selection, parser limits, and save-preservation boundaries. |
 
 ## Generic ComplexProperty API (Phase 4.7.2)
 
