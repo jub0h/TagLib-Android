@@ -1,0 +1,198 @@
+package io.github.jub0h.taglib.android
+
+import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
+import java.util.LinkedHashMap
+
+/**
+ * Collects metadata mutations for [TagSession.writeTransaction]. Operations
+ * are recorded in declaration order and are not executed until the DSL block
+ * returns successfully.
+ */
+class TagWriteTransaction internal constructor() {
+
+    internal val operations = ArrayList<TagWriteTransactionOperation>()
+
+    /** Replaces the complete common textual property map. */
+    fun setProperties(properties: Map<String, List<String>>) {
+        val snapshot = copyProperties(properties)
+        add(
+            "setProperties",
+            { NativeSessionAdapter.validatePropertiesInput(snapshot, it) }
+        ) { it.setProperties(snapshot).asOutcome() }
+    }
+
+    /** Updates only the supplied common textual properties. */
+    fun updateProperties(properties: Map<String, List<String>>) {
+        val snapshot = copyProperties(properties)
+        add(
+            "updateProperties",
+            { NativeSessionAdapter.validatePropertiesInput(snapshot, it) }
+        ) { it.updateProperties(snapshot).asOutcome() }
+    }
+
+    /** Appends values for the supplied common textual properties. */
+    fun mergeProperties(properties: Map<String, List<String>>) {
+        val snapshot = copyProperties(properties)
+        add(
+            "mergeProperties",
+            { NativeSessionAdapter.validatePropertiesInput(snapshot, it) }
+        ) { it.mergeProperties(snapshot).asOutcome() }
+    }
+
+    /** Removes selected common textual property keys. */
+    fun removeProperties(keys: Set<String>) {
+        val snapshot = keys.toSet()
+        add(
+            "removeProperties",
+            { NativeSessionAdapter.validatePropertyKeysInput(snapshot, it) }
+        ) { it.removeProperties(snapshot).asOutcome() }
+    }
+
+    /** Removes selected unsupported common metadata identifiers. */
+    fun removeUnsupportedProperties(keys: Set<String>) {
+        val snapshot = keys.toSet()
+        add(
+            "removeUnsupportedProperties",
+            { NativeSessionAdapter.validateUnsupportedKeysInput(snapshot, it) }
+        ) {
+            it.removeUnsupportedProperties(snapshot)
+            TagWriteTransactionOutcome()
+        }
+    }
+
+    /** Replaces all textual properties in one concrete tag family. */
+    fun setTagProperties(type: AudioTagType, properties: Map<String, List<String>>) {
+        val snapshot = copyProperties(properties)
+        add(
+            "setTagProperties($type)",
+            { NativeSessionAdapter.validatePropertiesInput(snapshot, it) }
+        ) { it.setProperties(type, snapshot).asOutcome() }
+    }
+
+    /** Updates textual properties in one concrete tag family. */
+    fun updateTagProperties(type: AudioTagType, properties: Map<String, List<String>>) {
+        val snapshot = copyProperties(properties)
+        add(
+            "updateTagProperties($type)",
+            { NativeSessionAdapter.validatePropertiesInput(snapshot, it) }
+        ) { it.updateProperties(type, snapshot).asOutcome() }
+    }
+
+    /** Appends textual properties in one concrete tag family. */
+    fun mergeTagProperties(type: AudioTagType, properties: Map<String, List<String>>) {
+        val snapshot = copyProperties(properties)
+        add(
+            "mergeTagProperties($type)",
+            { NativeSessionAdapter.validatePropertiesInput(snapshot, it) }
+        ) { it.mergeProperties(type, snapshot).asOutcome() }
+    }
+
+    /** Removes textual properties from one concrete tag family. */
+    fun removeTagProperties(type: AudioTagType, keys: Set<String>) {
+        val snapshot = keys.toSet()
+        add(
+            "removeTagProperties($type)",
+            { NativeSessionAdapter.validatePropertyKeysInput(snapshot, it) }
+        ) { it.removeProperties(type, snapshot).asOutcome() }
+    }
+
+    /** Removes unsupported metadata identifiers from one concrete tag family. */
+    fun removeTagUnsupportedProperties(type: AudioTagType, keys: Set<String>) {
+        val snapshot = keys.toSet()
+        add(
+            "removeTagUnsupportedProperties($type)",
+            { NativeSessionAdapter.validateUnsupportedKeysInput(snapshot, it) }
+        ) {
+            it.removeUnsupportedProperties(type, snapshot)
+            TagWriteTransactionOutcome()
+        }
+    }
+
+    /** Replaces common complex-property records. */
+    fun setComplexProperties(key: String, values: List<Map<String, ComplexValue>>) {
+        val snapshot = copyComplexProperties(values)
+        add(
+            "setComplexProperties($key)",
+            { NativeSessionAdapter.validateComplexPropertiesInput(key, snapshot, it) }
+        ) {
+            if (it.setComplexProperties(key, snapshot)) {
+                TagWriteTransactionOutcome()
+            } else {
+                TagWriteTransactionOutcome(
+                    TagWriteOperationStatus.NOT_APPLIED,
+                    "TagLib declined the complex-property update."
+                )
+            }
+        }
+    }
+
+    /** Replaces complex-property records in one concrete tag family. */
+    fun setTagComplexProperties(
+        type: AudioTagType,
+        key: String,
+        values: List<Map<String, ComplexValue>>
+    ) {
+        val snapshot = copyComplexProperties(values)
+        add(
+            "setTagComplexProperties($type, $key)",
+            { NativeSessionAdapter.validateComplexPropertiesInput(key, snapshot, it) }
+        ) {
+            if (it.setComplexProperties(type, key, snapshot)) {
+                TagWriteTransactionOutcome()
+            } else {
+                TagWriteTransactionOutcome(
+                    TagWriteOperationStatus.NOT_APPLIED,
+                    "TagLib declined the complex-property update."
+                )
+            }
+        }
+    }
+
+    /** Creates an in-memory tag object for the selected family. */
+    fun createTag(type: AudioTagType) = add("createTag($type)") {
+        it.createTag(type)
+        TagWriteTransactionOutcome()
+    }
+
+    /** Removes the selected tag family when the format supports selective strip. */
+    fun stripTag(type: AudioTagType) = add("stripTag($type)") {
+        it.stripTag(type)
+        TagWriteTransactionOutcome()
+    }
+
+    private fun add(
+        name: String,
+        preflight: (ResourceLimits) -> Unit = {},
+        execute: (TagSession) -> TagWriteTransactionOutcome
+    ) {
+        operations += TagWriteTransactionOperation(name, preflight, execute)
+    }
+
+    private fun copyProperties(source: Map<String, List<String>>): Map<String, List<String>> =
+        LinkedHashMap<String, List<String>>(source.size).apply {
+            source.forEach { (key, values) -> put(key, values.toList()) }
+        }
+
+    private fun copyComplexProperties(
+        source: List<Map<String, ComplexValue>>
+    ): List<Map<String, ComplexValue>> = source.map { record ->
+        LinkedHashMap(record)
+    }
+
+    private fun TagWriteResult.asOutcome(): TagWriteTransactionOutcome =
+        if (isComplete) TagWriteTransactionOutcome() else TagWriteTransactionOutcome(
+            TagWriteOperationStatus.PARTIALLY_APPLIED,
+            "TagLib did not apply every supplied property: ${unhandledProperties.keys.joinToString()}."
+        )
+}
+
+internal class TagWriteTransactionOperation(
+    val name: String,
+    val preflight: (ResourceLimits) -> Unit,
+    val execute: (TagSession) -> TagWriteTransactionOutcome
+)
+
+internal class TagWriteTransactionOutcome(
+    val status: TagWriteOperationStatus = TagWriteOperationStatus.APPLIED,
+    val detail: String? = null
+)

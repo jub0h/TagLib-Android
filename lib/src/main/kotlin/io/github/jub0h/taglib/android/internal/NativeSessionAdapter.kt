@@ -380,6 +380,48 @@ internal object NativeSessionAdapter {
         }
     }
 
+    internal fun validatePropertiesInput(
+        properties: Map<String, List<String>>,
+        limits: ResourceLimits
+    ) {
+        require(properties.size <= limits.maxTextFields) {
+            "The metadata input exceeds maxTextFields."
+        }
+        validateProperties(properties, limits)
+    }
+
+    internal fun validatePropertyKeysInput(keys: Set<String>, limits: ResourceLimits) {
+        require(keys.size <= limits.maxTextFields) { "The property keys exceed maxTextFields." }
+        validateProperties(keys.associateWith { emptyList() }, limits)
+    }
+
+    internal fun validateUnsupportedKeysInput(keys: Set<String>, limits: ResourceLimits) {
+        require(keys.size <= limits.maxTextFields) {
+            "The unsupported property identifiers exceed maxTextFields."
+        }
+        validateTextEntries(keys, limits)
+    }
+
+    internal fun validateComplexPropertiesInput(
+        key: String,
+        values: List<Map<String, ComplexValue>>,
+        limits: ResourceLimits
+    ) {
+        validateComplexKey(key, limits)
+        val budget = ComplexValidationBudget(limits)
+        budget.addItems(values.size, 1)
+        values.forEach { property ->
+            require(property.size <= limits.containerLimits.maxContainerItemsPerLevel) {
+                "A complex-property map exceeds maxContainerItemsPerLevel."
+            }
+            budget.addItems(property.size, 2)
+            property.forEach { (mapKey, value) ->
+                budget.validateText(mapKey, "A complex-property map key")
+                toNativeComplexValue(value, budget, 3)
+            }
+        }
+    }
+
     fun setComplexProperties(
         handle: Long,
         key: String,
@@ -736,6 +778,14 @@ internal object NativeSessionAdapter {
 
     fun save(handle: Long) {
         translate { NativeBridge.nativeSave(handle) }
+    }
+
+    fun invalidateWriteState(handle: Long) {
+        translate { NativeBridge.nativeInvalidateWriteState(handle) }
+    }
+
+    fun isWriteFailed(handle: Long): Boolean = translate {
+        NativeBridge.nativeIsWriteFailed(handle)
     }
 
     fun publish(

@@ -299,6 +299,111 @@ class TagSession internal constructor(
     }
 
     /**
+     * Applies a group of metadata mutations to the private Working Copy and
+     * saves the resulting file once. The transaction is serialized with every
+     * other operation on this session; it does not publish the Working Copy.
+     *
+     * TagLib does not provide rollback for these mutations. If an operation
+     * fails after execution has started, the transaction stops, marks the
+     * native session untrusted, and reports the completed and unattempted
+     * operations. A successful transaction still requires a separate
+     * [publish] call to update the original destination.
+     */
+    @Throws(TagLibException::class)
+    fun writeTransaction(
+        block: TagWriteTransaction.() -> Unit
+    ): TagWriteTransactionResult {
+        val transaction = TagWriteTransaction().apply(block)
+        require(transaction.operations.isNotEmpty()) {
+            "A write transaction must contain at least one operation."
+        }
+        return synchronized(lock) {
+            check(!closed) { "The TagLib session is already closed." }
+            transaction.operations.forEach { it.preflight(resourceLimits) }
+            val results = ArrayList<TagWriteOperationResult>(transaction.operations.size)
+            for ((index, operation) in transaction.operations.withIndex()) {
+                try {
+                    val outcome = operation.execute(this)
+                    results += TagWriteOperationResult(
+                        index = index,
+                        operation = operation.name,
+                        status = outcome.status,
+                        detail = outcome.detail
+                    )
+                } catch (failure: Exception) {
+                    var invalidated = false
+                    var writeStateKnown = false
+                    try {
+                        invalidated = NativeSessionAdapter.isWriteFailed(nativeHandle)
+                        writeStateKnown = true
+                    } catch (inspectionFailure: Exception) {
+                        failure.addSuppressed(inspectionFailure)
+                    }
+                    if (!invalidated && (index > 0 || !writeStateKnown)) {
+                        try {
+                            NativeSessionAdapter.invalidateWriteState(nativeHandle)
+                            invalidated = true
+                        } catch (invalidationFailure: Exception) {
+                            failure.addSuppressed(invalidationFailure)
+                        }
+                    }
+                    results += TagWriteOperationResult(
+                        index = index,
+                        operation = operation.name,
+                        status = TagWriteOperationStatus.FAILED_UNTRUSTED,
+                        detail = failure.message ?: failure.javaClass.simpleName
+                    )
+                    for (remaining in index + 1 until transaction.operations.size) {
+                        results += TagWriteOperationResult(
+                            index = remaining,
+                            operation = transaction.operations[remaining].name,
+                            status = TagWriteOperationStatus.NOT_ATTEMPTED,
+                            detail = "A previous operation failed."
+                        )
+                    }
+                    return@synchronized TagWriteTransactionResult(
+                        operations = results,
+                        saved = false,
+                        saveFailure = null,
+                        sessionInvalidated = invalidated
+                    )
+                }
+            }
+
+            try {
+                NativeSessionAdapter.save(nativeHandle)
+                TagWriteTransactionResult(
+                    operations = results,
+                    saved = true,
+                    saveFailure = null,
+                    sessionInvalidated = false
+                )
+            } catch (failure: Exception) {
+                var invalidated = false
+                try {
+                    invalidated = NativeSessionAdapter.isWriteFailed(nativeHandle)
+                } catch (inspectionFailure: Exception) {
+                    failure.addSuppressed(inspectionFailure)
+                }
+                if (!invalidated) {
+                    try {
+                        NativeSessionAdapter.invalidateWriteState(nativeHandle)
+                        invalidated = true
+                    } catch (invalidationFailure: Exception) {
+                        failure.addSuppressed(invalidationFailure)
+                    }
+                }
+                TagWriteTransactionResult(
+                    operations = results,
+                    saved = false,
+                    saveFailure = failure.message ?: failure.javaClass.simpleName,
+                    sessionInvalidated = invalidated
+                )
+            }
+        }
+    }
+
+    /**
      * Saves pending TagLib mutations to the private Working Copy and reparses
      * the saved bytes to verify that the audio file remains valid. The original
      * destination is never modified by this operation.

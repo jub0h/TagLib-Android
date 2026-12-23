@@ -181,6 +181,14 @@ final class NativeBridge {
             long handle
     ) throws NativeTagLibException;
 
+    static native void nativeInvalidateWriteState(
+            long handle
+    ) throws NativeTagLibException;
+
+    static native boolean nativeIsWriteFailed(
+            long handle
+    ) throws NativeTagLibException;
+
     static native int nativePublish(
             long handle,
             int directoryFileDescriptor,

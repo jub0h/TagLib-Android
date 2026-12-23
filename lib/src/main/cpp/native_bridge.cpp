@@ -1232,6 +1232,15 @@ public:
                 && !stream_->readOnly();
     }
 
+    void invalidateWriteState() {
+        writeFailed_ = true;
+        saved_ = false;
+    }
+
+    bool isWriteFailed() const {
+        return writeFailed_;
+    }
+
     void ensureWritable(const char *operation) const {
         ensureOpen(operation);
         if (file_->readOnly() || stream_->readOnly()) {
@@ -5521,6 +5530,37 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeSave(
         session->saveAndVerify();
     } catch (...) {
         throwCurrentException(environment, "save");
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeInvalidateWriteState(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        session->invalidateWriteState();
+    } catch (...) {
+        throwCurrentException(environment, "invalidateWriteState");
+    }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeIsWriteFailed(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return JNI_FALSE;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        return session->isWriteFailed() ? JNI_TRUE : JNI_FALSE;
+    } catch (...) {
+        throwCurrentException(environment, "isWriteFailed");
+        return JNI_FALSE;
     }
 }
 
