@@ -11,6 +11,7 @@ import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
 import io.github.jub0h.taglib.android.internal.WorkingCopy
 import java.io.Closeable
 import java.io.IOException
+import java.util.Collections
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -157,6 +158,63 @@ class TagSession internal constructor(
     @Throws(TagLibException::class)
     fun id3v2TagInfo(): Id3v2TagInfo? = withNativeSession { handle ->
         NativeSessionAdapter.id3v2TagInfo(handle)
+    }
+
+    /**
+     * Returns detached ID3v2 frame snapshots in parsed order, including duplicate IDs.
+     * Each frame's binary representation is a TagLib-rendered copy.
+     */
+    @Throws(TagLibException::class)
+    fun id3v2Frames(): List<Id3v2FrameInfo> = withNativeSession { handle ->
+        NativeSessionAdapter.id3v2Frames(handle)
+    }
+
+    /** Returns every frame with [frameId], preserving their relative order. */
+    @Throws(TagLibException::class)
+    fun id3v2Frames(frameId: String): List<Id3v2FrameInfo> {
+        require(frameId.length in 3..4 && frameId.all { it in 'A'..'Z' || it in '0'..'9' }) {
+            "ID3v2 frame ID must contain three or four uppercase ASCII letters or digits."
+        }
+        return Collections.unmodifiableList(id3v2Frames().filter { it.frameId == frameId })
+    }
+
+    /** Returns the frame at [index], or null when the index is outside the frame list. */
+    @Throws(TagLibException::class)
+    fun id3v2Frame(index: Int): Id3v2FrameInfo? {
+        require(index >= 0) { "Frame index must not be negative." }
+        return id3v2Frames().firstOrNull { it.index == index }
+    }
+
+    /** Adds a frame from its complete ID3v2 frame representation (header and payload). */
+    @Throws(TagLibException::class)
+    fun addId3v2Frame(frameData: ByteArray) {
+        withNativeSession { handle ->
+            NativeSessionAdapter.addId3v2Frame(handle, frameData, resourceLimits)
+        }
+    }
+
+    /**
+     * Replaces the frame at [index] while retaining its position in the frame sequence.
+     * TagLib has no positional insertion API, so the native adapter rebuilds the pointer
+     * sequence without copying or deleting the unaffected frames.
+     */
+    @Throws(TagLibException::class)
+    fun replaceId3v2Frame(index: Int, frameData: ByteArray) {
+        withNativeSession { handle ->
+            NativeSessionAdapter.replaceId3v2Frame(handle, index, frameData, resourceLimits)
+        }
+    }
+
+    /** Removes the frame at [index]. */
+    @Throws(TagLibException::class)
+    fun removeId3v2Frame(index: Int) {
+        withNativeSession { handle -> NativeSessionAdapter.removeId3v2Frame(handle, index) }
+    }
+
+    /** Removes every frame whose four-character ID matches [frameId]. */
+    @Throws(TagLibException::class)
+    fun removeId3v2Frames(frameId: String) {
+        withNativeSession { handle -> NativeSessionAdapter.removeId3v2Frames(handle, frameId) }
     }
 
     /** Returns the raw unsigned ID3v1 genre byte, or null when no ID3v1 tag exists. */

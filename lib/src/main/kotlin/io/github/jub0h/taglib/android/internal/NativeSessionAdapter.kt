@@ -8,6 +8,7 @@ import io.github.jub0h.taglib.android.AudioProperties
 import io.github.jub0h.taglib.android.AudioTagType
 import io.github.jub0h.taglib.android.Id3v1Genres
 import io.github.jub0h.taglib.android.Id3v2TagInfo
+import io.github.jub0h.taglib.android.Id3v2FrameInfo
 import io.github.jub0h.taglib.android.Id3v2WriteVersion
 import io.github.jub0h.taglib.android.ArtworkInfo
 import io.github.jub0h.taglib.android.ArtworkInput
@@ -203,6 +204,62 @@ internal object NativeSessionAdapter {
                 paddingBytes = native.paddingBytes.takeIf { it >= 0 },
                 frameIds = native.frameIdsInOrder.toList()
             )
+        }
+    }
+
+    fun id3v2Frames(handle: Long): List<Id3v2FrameInfo> = translate {
+        Collections.unmodifiableList(NativeBridge.nativeGetId3v2Frames(handle).map { native ->
+            Id3v2FrameInfo(
+                index = native.index,
+                frameId = native.frameId,
+                dataSizeBytes = native.dataSizeBytes,
+                headerSizeBytes = native.headerSizeBytes,
+                readOnly = native.readOnly,
+                tagAlterPreservation = native.tagAlterPreservation,
+                fileAlterPreservation = native.fileAlterPreservation,
+                groupingIdentity = native.groupingIdentity,
+                compression = native.compression,
+                encryption = native.encryption,
+                unsynchronisation = native.unsynchronisation,
+                dataLengthIndicator = native.dataLengthIndicator,
+                frameData = native.frameData
+            )
+        })
+    }
+
+    fun addId3v2Frame(handle: Long, frameData: ByteArray, limits: ResourceLimits) {
+        validateId3v2FrameData(frameData, limits)
+        translate { NativeBridge.nativeAddId3v2Frame(handle, frameData.clone()) }
+    }
+
+    fun replaceId3v2Frame(
+        handle: Long, index: Int, frameData: ByteArray, limits: ResourceLimits
+    ) {
+        require(index >= 0) { "Frame index must not be negative." }
+        validateId3v2FrameData(frameData, limits)
+        translate { NativeBridge.nativeReplaceId3v2Frame(handle, index, frameData.clone()) }
+    }
+
+    fun removeId3v2Frame(handle: Long, index: Int) {
+        require(index >= 0) { "Frame index must not be negative." }
+        translate { NativeBridge.nativeRemoveId3v2Frame(handle, index) }
+    }
+
+    fun removeId3v2Frames(handle: Long, frameId: String) {
+        validateFrameId(frameId)
+        translate { NativeBridge.nativeRemoveId3v2Frames(handle, frameId) }
+    }
+
+    private fun validateId3v2FrameData(data: ByteArray, limits: ResourceLimits) {
+        require(data.isNotEmpty()) { "ID3v2 frame data must not be empty." }
+        require(data.size.toLong() <= limits.maxMetadataBytes) {
+            "ID3v2 frame data exceeds maxMetadataBytes."
+        }
+    }
+
+    private fun validateFrameId(frameId: String) {
+        require(frameId.length == 4 && frameId.all { it in 'A'..'Z' || it in '0'..'9' }) {
+            "ID3v2 frame ID must contain exactly four uppercase ASCII letters or digits."
         }
     }
 

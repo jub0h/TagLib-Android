@@ -166,16 +166,16 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.1 MPEG
 
 - **TagLib:** `MPEG::File` supports ID3v1, ID3v2, and APE tags, MPEG audio properties, typed ID3v2 frames, attached-picture frames, chapter/table-of-contents frames, and save/strip operations.
-- **Binding:** parser admission, generic property read/write, common audio snapshot, ID3v1/ID3v2/APE family detection, ID3v1 version/genre details and Latin-1-safe mutation, TagLib's canonical ID3v1 genre table, ID3v2 structural snapshots, version-selectable ID3v2.3/2.4 save, normalized artwork read, default save, and unsupported-data reporting/removal are connected. ID3v1 selective strip remains available through the existing family operation.
-- **Not exposed:** typed ID3v2 frame objects/mutation, chapter frames, table-of-contents frames, GEOB objects, and MPEG header/Xing details. ID3v2 version selection is available through the explicit session save overload.
+- **Binding:** parser admission, generic property read/write, common audio snapshot, ID3v1/ID3v2/APE family detection, ID3v1 version/genre details and Latin-1-safe mutation, TagLib's canonical ID3v1 genre table, ID3v2 structural/frame snapshots, generic ID3v2 frame add/replace/remove, version-selectable ID3v2.3/2.4 save, normalized artwork read, default save, and unsupported-data reporting/removal are connected. ID3v1 selective strip remains available through the existing family operation.
+- **Not exposed:** typed ID3v2 frame subclasses/semantic field editing, chapter frames, table-of-contents frames, GEOB objects, and MPEG header/Xing details. Generic binary frame operations are exposed. ID3v2 version selection is available through the explicit session save overload.
 - **Classification:** generic audio properties are `PARCIAL` because Kotlin returns only duration, bitrate, sample rate, and channels, not the complete MPEG properties/header surface.
 
 ### 6.2 FLAC
 
 - **TagLib:** `FLAC::File` supports ID3v1, ID3v2, Xiph comments, FLAC metadata blocks, `FLAC::Picture`, normalized `PICTURE` complex properties, BEXT and iXML data, and metadata save/strip operations.
-- **Binding:** parser admission, common properties, tag-family presence, ID3v1 version/genre details and validated ID3v1 mutation, common audio snapshot, normalized artwork read, and guarded save are connected.
+- **Binding:** parser admission, common properties, tag-family presence, ID3v1 version/genre details and validated ID3v1 mutation, common audio snapshot, normalized artwork read, generic ID3v2 frame snapshots and binary mutations when an ID3v2 tag is present, and guarded save are connected.
 - **Safety caveat:** the native save path checks Xiph-comment and picture/BEXT/iXML block sizes before calling `save()`; this is a guard against known upstream block-size/data-loss behavior, not a full FLAC block editing API.
-- **Not exposed:** typed metadata-block enumeration/mutation, picture creation/replacement/removal, BEXT/iXML access, and typed ID3v2 operations.
+- **Not exposed:** typed metadata-block enumeration/mutation, picture creation/replacement/removal, BEXT/iXML access, and typed ID3v2 frame subclasses/semantic editing. Generic binary frame operations are exposed when an ID3v2 tag is present.
 
 ### 6.3 Ogg Vorbis and Ogg Opus
 
@@ -217,20 +217,20 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.9 WAV
 
 - **TagLib:** `RIFF::WAV::File` supports ID3v2 and RIFF INFO tags, audio properties, BEXT/iXML raw data access, and save/strip operations. The RIFF base exposes chunk-oriented structures.
-- **Binding:** WAV parser admission, ID3v2/RIFF INFO family detection, common properties, audio snapshot, normalized artwork read when available through the active tag, ID3v2 structural snapshots, version-selectable ID3v2.3/2.4 save, and default save are connected.
-- **Not exposed:** BEXT/iXML getters/setters, raw chunk enumeration/mutation, broadcast metadata DTOs, and typed ID3v2 frames.
+- **Binding:** WAV parser admission, ID3v2/RIFF INFO family detection, common properties, audio snapshot, normalized artwork read when available through the active tag, ID3v2 structural/frame snapshots, generic binary frame mutations, version-selectable ID3v2.3/2.4 save, and default save are connected.
+- **Not exposed:** BEXT/iXML getters/setters, raw chunk enumeration/mutation, broadcast metadata DTOs, and typed ID3v2 frame subclasses/semantic editing.
 
 ### 6.10 AIFF
 
 - **TagLib:** `RIFF::AIFF::File` supports ID3v2 tags, AIFF audio properties, and save operations; RIFF chunk infrastructure is available upstream.
-- **Binding:** parser admission, common properties, common audio snapshot, normalized artwork read when available through ID3v2, ID3v2 structural snapshots, version-selectable ID3v2.3/2.4 save, and default save are connected. The current tag-family detector reports `AIFF_TAG` when the AIFF ID3v2 tag is present.
-- **Not exposed:** AIFF chunk traversal/editing, typed ID3v2 frames, and AIFF-specific property details beyond the common snapshot.
+- **Binding:** parser admission, common properties, common audio snapshot, normalized artwork read when available through ID3v2, ID3v2 structural/frame snapshots, generic binary frame mutations, version-selectable ID3v2.3/2.4 save, and default save are connected. The current tag-family detector reports `AIFF_TAG` when the AIFF ID3v2 tag is present.
+- **Not exposed:** AIFF chunk traversal/editing, typed ID3v2 frame subclasses/semantic editing, and AIFF-specific property details beyond the common snapshot.
 
 ### 6.11 DSF
 
 - **TagLib:** `DSF::File` exposes a common tag and DSF audio properties; the tag is based on ID3v2. The upstream DSF parser is distinct from DSDIFF.
-- **Binding:** DSF is admitted and supports common metadata operations, common audio snapshot, ID3v2 structural snapshots, version-selectable ID3v2.3/2.4 save, default save, and generic artwork read when supplied by the tag.
-- **Not exposed:** typed ID3v2 frame operations and DSF-specific structure access. Current tag-family reporting identifies ID3v2 only when the generic tag is non-empty.
+- **Binding:** DSF is admitted and supports common metadata operations, common audio snapshot, ID3v2 structural/frame snapshots, generic binary frame mutations, version-selectable ID3v2.3/2.4 save, default save, and generic artwork read when supplied by the tag.
+- **Not exposed:** typed ID3v2 frame subclasses/semantic editing and DSF-specific structure access. Current tag-family reporting identifies ID3v2 only when the generic tag is non-empty.
 
 ### 6.12 DSDIFF
 
@@ -247,8 +247,8 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.14 TrueAudio
 
 - **TagLib:** `TrueAudio::File` supports ID3v1/ID3v2 tags, common properties, technical audio properties, and save/strip operations.
-- **Binding:** parser admission, ID3v1/ID3v2 family detection, common metadata operations, ID3v1 version/genre details and validated ID3v1 mutation, common audio snapshot, ID3v2 structural snapshots, normalized artwork read when available, and default save are connected. Explicit version-selectable ID3v2 saving is not available for TrueAudio in TagLib 2.3.2.
-- **Not exposed:** typed ID3v2 frames or TrueAudio-specific property structures.
+- **Binding:** parser admission, ID3v1/ID3v2 family detection, common metadata operations, ID3v1 version/genre details and validated ID3v1 mutation, common audio snapshot, ID3v2 structural/frame snapshots, generic binary frame mutations, normalized artwork read when available, and default save are connected. Explicit version-selectable ID3v2 saving is not available for TrueAudio in TagLib 2.3.2.
+- **Not exposed:** typed ID3v2 frame subclasses/semantic editing or TrueAudio-specific property structures.
 
 ### 6.15 WavPack
 

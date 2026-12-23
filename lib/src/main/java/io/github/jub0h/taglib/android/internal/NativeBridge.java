@@ -89,6 +89,21 @@ final class NativeBridge {
     static native NativeId3v2Info nativeGetId3v2TagInfo(long handle)
             throws NativeTagLibException;
 
+    static native NativeId3v2Frame[] nativeGetId3v2Frames(long handle)
+            throws NativeTagLibException;
+
+    static native void nativeAddId3v2Frame(long handle, byte[] frameData)
+            throws NativeTagLibException;
+
+    static native void nativeReplaceId3v2Frame(long handle, int index, byte[] frameData)
+            throws NativeTagLibException;
+
+    static native void nativeRemoveId3v2Frame(long handle, int index)
+            throws NativeTagLibException;
+
+    static native void nativeRemoveId3v2Frames(long handle, String frameId)
+            throws NativeTagLibException;
+
     static native void nativeSetId3v1GenreNumber(long handle, int genreNumber)
             throws NativeTagLibException;
 

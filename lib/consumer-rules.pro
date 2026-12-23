@@ -45,3 +45,8 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeResourceBudgets {
     *;
 }
+
+# Preserve the JNI ID3v2 frame transport DTO.
+-keep class io.github.jub0h.taglib.android.internal.NativeId3v2Frame {
+    *;
+}

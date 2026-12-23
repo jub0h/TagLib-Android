@@ -970,7 +970,7 @@ The ID3v1 adapter is available through TagLib accessors for MPEG, FLAC, APE, MPC
 
 ### `mpeg/id3v2/id3v2frame.h`
 
-**`Frame` — `WRAPPER`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
+**`Frame` — `WRAPPER`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations. Generic frame snapshots and binary construction are exposed by phase 4.9.3; typed subclass field editing remains deferred.
 
 - `virtual ~Frame();`
 - `Frame(const Frame &) = delete;`
@@ -1054,7 +1054,7 @@ The ID3v1 adapter is available through TagLib accessors for MPEG, FLAC, APE, MPC
 
 ### `mpeg/id3v2/id3v2framefactory.h`
 
-**`FrameFactory` — `INTERNAL`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
+**`FrameFactory` — `WRAPPER`.** `instance()` and `createFrame(const ByteVector &, const Header *)` are used internally by the phase 4.9.3 generic binary frame API; custom factory subclassing and property-specific frame construction remain internal.
 
 - `FrameFactory(const FrameFactory &) = delete;`
 - `FrameFactory &operator=(const FrameFactory &) = delete;`
@@ -1076,7 +1076,7 @@ The ID3v1 adapter is available through TagLib accessors for MPEG, FLAC, APE, MPC
 - `Latin1StringHandler &operator=(const Latin1StringHandler &) = delete;`
 - `virtual String parse(const ByteVector &data) const;`
 
-**`Tag` — `WRAPPER`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
+**`Tag` — `WRAPPER`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations. Phase 4.9.3 uses ordered frame enumeration, add, indexed remove/rebuild, and remove-by-ID operations.
 
 - `Tag();`
 - `Tag(File *file, offset_t tagOffset, const FrameFactory *factory = FrameFactory::instance());`
