@@ -3276,9 +3276,9 @@ For each symbol, the evidence should be read in this order: (1) public declarati
 
 ### 6.1 Current public Kotlin surface
 
-The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models, `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets, exceptions and `PublishMode`. It provides a generic metadata contract, not typed public objects for every TagLib format class.
+The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` model), `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets, exceptions and `PublishMode`. It provides a generic metadata contract, not typed public objects for every TagLib format class.
 
-Current public Kotlin top-level files audited: `Artwork.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
+Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
 
 ### 6.2 Current JNI operations
 
@@ -3319,7 +3319,7 @@ The bridge currently transports session open/close, audio properties, format inf
 |---|---|---|
 | Common properties and multi-value maps | Implemented through `Tag`, `File` and `PropertyMap` | Generic read/write/remove-unsupported wrapper implemented |
 | Common audio properties | Implemented through `AudioProperties` and per-format `Properties` | Detached common snapshot implemented (duration, bitrate, sample rate, channels) |
-| Artwork | Multiple typed implementations plus normalized complex-property interface | Read-only detached artwork snapshots and bytes implemented |
+| Artwork | Multiple typed implementations plus normalized complex-property interface | Read-only detached artwork snapshots and bytes implemented; validated immutable `ArtworkInput` model added for later mutation phases, with no write operation exposed yet |
 | ID3v1/ID3v2 typed frames | Public frame/tag APIs and source implementations | Not exposed as typed Kotlin API |
 | APE items / ASF attributes | Public typed item/attribute APIs and source implementations | Not exposed as typed Kotlin API |
 | FLAC blocks / pictures | Public typed metadata-block and picture APIs | Limited preservation preflight and generic artwork extraction; not full typed API |

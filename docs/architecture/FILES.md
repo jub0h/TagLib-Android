@@ -13,6 +13,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `docs/architecture/PHASE-4.6.6-API-COMPATIBILITY-POLICY.md` | Defines public Kotlin package and naming conventions, detached snapshots and editing-input rules, null/empty/index semantics, partial-write and publication result contracts, unknown enum handling, experimental API lifecycle, deprecation and JVM binary compatibility policy, and the complete phase 4.6.5 public Kotlin API inventory. |
 | `docs/architecture/PHASE-4.7.1-PROPERTY-MAP.md` | Defines the completed common PropertyMap snapshot, replacement, partial update, merge, selective removal, normalization, empty-list, unsupported-data, resource-limit, and write-failure contracts. |
 | `docs/architecture/PHASE-4.7.4-WRITE-MANAGEMENT.md` | Defines grouped Working Copy write execution, preflight validation, per-operation outcomes, save-once behavior, native-session invalidation, and the separation between save and publication. |
+| `docs/architecture/PHASE-4.8.1-ARTWORK-MODEL.md` | Defines the common artwork input model, picture-type normalization, defensive byte ownership, metadata validation, and the boundary between artwork models and later mutation phases. |
 
 ## Root Configuration
 
@@ -53,6 +54,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the public exception hierarchy for source, parser, resource-limit, source-change, permission-recovery, publication-integrity, reason-coded publication, and cleanup failures. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioProperties.kt` | Defines the public immutable snapshot of common technical audio properties, including duration, bitrate, sample rate, and channel count. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Artwork.kt` | Defines public embedded-picture metadata, standardized picture categories, and a detached picture-byte snapshot with defensive array copies. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkInput.kt` | Defines validated immutable input metadata and defensively owned image bytes for the later artwork mutation API; it does not perform image decoding or native writes. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, granular operation-capability, and tag-family identifiers, together with an immutable format snapshot that separates format support, session availability, and their effective intersection. Existing capability identifiers retain their original ordinals; unimplemented operations are never advertised. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Defines the common metadata read/write contract, including multi-value properties, explicit unsupported-data removal, and nullable convenience fields. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteResult.kt` | Defines the immutable result of common metadata mutation, including values TagLib could not apply. |
