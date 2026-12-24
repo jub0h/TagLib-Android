@@ -92,6 +92,11 @@ class TagSession internal constructor(
     val mpegProperties: MpegAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::mpegAudioProperties)
 
+    /** Returns a detached XiphComment snapshot when the parser exposes one. */
+    @get:Throws(TagLibException::class)
+    val xiphCommentInfo: XiphCommentInfo?
+        get() = withNativeSession(NativeSessionAdapter::xiphCommentInfo)
+
     /**
      * Returns the detected format and the capabilities currently implemented
      * for this session. Context-backed sessions parse their private working

@@ -10,6 +10,7 @@ import io.github.jub0h.taglib.android.MpegChannelConfiguration
 import io.github.jub0h.taglib.android.MpegChannelMode
 import io.github.jub0h.taglib.android.MpegVersion
 import io.github.jub0h.taglib.android.MpegVbrHeader
+import io.github.jub0h.taglib.android.XiphCommentInfo
 import io.github.jub0h.taglib.android.AudioTagType
 import io.github.jub0h.taglib.android.Id3v1Genres
 import io.github.jub0h.taglib.android.Id3v2TagInfo
@@ -146,6 +147,18 @@ internal object NativeSessionAdapter {
             frameLengthBytes = optional(14),
             samplesPerFrame = optional(15),
             vbrHeader = vbr
+        )
+    }
+
+    fun xiphCommentInfo(handle: Long): XiphCommentInfo? = translate {
+        val native = NativeBridge.nativeGetXiphCommentInfo(handle)
+            ?: return@translate null
+        require(native.fieldCount >= 0L) {
+            "The native XiphComment field count is invalid."
+        }
+        XiphCommentInfo(
+            vendorId = native.vendorId,
+            fieldCount = native.fieldCount
         )
     }
 

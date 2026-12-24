@@ -957,6 +957,11 @@ struct NativeTagFamilyRecord {
     bool presentInSource = false;
 };
 
+struct NativeXiphCommentInfo {
+    std::string vendorId;
+    uint64_t fieldCount = 0U;
+};
+
 class NativeSession;
 void validateComplexPropertiesSnapshot(
         const TagLib::List<TagLib::VariantMap> &values,
@@ -1187,6 +1192,97 @@ public:
         ensureOpen(operation);
         auto *mpeg = dynamic_cast<TagLib::MPEG::File *>(file_.get());
         return mpeg;
+    }
+
+    bool xiphCommentInfo(NativeXiphCommentInfo *result) {
+        const char *operation = "xiphCommentInfo";
+        ensureOpen(operation);
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState(operation);
+        if (result == nullptr) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "The XiphComment result destination must not be null.");
+        }
+
+        const std::vector<std::string> available = availableTagTypes();
+        if (std::find(available.begin(), available.end(), "XIPH_COMMENT") == available.end()) {
+            verifyStream(operation);
+            return false;
+        }
+        auto *tag = dynamic_cast<TagLib::Ogg::XiphComment *>(
+                tagForTypeIfPresent("XIPH_COMMENT", operation));
+        if (tag == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+
+        uint64_t metadataBytes = 0U;
+        uint64_t metadataStrings = 0U;
+        uint64_t textValueCount = 0U;
+        auto accountText = [&](const TagLib::String &value, bool countAsField) {
+            const std::string utf8 = value.to8Bit(true);
+            const uint64_t size = static_cast<uint64_t>(utf8.size());
+            if (size > maxTextFieldBytes_) {
+                throw NativeFailure(kResourceLimit, operation,
+                        "XiphComment text exceeded maxTextFieldBytes.", 0,
+                        "maxTextFieldBytes", static_cast<jlong>(size),
+                        static_cast<jlong>(maxTextFieldBytes_));
+            }
+            if (size > maxMetadataBytes_ - std::min(metadataBytes, maxMetadataBytes_)) {
+                const uint64_t attempted = size > std::numeric_limits<uint64_t>::max() - metadataBytes
+                        ? std::numeric_limits<uint64_t>::max() : metadataBytes + size;
+                throw NativeFailure(kResourceLimit, operation,
+                        "XiphComment metadata exceeded maxMetadataBytes.", 0,
+                        "maxMetadataBytes", static_cast<jlong>(attempted),
+                        static_cast<jlong>(maxMetadataBytes_));
+            }
+            metadataBytes += size;
+            if (countAsField && ++metadataStrings > maxTextFields_) {
+                throw NativeFailure(kResourceLimit, operation,
+                        "XiphComment metadata exceeded maxTextFields.", 0,
+                        "maxTextFields", static_cast<jlong>(metadataStrings),
+                        static_cast<jlong>(maxTextFields_));
+            }
+            return utf8;
+        };
+
+        NativeXiphCommentInfo snapshot;
+        snapshot.vendorId = accountText(tag->vendorID(), false);
+        const TagLib::Ogg::FieldListMap &fields = tag->fieldListMap();
+        for (auto iterator = fields.cbegin(); iterator != fields.cend(); ++iterator) {
+            (void) accountText(iterator->first, true);
+            const uint64_t valueCount = static_cast<uint64_t>(iterator->second.size());
+            if (valueCount > maxTextFields_ - std::min(textValueCount, maxTextFields_)) {
+                const uint64_t attempted = valueCount > std::numeric_limits<uint64_t>::max() - textValueCount
+                        ? std::numeric_limits<uint64_t>::max() : textValueCount + valueCount;
+                throw NativeFailure(kResourceLimit, operation,
+                        "XiphComment values exceeded maxTextFields.", 0,
+                        "maxTextFields", static_cast<jlong>(attempted),
+                        static_cast<jlong>(maxTextFields_));
+            }
+            textValueCount += valueCount;
+            for (const TagLib::String &value : iterator->second) {
+                (void) accountText(value, true);
+            }
+        }
+
+        snapshot.fieldCount = static_cast<uint64_t>(tag->fieldCount());
+        if (snapshot.fieldCount < textValueCount) {
+            throw NativeFailure(kParserIncomplete, operation,
+                    "TagLib returned an inconsistent XiphComment field count.");
+        }
+        const uint64_t pictureCount = snapshot.fieldCount - textValueCount;
+        if (pictureCount > maxArtworkCount_) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "XiphComment picture records exceeded maxArtworkCount.", 0,
+                    "maxArtworkCount", static_cast<jlong>(pictureCount),
+                    static_cast<jlong>(maxArtworkCount_));
+        }
+
+        *result = std::move(snapshot);
+        verifyStream(operation);
+        return true;
     }
 
     FormatDescription formatDescription() const {
@@ -6110,6 +6206,42 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeStripTag(
         session->stripTag(type);
     } catch (...) {
         throwCurrentException(environment, "stripTag");
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetXiphCommentInfo(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        NativeXiphCommentInfo info;
+        if (!session->xiphCommentInfo(&info)) return nullptr;
+
+        jstring vendorId = newUtf8String(environment, info.vendorId);
+        if (vendorId == nullptr || environment->ExceptionCheck()) return nullptr;
+        jclass dtoClass = environment->FindClass(
+                "io/github/jub0h/taglib/android/internal/NativeXiphCommentInfo");
+        if (dtoClass == nullptr || environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(vendorId);
+            return nullptr;
+        }
+        jmethodID constructor = environment->GetMethodID(
+                dtoClass, "<init>", "(Ljava/lang/String;J)V");
+        jobject result = nullptr;
+        if (constructor != nullptr && !environment->ExceptionCheck()) {
+            result = environment->NewObject(dtoClass, constructor, vendorId,
+                    static_cast<jlong>(info.fieldCount));
+        }
+        environment->DeleteLocalRef(dtoClass);
+        environment->DeleteLocalRef(vendorId);
+        return result;
+    } catch (...) {
+        throwCurrentException(environment, "xiphCommentInfo");
+        return nullptr;
     }
 }
 
