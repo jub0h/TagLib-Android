@@ -102,6 +102,21 @@ class TagSession internal constructor(
     val flacMetadataInfo: FlacMetadataInfo?
         get() = withNativeSession(NativeSessionAdapter::flacMetadataInfo)
 
+    /** Returns the physical pages and logical streams of an Ogg container, or null for non-Ogg files. */
+    @get:Throws(TagLibException::class)
+    val oggContainerInfo: OggContainerInfo?
+        get() = withNativeSession(NativeSessionAdapter::oggContainerInfo)
+
+    /**
+     * Reads one complete Ogg page without reconstructing it, preserving its original checksum.
+     * Returns null for non-Ogg sessions and rejects indexes outside the page list.
+     */
+    @Throws(TagLibException::class)
+    fun readOggPage(index: Int): OggPageData? {
+        require(index >= 0) { "Ogg page index must not be negative." }
+        return withNativeSession { handle -> NativeSessionAdapter.readOggPage(handle, index) }
+    }
+
     /**
      * Reads the iXML payload from a native FLAC file. Returns null for an
      * unsupported format or when TagLib reports no iXML payload. Assigning

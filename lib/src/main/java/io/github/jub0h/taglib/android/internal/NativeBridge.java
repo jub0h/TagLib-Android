@@ -80,6 +80,12 @@ final class NativeBridge {
     static native NativeFlacMetadataInfo nativeGetFlacMetadataInfo(long handle)
             throws NativeTagLibException;
 
+    static native NativeOggContainerInfo nativeGetOggContainerInfo(long handle)
+            throws NativeTagLibException;
+
+    static native NativeOggPageData nativeReadOggPage(long handle, int index)
+            throws NativeTagLibException;
+
     static native String nativeGetFlacIXMLData(long handle)
             throws NativeTagLibException;
 

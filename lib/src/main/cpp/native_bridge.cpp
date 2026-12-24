@@ -41,6 +41,7 @@
 #include "mpeg/id3v2/id3v2framefactory.h"
 #include "ape/apetag.h"
 #include "ogg/xiphcomment.h"
+#include "ogg/oggfile.h"
 #include "mp4/mp4tag.h"
 #include "asf/asftag.h"
 #include "riff/wav/infotag.h"
@@ -978,6 +979,32 @@ struct NativeFlacAudioProperties {
     TagLib::ByteVector signature;
 };
 
+struct NativeOggPageRecord {
+    uint64_t fileOffset = 0U;
+    uint32_t pageSizeBytes = 0U;
+    uint32_t headerSizeBytes = 0U;
+    uint32_t dataSizeBytes = 0U;
+    uint32_t streamSerialNumber = 0U;
+    uint32_t pageSequenceNumber = 0U;
+    int64_t absoluteGranularPosition = -1;
+    bool firstPacketContinued = false;
+    bool lastPacketCompleted = false;
+    bool firstPageOfStream = false;
+    bool lastPageOfStream = false;
+    std::vector<int> packetFragmentSizes;
+};
+
+struct NativeOggStreamRecord {
+    uint32_t serialNumber = 0U;
+    uint32_t pageCount = 0U;
+    uint32_t firstPageSequenceNumber = 0U;
+    uint32_t lastPageSequenceNumber = 0U;
+    int64_t firstGranulePosition = -1;
+    int64_t lastGranulePosition = -1;
+    bool hasBeginningOfStream = false;
+    bool hasEndOfStream = false;
+};
+
 class NativeSession;
 void validateComplexPropertiesSnapshot(
         const TagLib::List<TagLib::VariantMap> &values,
@@ -1208,6 +1235,266 @@ public:
         ensureOpen(operation);
         auto *mpeg = dynamic_cast<TagLib::MPEG::File *>(file_.get());
         return mpeg;
+    }
+
+    bool oggContainerInfo(
+            std::vector<NativeOggPageRecord> *pages,
+            std::vector<NativeOggStreamRecord> *streams
+    ) {
+        const char *operation = "oggContainerInfo";
+        ensureOpen(operation);
+        taglib_android::ScopedContainerBudget containerScope(containerBudgetState());
+        if (pages == nullptr || streams == nullptr) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "Ogg result destinations must not be null.");
+        }
+        auto *ogg = dynamic_cast<TagLib::Ogg::File *>(file_.get());
+        if (ogg == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+        if (oggPageCacheValid_) {
+            *pages = oggPageCache_;
+            *streams = oggStreamCache_;
+            verifyStream(operation);
+            return true;
+        }
+
+        pages->clear();
+        streams->clear();
+        const TagLib::offset_t fileLength = file_->length();
+
+        auto readExact = [&](TagLib::offset_t position, size_t length,
+                             TagLib::ByteVector *result) -> bool {
+            result->clear();
+            file_->seek(position);
+            size_t remaining = length;
+            const size_t chunkLimit = std::max<size_t>(1U, maxSingleReadBytes_);
+            while (remaining > 0U) {
+                const size_t chunkSize = std::min(remaining, chunkLimit);
+                const TagLib::ByteVector chunk = file_->readBlock(chunkSize);
+                if (chunk.size() != chunkSize) return false;
+                result->append(chunk);
+                remaining -= chunkSize;
+            }
+            return true;
+        };
+
+        TagLib::offset_t capture = -1;
+        if (fileLength >= 4) {
+            TagLib::ByteVector prefix;
+            if (!readExact(0, 4U, &prefix)) {
+                verifyStream(operation);
+                throw NativeFailure(kParserIncomplete, operation,
+                        "The Ogg capture-pattern prefix could not be read completely.");
+            }
+            if (prefix.startsWith("OggS")) capture = 0;
+        }
+
+        TagLib::offset_t scanOffset = 0;
+        std::string overlap;
+        const size_t scanChunkLimit = std::max<size_t>(1U, maxSingleReadBytes_);
+        while (capture < 0 && scanOffset < fileLength) {
+            const size_t chunkSize = static_cast<size_t>(std::min<TagLib::offset_t>(
+                    static_cast<TagLib::offset_t>(scanChunkLimit), fileLength - scanOffset));
+            TagLib::ByteVector chunk;
+            if (!readExact(scanOffset, chunkSize, &chunk)) {
+                verifyStream(operation);
+                throw NativeFailure(kParserIncomplete, operation,
+                        "The Ogg capture-pattern scan reached an incomplete read.");
+            }
+            std::string window = overlap;
+            if (!chunk.isEmpty()) {
+                window.append(chunk.data(), chunk.size());
+            }
+            const size_t match = window.find("OggS");
+            if (match != std::string::npos) {
+                capture = scanOffset - static_cast<TagLib::offset_t>(overlap.size())
+                        + static_cast<TagLib::offset_t>(match);
+                break;
+            }
+            overlap = window.size() <= 3U ? window : window.substr(window.size() - 3U);
+            scanOffset += static_cast<TagLib::offset_t>(chunkSize);
+        }
+        if (capture < 0) {
+            verifyStream(operation);
+            return true;
+        }
+
+        std::map<uint32_t, NativeOggStreamRecord> grouped;
+        uint64_t snapshotBytes = 0U;
+        TagLib::offset_t offset = capture;
+        constexpr uint64_t maximumPageBytes = 65307ULL;
+        while (offset < fileLength) {
+            if (!taglib_android::containerBudgetCheckLevel(
+                        static_cast<unsigned int>(pages->size() + 1U))
+                    || !taglib_android::containerBudgetCountTotal()) {
+                verifyBudgetState(operation);
+            }
+
+            TagLib::ByteVector fixedHeader;
+            if (fileLength - offset < 27) {
+                throw NativeFailure(kParserIncomplete, operation,
+                        "An Ogg page header is incomplete or invalid.");
+            }
+            if (!readExact(offset, 27U, &fixedHeader)) {
+                verifyStream(operation);
+                throw NativeFailure(kParserIncomplete, operation,
+                        "An Ogg page header is incomplete or invalid.");
+            }
+            if (fixedHeader.size() != 27U || !fixedHeader.startsWith("OggS")) {
+                throw NativeFailure(kParserIncomplete, operation,
+                        "An Ogg page header is incomplete or invalid.");
+            }
+
+            const unsigned int segmentCount =
+                    static_cast<unsigned char>(fixedHeader[26]);
+            if (segmentCount == 0U) {
+                throw NativeFailure(kParserIncomplete, operation,
+                        "An Ogg page has an empty lacing table.");
+            }
+            TagLib::ByteVector lacing;
+            if (!readExact(offset + 27, segmentCount, &lacing)) {
+                verifyStream(operation);
+                throw NativeFailure(kParserIncomplete, operation,
+                        "An Ogg page lacing table is incomplete.");
+            }
+            if (lacing.size() != segmentCount) {
+                throw NativeFailure(kParserIncomplete, operation,
+                        "An Ogg page lacing table is incomplete.");
+            }
+
+            const uint32_t headerSize = 27U + segmentCount;
+            uint64_t dataSize = 0U;
+            int packetSize = 0;
+            std::vector<int> fragments;
+            fragments.reserve(segmentCount);
+            bool lastPacketCompleted = true;
+            for (unsigned int index = 0; index < segmentCount; ++index) {
+                const int lace = static_cast<unsigned char>(lacing[index]);
+                dataSize += static_cast<uint64_t>(lace);
+                packetSize += lace;
+                if (lace < 255) {
+                    fragments.push_back(packetSize);
+                    packetSize = 0;
+                }
+            }
+            if (packetSize > 0) {
+                fragments.push_back(packetSize);
+                lastPacketCompleted = false;
+            }
+
+            const uint64_t pageSize = static_cast<uint64_t>(headerSize) + dataSize;
+            if (pageSize > maximumPageBytes
+                    || pageSize > static_cast<uint64_t>(fileLength - offset)) {
+                throw NativeFailure(kParserIncomplete, operation,
+                        "An Ogg page exceeds its format or file boundary.");
+            }
+
+            NativeOggPageRecord page;
+            page.fileOffset = static_cast<uint64_t>(offset);
+            page.headerSizeBytes = headerSize;
+            page.dataSizeBytes = static_cast<uint32_t>(dataSize);
+            page.pageSizeBytes = static_cast<uint32_t>(pageSize);
+            page.streamSerialNumber = fixedHeader.toUInt(14, false);
+            page.pageSequenceNumber = fixedHeader.toUInt(18, false);
+            page.absoluteGranularPosition = fixedHeader.toLongLong(6, false);
+            const unsigned int flags = static_cast<unsigned char>(fixedHeader[5]);
+            page.firstPacketContinued = (flags & 0x01U) != 0U;
+            page.firstPageOfStream = (flags & 0x02U) != 0U;
+            page.lastPageOfStream = (flags & 0x04U) != 0U;
+            page.lastPacketCompleted = lastPacketCompleted;
+            page.packetFragmentSizes = std::move(fragments);
+
+            const uint64_t pageInfoBytes = 96ULL
+                    + static_cast<uint64_t>(page.packetFragmentSizes.size()) * sizeof(jint);
+            if (pageInfoBytes > maxMetadataBytes_
+                    || pageInfoBytes > maxMetadataBytes_ - std::min(snapshotBytes, maxMetadataBytes_)) {
+                const uint64_t attempted = pageInfoBytes > std::numeric_limits<uint64_t>::max() - snapshotBytes
+                        ? std::numeric_limits<uint64_t>::max() : snapshotBytes + pageInfoBytes;
+                throw NativeFailure(kResourceLimit, operation,
+                        "Ogg page metadata exceeds maxMetadataBytes.", 0,
+                        "maxMetadataBytes", static_cast<jlong>(attempted),
+                        static_cast<jlong>(maxMetadataBytes_));
+            }
+            snapshotBytes += pageInfoBytes;
+
+            auto &stream = grouped[page.streamSerialNumber];
+            if (stream.pageCount == 0U) {
+                stream.serialNumber = page.streamSerialNumber;
+                stream.firstPageSequenceNumber = page.pageSequenceNumber;
+                stream.firstGranulePosition = page.absoluteGranularPosition;
+            }
+            if (stream.pageCount == std::numeric_limits<uint32_t>::max()) {
+                throw NativeFailure(kResourceLimit, operation,
+                        "An Ogg logical stream contains too many pages.");
+            }
+            ++stream.pageCount;
+            stream.lastPageSequenceNumber = page.pageSequenceNumber;
+            stream.lastGranulePosition = page.absoluteGranularPosition;
+            stream.hasBeginningOfStream = stream.hasBeginningOfStream || page.firstPageOfStream;
+            stream.hasEndOfStream = stream.hasEndOfStream || page.lastPageOfStream;
+            pages->push_back(std::move(page));
+            offset += static_cast<TagLib::offset_t>(pageSize);
+        }
+
+        const uint64_t streamInfoBytes = static_cast<uint64_t>(grouped.size()) * 64ULL;
+        if (streamInfoBytes > maxMetadataBytes_
+                || streamInfoBytes > maxMetadataBytes_ - std::min(snapshotBytes, maxMetadataBytes_)) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "Ogg logical-stream metadata exceeds maxMetadataBytes.", 0,
+                    "maxMetadataBytes",
+                    static_cast<jlong>(snapshotBytes + streamInfoBytes),
+                    static_cast<jlong>(maxMetadataBytes_));
+        }
+        streams->reserve(grouped.size());
+        for (const auto &entry : grouped) streams->push_back(entry.second);
+        oggPageCache_ = *pages;
+        oggStreamCache_ = *streams;
+        oggPageCacheValid_ = true;
+        verifyStream(operation);
+        return true;
+    }
+
+    bool readOggPage(int index, NativeOggPageRecord *page, TagLib::ByteVector *bytes) {
+        const char *operation = "readOggPage";
+        ensureOpen(operation);
+        if (index < 0 || page == nullptr || bytes == nullptr) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "The Ogg page index and result destinations must be valid.");
+        }
+        std::vector<NativeOggPageRecord> pages;
+        std::vector<NativeOggStreamRecord> streams;
+        if (!oggContainerInfo(&pages, &streams)) return false;
+        if (static_cast<size_t>(index) >= pages.size()) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "The requested Ogg page index is out of range.");
+        }
+        *page = pages[static_cast<size_t>(index)];
+        if (page->pageSizeBytes > maxMetadataBytes_) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "The Ogg page exceeds maxMetadataBytes.", 0,
+                    "maxMetadataBytes", page->pageSizeBytes,
+                    static_cast<jlong>(maxMetadataBytes_));
+        }
+        file_->seek(static_cast<TagLib::offset_t>(page->fileOffset));
+        bytes->clear();
+        size_t remaining = page->pageSizeBytes;
+        const size_t chunkLimit = std::max<size_t>(1U, maxSingleReadBytes_);
+        while (remaining > 0U) {
+            const size_t chunkSize = std::min(remaining, chunkLimit);
+            const TagLib::ByteVector chunk = file_->readBlock(chunkSize);
+            if (chunk.size() != chunkSize) break;
+            bytes->append(chunk);
+            remaining -= chunkSize;
+        }
+        if (bytes->size() != page->pageSizeBytes) {
+            verifyStream(operation);
+            throw NativeFailure(kParserIncomplete, operation,
+                    "The original Ogg page could not be read completely.");
+        }
+        verifyStream(operation);
+        return true;
     }
 
     bool xiphCommentInfo(NativeXiphCommentInfo *result) {
@@ -1610,6 +1897,9 @@ public:
 
     void ensureWritable(const char *operation) const {
         ensureOpen(operation);
+        oggPageCacheValid_ = false;
+        oggPageCache_.clear();
+        oggStreamCache_.clear();
         if (file_->readOnly() || stream_->readOnly()) {
             throw NativeFailure(
                     kReadOnly,
@@ -3531,6 +3821,9 @@ private:
     struct stat contentPublicationStatus_;
     bool writeFailed_;
     bool closed_;
+    mutable bool oggPageCacheValid_ = false;
+    mutable std::vector<NativeOggPageRecord> oggPageCache_;
+    mutable std::vector<NativeOggStreamRecord> oggStreamCache_;
     std::vector<std::string> sourcePresentTagTypes_;
 };
 
@@ -6363,6 +6656,174 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFlacMetadataI
         return result;
     } catch (...) {
         throwCurrentException(environment, "flacMetadataInfo");
+        return nullptr;
+    }
+}
+
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetOggContainerInfo(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        std::vector<NativeOggPageRecord> pages;
+        std::vector<NativeOggStreamRecord> streams;
+        if (!session->oggContainerInfo(&pages, &streams)) return nullptr;
+
+        jclass pageClass = environment->FindClass(
+                "io/github/jub0h/taglib/android/internal/NativeOggPageInfo");
+        jclass streamClass = environment->FindClass(
+                "io/github/jub0h/taglib/android/internal/NativeOggLogicalStreamInfo");
+        jclass containerClass = environment->FindClass(
+                "io/github/jub0h/taglib/android/internal/NativeOggContainerInfo");
+        if (pageClass == nullptr || streamClass == nullptr || containerClass == nullptr
+                || environment->ExceptionCheck()) return nullptr;
+        jmethodID pageCtor = environment->GetMethodID(pageClass, "<init>",
+                "(JIIIJJJZZZZ[I)V");
+        jmethodID streamCtor = environment->GetMethodID(streamClass, "<init>",
+                "(JIJJJJZZ)V");
+        jmethodID containerCtor = environment->GetMethodID(containerClass, "<init>",
+                "([Lio/github/jub0h/taglib/android/internal/NativeOggPageInfo;"
+                "[Lio/github/jub0h/taglib/android/internal/NativeOggLogicalStreamInfo;)V");
+        if (pageCtor == nullptr || streamCtor == nullptr || containerCtor == nullptr
+                || environment->ExceptionCheck()) return nullptr;
+
+        jobjectArray pageArray = environment->NewObjectArray(
+                static_cast<jsize>(pages.size()), pageClass, nullptr);
+        jobjectArray streamArray = environment->NewObjectArray(
+                static_cast<jsize>(streams.size()), streamClass, nullptr);
+        if (pageArray == nullptr || streamArray == nullptr || environment->ExceptionCheck()) {
+            return nullptr;
+        }
+        for (size_t index = 0; index < pages.size(); ++index) {
+            const auto &page = pages[index];
+            jintArray fragments = environment->NewIntArray(
+                    static_cast<jsize>(page.packetFragmentSizes.size()));
+            if (fragments == nullptr || environment->ExceptionCheck()) return nullptr;
+            if (!page.packetFragmentSizes.empty()) {
+                environment->SetIntArrayRegion(fragments, 0,
+                        static_cast<jsize>(page.packetFragmentSizes.size()),
+                        page.packetFragmentSizes.data());
+            }
+            jobject item = environment->NewObject(pageClass, pageCtor,
+                    static_cast<jlong>(page.fileOffset),
+                    static_cast<jint>(page.pageSizeBytes),
+                    static_cast<jint>(page.headerSizeBytes),
+                    static_cast<jint>(page.dataSizeBytes),
+                    static_cast<jlong>(page.streamSerialNumber),
+                    static_cast<jlong>(page.pageSequenceNumber),
+                    static_cast<jlong>(page.absoluteGranularPosition),
+                    page.firstPacketContinued ? JNI_TRUE : JNI_FALSE,
+                    page.lastPacketCompleted ? JNI_TRUE : JNI_FALSE,
+                    page.firstPageOfStream ? JNI_TRUE : JNI_FALSE,
+                    page.lastPageOfStream ? JNI_TRUE : JNI_FALSE,
+                    fragments);
+            environment->DeleteLocalRef(fragments);
+            if (item == nullptr || environment->ExceptionCheck()) return nullptr;
+            environment->SetObjectArrayElement(pageArray, static_cast<jsize>(index), item);
+            environment->DeleteLocalRef(item);
+            if (environment->ExceptionCheck()) return nullptr;
+        }
+        for (size_t index = 0; index < streams.size(); ++index) {
+            const auto &stream = streams[index];
+            jobject item = environment->NewObject(streamClass, streamCtor,
+                    static_cast<jlong>(stream.serialNumber),
+                    static_cast<jint>(stream.pageCount),
+                    static_cast<jlong>(stream.firstPageSequenceNumber),
+                    static_cast<jlong>(stream.lastPageSequenceNumber),
+                    static_cast<jlong>(stream.firstGranulePosition),
+                    static_cast<jlong>(stream.lastGranulePosition),
+                    stream.hasBeginningOfStream ? JNI_TRUE : JNI_FALSE,
+                    stream.hasEndOfStream ? JNI_TRUE : JNI_FALSE);
+            if (item == nullptr || environment->ExceptionCheck()) return nullptr;
+            environment->SetObjectArrayElement(streamArray, static_cast<jsize>(index), item);
+            environment->DeleteLocalRef(item);
+            if (environment->ExceptionCheck()) return nullptr;
+        }
+        jobject result = environment->NewObject(containerClass, containerCtor,
+                pageArray, streamArray);
+        environment->DeleteLocalRef(pageArray);
+        environment->DeleteLocalRef(streamArray);
+        environment->DeleteLocalRef(pageClass);
+        environment->DeleteLocalRef(streamClass);
+        environment->DeleteLocalRef(containerClass);
+        session->verifyStream("oggContainerInfo");
+        return result;
+    } catch (...) {
+        throwCurrentException(environment, "oggContainerInfo");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeReadOggPage(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jint index
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        NativeOggPageRecord page;
+        TagLib::ByteVector bytes;
+        if (!session->readOggPage(index, &page, &bytes)) return nullptr;
+
+        jclass pageClass = environment->FindClass(
+                "io/github/jub0h/taglib/android/internal/NativeOggPageInfo");
+        jclass dataClass = environment->FindClass(
+                "io/github/jub0h/taglib/android/internal/NativeOggPageData");
+        if (pageClass == nullptr || dataClass == nullptr || environment->ExceptionCheck()) {
+            return nullptr;
+        }
+        jmethodID pageCtor = environment->GetMethodID(pageClass, "<init>",
+                "(JIIIJJJZZZZ[I)V");
+        jmethodID dataCtor = environment->GetMethodID(dataClass, "<init>",
+                "(Lio/github/jub0h/taglib/android/internal/NativeOggPageInfo;[B)V");
+        if (pageCtor == nullptr || dataCtor == nullptr || environment->ExceptionCheck()) {
+            return nullptr;
+        }
+        jintArray fragments = environment->NewIntArray(
+                static_cast<jsize>(page.packetFragmentSizes.size()));
+        if (fragments == nullptr || environment->ExceptionCheck()) return nullptr;
+        if (!page.packetFragmentSizes.empty()) {
+            environment->SetIntArrayRegion(fragments, 0,
+                    static_cast<jsize>(page.packetFragmentSizes.size()),
+                    page.packetFragmentSizes.data());
+        }
+        jobject pageObject = environment->NewObject(pageClass, pageCtor,
+                static_cast<jlong>(page.fileOffset),
+                static_cast<jint>(page.pageSizeBytes),
+                static_cast<jint>(page.headerSizeBytes),
+                static_cast<jint>(page.dataSizeBytes),
+                static_cast<jlong>(page.streamSerialNumber),
+                static_cast<jlong>(page.pageSequenceNumber),
+                static_cast<jlong>(page.absoluteGranularPosition),
+                page.firstPacketContinued ? JNI_TRUE : JNI_FALSE,
+                page.lastPacketCompleted ? JNI_TRUE : JNI_FALSE,
+                page.firstPageOfStream ? JNI_TRUE : JNI_FALSE,
+                page.lastPageOfStream ? JNI_TRUE : JNI_FALSE,
+                fragments);
+        environment->DeleteLocalRef(fragments);
+        if (pageObject == nullptr || environment->ExceptionCheck()) return nullptr;
+        jbyteArray data = environment->NewByteArray(static_cast<jsize>(bytes.size()));
+        if (data == nullptr || environment->ExceptionCheck()) return nullptr;
+        if (!bytes.isEmpty()) {
+            environment->SetByteArrayRegion(data, 0, static_cast<jsize>(bytes.size()),
+                    reinterpret_cast<const jbyte *>(bytes.data()));
+        }
+        jobject result = environment->NewObject(dataClass, dataCtor, pageObject, data);
+        environment->DeleteLocalRef(pageObject);
+        environment->DeleteLocalRef(data);
+        environment->DeleteLocalRef(pageClass);
+        environment->DeleteLocalRef(dataClass);
+        session->verifyStream("readOggPage");
+        return result;
+    } catch (...) {
+        throwCurrentException(environment, "readOggPage");
         return nullptr;
     }
 }
