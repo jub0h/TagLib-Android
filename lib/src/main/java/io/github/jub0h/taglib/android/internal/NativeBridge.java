@@ -70,6 +70,22 @@ final class NativeBridge {
             long handle
     ) throws NativeTagLibException;
 
+    static native NativeVorbisAudioProperties nativeGetVorbisAudioProperties(
+            long handle
+    ) throws NativeTagLibException;
+
+    static native NativeOpusAudioProperties nativeGetOpusAudioProperties(
+            long handle
+    ) throws NativeTagLibException;
+
+    static native NativeSpeexAudioProperties nativeGetSpeexAudioProperties(
+            long handle
+    ) throws NativeTagLibException;
+
+    static native NativeFlacAudioProperties nativeGetOggFlacAudioProperties(
+            long handle
+    ) throws NativeTagLibException;
+
     static native NativeXiphCommentInfo nativeGetXiphCommentInfo(
             long handle
     ) throws NativeTagLibException;

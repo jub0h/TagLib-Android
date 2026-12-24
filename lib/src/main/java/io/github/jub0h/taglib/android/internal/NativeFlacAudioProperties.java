@@ -1,6 +1,6 @@
 package io.github.jub0h.taglib.android.internal;
 
-/** Immutable JNI transport for FLAC-specific technical properties. */
+/** Immutable JNI transport for native FLAC and Ogg FLAC technical properties. */
 final class NativeFlacAudioProperties {
     final int bitsPerSample;
     final long sampleFrames;

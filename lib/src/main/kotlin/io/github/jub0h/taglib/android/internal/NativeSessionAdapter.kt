@@ -7,6 +7,9 @@ import io.github.jub0h.taglib.android.AudioFormatInfo
 import io.github.jub0h.taglib.android.AudioProperties
 import io.github.jub0h.taglib.android.FlacMetadataBlock
 import io.github.jub0h.taglib.android.FlacAudioProperties
+import io.github.jub0h.taglib.android.OpusAudioProperties
+import io.github.jub0h.taglib.android.SpeexAudioProperties
+import io.github.jub0h.taglib.android.VorbisAudioProperties
 import io.github.jub0h.taglib.android.FlacMetadataInfo
 import io.github.jub0h.taglib.android.MpegAudioProperties
 import io.github.jub0h.taglib.android.MpegChannelConfiguration
@@ -226,6 +229,46 @@ internal object NativeSessionAdapter {
 
     fun flacAudioProperties(handle: Long): FlacAudioProperties? = translate {
         val native = NativeBridge.nativeGetFlacAudioProperties(handle) ?: return@translate null
+        FlacAudioProperties(
+            bitsPerSample = native.bitsPerSample,
+            sampleFrames = native.sampleFrames,
+            signature = native.signature
+        )
+    }
+
+    fun vorbisAudioProperties(handle: Long): VorbisAudioProperties? = translate {
+        NativeBridge.nativeGetVorbisAudioProperties(handle)?.let { native ->
+            VorbisAudioProperties(
+                vorbisVersion = native.vorbisVersion,
+                bitrateMaximum = native.bitrateMaximum,
+                bitrateNominal = native.bitrateNominal,
+                bitrateMinimum = native.bitrateMinimum
+            )
+        }
+    }
+
+    fun opusAudioProperties(handle: Long): OpusAudioProperties? = translate {
+        NativeBridge.nativeGetOpusAudioProperties(handle)?.let { native ->
+            OpusAudioProperties(
+                opusVersion = native.opusVersion,
+                inputSampleRate = native.inputSampleRate,
+                outputGain = native.outputGain
+            )
+        }
+    }
+
+    fun speexAudioProperties(handle: Long): SpeexAudioProperties? = translate {
+        NativeBridge.nativeGetSpeexAudioProperties(handle)?.let { native ->
+            SpeexAudioProperties(
+                speexVersion = native.speexVersion,
+                bitrateNominal = native.bitrateNominal
+            )
+        }
+    }
+
+    fun oggFlacAudioProperties(handle: Long): FlacAudioProperties? = translate {
+        val native = NativeBridge.nativeGetOggFlacAudioProperties(handle)
+            ?: return@translate null
         FlacAudioProperties(
             bitsPerSample = native.bitsPerSample,
             sampleFrames = native.sampleFrames,

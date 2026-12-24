@@ -102,6 +102,26 @@ class TagSession internal constructor(
     val flacMetadataInfo: FlacMetadataInfo?
         get() = withNativeSession(NativeSessionAdapter::flacMetadataInfo)
 
+    /** Returns Vorbis identification-header properties, or null for other formats. */
+    @get:Throws(TagLibException::class)
+    val vorbisAudioProperties: VorbisAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::vorbisAudioProperties)
+
+    /** Returns Opus identification-header properties, or null for other formats. */
+    @get:Throws(TagLibException::class)
+    val opusAudioProperties: OpusAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::opusAudioProperties)
+
+    /** Returns Speex identification-header properties, or null for other formats. */
+    @get:Throws(TagLibException::class)
+    val speexAudioProperties: SpeexAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::speexAudioProperties)
+
+    /** Returns Ogg FLAC STREAMINFO properties using the shared FLAC model, or null for other formats. */
+    @get:Throws(TagLibException::class)
+    val oggFlacAudioProperties: FlacAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::oggFlacAudioProperties)
+
     /** Returns the physical pages and logical streams of an Ogg container, or null for non-Ogg files. */
     @get:Throws(TagLibException::class)
     val oggContainerInfo: OggContainerInfo?

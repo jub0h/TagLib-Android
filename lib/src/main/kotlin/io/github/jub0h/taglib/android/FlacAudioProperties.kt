@@ -1,7 +1,8 @@
 package io.github.jub0h.taglib.android
 
 /**
- * Immutable technical properties exposed by TagLib for native FLAC files.
+ * Immutable technical properties exposed by TagLib for FLAC streams, including
+ * native FLAC and Ogg FLAC.
  *
  * The MD5 signature is the raw 16-byte STREAMINFO signature when TagLib
  * provides it. An empty array means the parser did not provide a complete

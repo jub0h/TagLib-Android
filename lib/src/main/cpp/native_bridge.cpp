@@ -52,6 +52,7 @@
 #include "flac/flacpicture.h"
 #include "flac/flacunknownmetadatablock.h"
 #include "ogg/opus/opusfile.h"
+#include "ogg/opus/opusproperties.h"
 #include "ogg/vorbis/vorbisfile.h"
 #include "ogg/flac/oggflacfile.h"
 #include "mp4/mp4file.h"
@@ -62,6 +63,7 @@
 #include "dsf/dsffile.h"
 #include "mpc/mpcfile.h"
 #include "ogg/speex/speexfile.h"
+#include "ogg/speex/speexproperties.h"
 #include "shorten/shortenfile.h"
 #include "trueaudio/trueaudiofile.h"
 #include "wavpack/wavpackfile.h"
@@ -979,6 +981,24 @@ struct NativeFlacAudioProperties {
     TagLib::ByteVector signature;
 };
 
+struct NativeVorbisAudioProperties {
+    int vorbisVersion = 0;
+    int bitrateMaximum = 0;
+    int bitrateNominal = 0;
+    int bitrateMinimum = 0;
+};
+
+struct NativeOpusAudioProperties {
+    int opusVersion = 0;
+    int inputSampleRate = 0;
+    int outputGain = 0;
+};
+
+struct NativeSpeexAudioProperties {
+    int speexVersion = 0;
+    int bitrateNominal = 0;
+};
+
 struct NativeOggPageRecord {
     uint64_t fileOffset = 0U;
     uint32_t pageSizeBytes = 0U;
@@ -1637,6 +1657,124 @@ public:
         if (result->signature.size() > maxMetadataBytes_) {
             throw NativeFailure(kResourceLimit, operation,
                     "The FLAC stream signature exceeds maxMetadataBytes.", 0,
+                    "maxMetadataBytes", static_cast<jlong>(result->signature.size()),
+                    static_cast<jlong>(maxMetadataBytes_));
+        }
+        verifyStream(operation);
+        return true;
+    }
+
+    bool vorbisAudioProperties(NativeVorbisAudioProperties *result) {
+        const char *operation = "vorbisAudioProperties";
+        ensureOpen(operation);
+        if (result == nullptr) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "The Vorbis audio properties destination must not be null.");
+        }
+        auto *file = dynamic_cast<TagLib::Ogg::Vorbis::File *>(file_.get());
+        if (file == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState(operation);
+        auto *properties = file->audioProperties();
+        if (properties == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+        result->vorbisVersion = properties->vorbisVersion();
+        result->bitrateMaximum = properties->bitrateMaximum();
+        result->bitrateNominal = properties->bitrateNominal();
+        result->bitrateMinimum = properties->bitrateMinimum();
+        verifyStream(operation);
+        return true;
+    }
+
+    bool opusAudioProperties(NativeOpusAudioProperties *result) {
+        const char *operation = "opusAudioProperties";
+        ensureOpen(operation);
+        if (result == nullptr) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "The Opus audio properties destination must not be null.");
+        }
+        auto *file = dynamic_cast<TagLib::Ogg::Opus::File *>(file_.get());
+        if (file == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState(operation);
+        auto *properties = file->audioProperties();
+        if (properties == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+        result->opusVersion = properties->opusVersion();
+        result->inputSampleRate = properties->inputSampleRate();
+        result->outputGain = properties->outputGain();
+        verifyStream(operation);
+        return true;
+    }
+
+    bool speexAudioProperties(NativeSpeexAudioProperties *result) {
+        const char *operation = "speexAudioProperties";
+        ensureOpen(operation);
+        if (result == nullptr) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "The Speex audio properties destination must not be null.");
+        }
+        auto *file = dynamic_cast<TagLib::Ogg::Speex::File *>(file_.get());
+        if (file == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState(operation);
+        auto *properties = file->audioProperties();
+        if (properties == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+        result->speexVersion = properties->speexVersion();
+        result->bitrateNominal = properties->bitrateNominal();
+        verifyStream(operation);
+        return true;
+    }
+
+    bool oggFlacAudioProperties(NativeFlacAudioProperties *result) {
+        const char *operation = "oggFlacAudioProperties";
+        ensureOpen(operation);
+        if (result == nullptr) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "The Ogg FLAC audio properties destination must not be null.");
+        }
+        auto *file = dynamic_cast<TagLib::Ogg::FLAC::File *>(file_.get());
+        if (file == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState(operation);
+        auto *properties = file->audioProperties();
+        if (properties == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+        result->bitsPerSample = properties->bitsPerSample();
+        result->sampleFrames = properties->sampleFrames();
+        result->signature = properties->signature();
+        if (!result->signature.isEmpty() && result->signature.size() != 16U) {
+            throw NativeFailure(kParserIncomplete, operation,
+                    "TagLib returned an incomplete Ogg FLAC STREAMINFO signature.");
+        }
+        if (result->signature.size() > maxMetadataBytes_) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "The Ogg FLAC stream signature exceeds maxMetadataBytes.", 0,
                     "maxMetadataBytes", static_cast<jlong>(result->signature.size()),
                     static_cast<jlong>(maxMetadataBytes_));
         }
@@ -2515,6 +2653,13 @@ public:
             throw NativeFailure(kInvalidArgument, operation,
                     "The requested tag family is not available for the detected format.");
         }
+        if (typeName == "XIPH_COMMENT" && format_ == Format::OGG_FLAC) {
+            auto *oggFlac = dynamic_cast<TagLib::Ogg::FLAC::File *>(file_.get());
+            if (oggFlac == nullptr || !oggFlac->hasXiphComment()) {
+                verifyStream(operation);
+                return nullptr;
+            }
+        }
         try {
             return tagForType(typeName, false, operation);
         } catch (const NativeFailure &) {
@@ -3375,9 +3520,12 @@ public:
             if (flac->hasID3v1Tag()) result.emplace_back("ID3V1");
             if (flac->hasID3v2Tag()) result.emplace_back("ID3V2");
             if (flac->hasXiphComment()) result.emplace_back("XIPH_COMMENT");
+        } else if (auto *oggFlac = dynamic_cast<TagLib::Ogg::FLAC::File *>(file_.get())) {
+            if (oggFlac->hasXiphComment()) {
+                result.emplace_back("XIPH_COMMENT");
+            }
         } else if (format_ == Format::OGG_OPUS
-                || format_ == Format::OGG_VORBIS
-                || format_ == Format::OGG_FLAC) {
+                || format_ == Format::OGG_VORBIS) {
             if (file_->tag() != nullptr && !file_->tag()->isEmpty()) {
                 result.emplace_back("XIPH_COMMENT");
             }
@@ -4786,6 +4934,14 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
         verifyBudgetState("save");
         (void) tagSnapshot();
         (void) artworkSnapshot("save");
+
+        if (format_ == Format::OGG_VORBIS || format_ == Format::OGG_OPUS
+                || format_ == Format::OGG_SPEEX || format_ == Format::OGG_FLAC) {
+            // tagSnapshot() validates the normalized properties, while this
+            // Xiph-specific pass also accounts for the vendor ID and field count.
+            NativeXiphCommentInfo xiphInfo;
+            (void) xiphCommentInfo(&xiphInfo);
+        }
 
         constexpr uint64_t kFlacMetadataBlockMaximum = 0x00FFFFFFULL;
         if (auto *oggFlac = dynamic_cast<TagLib::Ogg::FLAC::File *>(file_.get())) {
@@ -6575,6 +6731,149 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMpegAudioProp
         return result;
     } catch (...) {
         throwCurrentException(environment, "mpegAudioProperties");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetVorbisAudioProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        NativeVorbisAudioProperties properties;
+        if (!session->vorbisAudioProperties(&properties)) return nullptr;
+        jclass dtoClass = environment->FindClass(
+                "io/github/jub0h/taglib/android/internal/NativeVorbisAudioProperties");
+        if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
+        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(IIII)V");
+        if (constructor == nullptr || environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+        jobject result = environment->NewObject(dtoClass, constructor,
+                static_cast<jint>(properties.vorbisVersion),
+                static_cast<jint>(properties.bitrateMaximum),
+                static_cast<jint>(properties.bitrateNominal),
+                static_cast<jint>(properties.bitrateMinimum));
+        environment->DeleteLocalRef(dtoClass);
+        return result;
+    } catch (...) {
+        throwCurrentException(environment, "vorbisAudioProperties");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetOpusAudioProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        NativeOpusAudioProperties properties;
+        if (!session->opusAudioProperties(&properties)) return nullptr;
+        jclass dtoClass = environment->FindClass(
+                "io/github/jub0h/taglib/android/internal/NativeOpusAudioProperties");
+        if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
+        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(III)V");
+        if (constructor == nullptr || environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+        jobject result = environment->NewObject(dtoClass, constructor,
+                static_cast<jint>(properties.opusVersion),
+                static_cast<jint>(properties.inputSampleRate),
+                static_cast<jint>(properties.outputGain));
+        environment->DeleteLocalRef(dtoClass);
+        return result;
+    } catch (...) {
+        throwCurrentException(environment, "opusAudioProperties");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetSpeexAudioProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        NativeSpeexAudioProperties properties;
+        if (!session->speexAudioProperties(&properties)) return nullptr;
+        jclass dtoClass = environment->FindClass(
+                "io/github/jub0h/taglib/android/internal/NativeSpeexAudioProperties");
+        if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
+        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(II)V");
+        if (constructor == nullptr || environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+        jobject result = environment->NewObject(dtoClass, constructor,
+                static_cast<jint>(properties.speexVersion),
+                static_cast<jint>(properties.bitrateNominal));
+        environment->DeleteLocalRef(dtoClass);
+        return result;
+    } catch (...) {
+        throwCurrentException(environment, "speexAudioProperties");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetOggFlacAudioProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        NativeFlacAudioProperties properties;
+        if (!session->oggFlacAudioProperties(&properties)) return nullptr;
+        if (properties.sampleFrames > static_cast<uint64_t>(std::numeric_limits<jlong>::max())
+                || properties.signature.size() > static_cast<unsigned int>(std::numeric_limits<jsize>::max())) {
+            throw NativeFailure(kResourceLimit, "oggFlacAudioProperties",
+                    "Ogg FLAC technical properties exceed the JNI representation limits.");
+        }
+        jclass dtoClass = environment->FindClass(
+                "io/github/jub0h/taglib/android/internal/NativeFlacAudioProperties");
+        if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
+        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(IJ[B)V");
+        if (constructor == nullptr || environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+        jbyteArray signature = environment->NewByteArray(
+                static_cast<jsize>(properties.signature.size()));
+        if (signature == nullptr || environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+        if (!properties.signature.isEmpty()) {
+            environment->SetByteArrayRegion(signature, 0,
+                    static_cast<jsize>(properties.signature.size()),
+                    reinterpret_cast<const jbyte *>(properties.signature.data()));
+        }
+        jobject result = nullptr;
+        if (!environment->ExceptionCheck()) {
+            result = environment->NewObject(dtoClass, constructor,
+                    static_cast<jint>(properties.bitsPerSample),
+                    static_cast<jlong>(properties.sampleFrames), signature);
+        }
+        environment->DeleteLocalRef(signature);
+        environment->DeleteLocalRef(dtoClass);
+        return result;
+    } catch (...) {
+        throwCurrentException(environment, "oggFlacAudioProperties");
         return nullptr;
     }
 }
