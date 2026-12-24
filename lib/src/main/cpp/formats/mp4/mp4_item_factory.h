@@ -33,7 +33,7 @@ public:
 
 private:
     Mp4ItemFactory() = default;
-    ~Mp4ItemFactory() override = default;
+    ~Mp4ItemFactory() = default;
 
     static constexpr int kOpaqueStemMarker = 254;
 };
