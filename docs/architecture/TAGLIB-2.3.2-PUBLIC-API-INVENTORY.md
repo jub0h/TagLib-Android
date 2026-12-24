@@ -2566,7 +2566,7 @@ The ID3v1 adapter is available through TagLib accessors for MPEG, FLAC, APE, MPC
 
 ### `mp4/mp4itemfactory.h`
 
-**`ItemFactory` — `INTERNAL`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
+**`ItemFactory` — `WRAPPER`.** The factory remains an internal C++ mechanism; a derived adapter is installed in `MP4::File` and exposes detached handler identifiers through `TagSession.mp4ItemHandler()`. The Android wrapper does not expose the native factory instance or its protected enum ordinal.
 
 - `ItemFactory(const ItemFactory &) = delete;`
 - `ItemFactory &operator=(const ItemFactory &) = delete;`
@@ -2578,7 +2578,7 @@ The ID3v1 adapter is available through TagLib accessors for MPEG, FLAC, APE, MPC
 - `virtual String propertyKeyForName(const ByteVector &name) const;`
 - `virtual ByteVector nameForPropertyKey(const String &key) const;`
 
-**`enum ItemHandlerType` — `EXPOSE`.** Values: `Unknown`, `FreeForm`, `IntPair`, `IntPairNoTrailing`, `Bool`, `Int`, `TextOrInt`, `UInt`, `LongLong`, `Byte`, `Gnre`, `Covr`, `Stem`, `TextImplicit`, `Text`. Map through Kotlin enums/value models; preserve unknown numeric/string values where forward compatibility requires it.
+**`enum ItemHandlerType` — `WRAPPER`.** Protected TagLib implementation detail; the derived adapter maps its values to stable Kotlin handler names and never exposes native enum ordinals. Values: `Unknown`, `FreeForm`, `IntPair`, `IntPairNoTrailing`, `Bool`, `Int`, `TextOrInt`, `UInt`, `LongLong`, `Byte`, `Gnre`, `Covr`, `Stem`, `TextImplicit`, `Text`.
 
 ### `mp4/mp4chapter.h`
 

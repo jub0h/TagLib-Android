@@ -22,6 +22,11 @@ import io.github.jub0h.taglib.android.Id3v1Genres
 import io.github.jub0h.taglib.android.Id3v2TagInfo
 import io.github.jub0h.taglib.android.Id3v2FrameInfo
 import io.github.jub0h.taglib.android.Id3v2WriteVersion
+import io.github.jub0h.taglib.android.Mp4Item
+import io.github.jub0h.taglib.android.Mp4ItemValue
+import io.github.jub0h.taglib.android.Mp4ItemHandler
+import io.github.jub0h.taglib.android.Mp4CoverArtValue
+import io.github.jub0h.taglib.android.Mp4CoverArtFormat
 import io.github.jub0h.taglib.android.ArtworkInfo
 import io.github.jub0h.taglib.android.ArtworkInput
 import io.github.jub0h.taglib.android.toNativePictureType
@@ -467,6 +472,256 @@ internal object NativeSessionAdapter {
                 frameData = native.frameData
             )
         })
+    }
+
+    fun mp4Items(handle: Long): List<Mp4Item> = translate {
+        Collections.unmodifiableList(NativeBridge.nativeGetMp4Items(handle).map(::fromNativeMp4Item))
+    }
+
+    fun mp4Item(handle: Long, key: String, limits: ResourceLimits): Mp4Item? {
+        validateMp4KeyInput(key, limits)
+        return translate { NativeBridge.nativeGetMp4Item(handle, key)?.let(::fromNativeMp4Item) }
+    }
+
+    fun mp4ItemHandler(handle: Long, key: String, limits: ResourceLimits): Mp4ItemHandler {
+        validateMp4KeyInput(key, limits)
+        return translate {
+            NativeBridge.nativeGetMp4ItemHandler(handle, key)
+                .let { name -> runCatching { Mp4ItemHandler.valueOf(name) }.getOrDefault(Mp4ItemHandler.UNKNOWN) }
+        }
+    }
+
+    fun setMp4Item(handle: Long, item: Mp4Item, limits: ResourceLimits) {
+        val native = toNativeMp4Item(item, limits)
+        translate { NativeBridge.nativeSetMp4Item(handle, native) }
+    }
+
+    fun removeMp4Item(handle: Long, key: String, limits: ResourceLimits) {
+        validateMp4KeyInput(key, limits)
+        translate { NativeBridge.nativeRemoveMp4Item(handle, key) }
+    }
+
+    internal fun validateMp4KeyInput(key: String, limits: ResourceLimits) {
+        require(key.isNotEmpty() && '\u0000' !in key) {
+            "MP4 item keys must not be empty or contain NUL."
+        }
+        val bytes = key.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= limits.maxTextFieldBytes) {
+            "MP4 item key exceeds maxTextFieldBytes."
+        }
+        if (key.startsWith("----:")) {
+            val parts = key.split(":")
+            require(parts.size == 3 && parts[1].isNotEmpty() && parts[2].isNotEmpty()) {
+                "Free-form MP4 keys must use the form ----:mean:name."
+            }
+        } else {
+            require(key != "----" && key.length == 4 && key.all { it.code <= 0xFF }) {
+                "MP4 item keys must be four Latin-1 bytes or a valid free-form key."
+            }
+        }
+    }
+
+    internal fun validateMp4ItemInput(item: Mp4Item, limits: ResourceLimits) {
+        validateMp4KeyInput(item.key, limits)
+        require((item.value is Mp4ItemValue.OpaqueValue && item.atomDataType == -1) ||
+            (item.value !is Mp4ItemValue.OpaqueValue && item.atomDataType in 0..255)) {
+            "atomDataType must be in 0..255, or -1 for opaque items."
+        }
+        require(item.value !is Mp4ItemValue.StemValue || item.atomDataType == 255) {
+            "STEM values use the default atom data type."
+        }
+        var metadataBytes = item.key.toByteArray(Charsets.UTF_8).size.toLong()
+        var textFields = 1
+        var artworkCount = 0
+        var artworkBytes = 0L
+
+        fun addMetadata(bytes: Long) {
+            require(bytes >= 0L && metadataBytes <= limits.maxMetadataBytes - bytes) {
+                "MP4 item data exceeds maxMetadataBytes."
+            }
+            metadataBytes += bytes
+        }
+
+        fun validateText(value: String) {
+            require('\u0000' !in value) { "MP4 item text values must not contain NUL." }
+            val size = value.toByteArray(Charsets.UTF_8).size
+            require(size <= limits.maxTextFieldBytes) {
+                "MP4 item text value exceeds maxTextFieldBytes."
+            }
+            addMetadata(size.toLong())
+        }
+
+        when (val value = item.value) {
+            is Mp4ItemValue.BooleanValue -> Unit
+            is Mp4ItemValue.IntValue -> {
+                require(value.value in Short.MIN_VALUE..Short.MAX_VALUE) {
+                    "MP4 integer items must fit a signed 16-bit value."
+                }
+                if (item.key == "gnre") {
+                    require(value.value in 1..192) {
+                        "The gnre handler accepts TagLib 2.3.2 genre indices from 1 through 192."
+                    }
+                }
+            }
+            is Mp4ItemValue.IntPairValue -> {
+                require(value.first in Short.MIN_VALUE..Short.MAX_VALUE &&
+                    value.second in Short.MIN_VALUE..Short.MAX_VALUE) {
+                    "MP4 integer pairs must contain signed 16-bit values."
+                }
+            }
+            is Mp4ItemValue.ByteValue -> require(value.value in 0..255) {
+                "MP4 byte values must be between 0 and 255."
+            }
+            is Mp4ItemValue.UIntValue -> require(value.value in 0L..0xFFFF_FFFFL) {
+                "MP4 UInt values must be between 0 and 2^32-1."
+            }
+            is Mp4ItemValue.LongValue -> Unit
+            is Mp4ItemValue.StringListValue -> {
+                require(value.values.isNotEmpty()) { "MP4 string lists must not be empty." }
+                if (item.key.startsWith("----:") && item.atomDataType !in setOf(1, 255)) {
+                    throw IllegalArgumentException(
+                        "Free-form MP4 string lists require UTF-8 or an undefined atom data type."
+                    )
+                }
+                textFields += value.values.size
+                value.values.forEach(::validateText)
+            }
+            is Mp4ItemValue.ByteVectorListValue -> {
+                val values = value.copyValues()
+                require(values.isNotEmpty()) { "MP4 binary lists must not be empty." }
+                require(item.atomDataType != 1) {
+                    "Free-form MP4 binary lists cannot use the UTF-8 atom data type."
+                }
+                textFields += values.size
+                values.forEach { addMetadata(it.size.toLong()) }
+            }
+            is Mp4ItemValue.CoverArtListValue -> {
+                require(value.values.isNotEmpty()) { "MP4 cover-art lists must not be empty." }
+                artworkCount = value.values.size
+                textFields += artworkCount
+                value.values.forEach { cover ->
+                    val size = cover.copyData().size.toLong()
+                    require(size > 0L && size <= limits.maxArtworkBytes) {
+                        "Each MP4 cover-art payload must be non-empty and fit maxArtworkBytes."
+                    }
+                    require(artworkBytes <= limits.maxTotalArtworkBytes - size) {
+                        "MP4 cover art exceeds maxTotalArtworkBytes."
+                    }
+                    artworkBytes += size
+                    addMetadata(size)
+                }
+            }
+            is Mp4ItemValue.StemValue -> {
+                val size = value.copyData().size
+                textFields++
+                addMetadata(size.toLong())
+            }
+            is Mp4ItemValue.OpaqueValue -> {
+                val size = value.copyData().size
+                textFields++
+                addMetadata(size.toLong())
+            }
+        }
+        require(textFields <= limits.maxTextFields) {
+            "MP4 item fields exceed maxTextFields."
+        }
+        require(artworkCount <= limits.maxArtworkCount) {
+            "MP4 cover-art count exceeds maxArtworkCount."
+        }
+    }
+
+    private fun toNativeMp4Item(item: Mp4Item, limits: ResourceLimits): NativeMp4Item {
+        validateMp4ItemInput(item, limits)
+        var booleanValue = false
+        var numericValues = longArrayOf()
+        var stringValues = emptyArray<String>()
+        var binaryValues = emptyArray<ByteArray>()
+        var coverArts = emptyArray<NativeMp4CoverArt>()
+        val typeCode = when (val value = item.value) {
+            is Mp4ItemValue.BooleanValue -> {
+                booleanValue = value.value
+                0
+            }
+            is Mp4ItemValue.IntValue -> {
+                numericValues = longArrayOf(value.value.toLong())
+                1
+            }
+            is Mp4ItemValue.IntPairValue -> {
+                numericValues = longArrayOf(value.first.toLong(), value.second.toLong())
+                2
+            }
+            is Mp4ItemValue.ByteValue -> {
+                numericValues = longArrayOf(value.value.toLong())
+                3
+            }
+            is Mp4ItemValue.UIntValue -> {
+                numericValues = longArrayOf(value.value)
+                4
+            }
+            is Mp4ItemValue.LongValue -> {
+                numericValues = longArrayOf(value.value)
+                5
+            }
+            is Mp4ItemValue.StringListValue -> {
+                stringValues = value.values.toTypedArray()
+                6
+            }
+            is Mp4ItemValue.ByteVectorListValue -> {
+                binaryValues = value.copyValues().toTypedArray()
+                7
+            }
+            is Mp4ItemValue.CoverArtListValue -> {
+                coverArts = value.values.map { cover ->
+                    NativeMp4CoverArt(cover.format.nativeValue, cover.copyData())
+                }.toTypedArray()
+                8
+            }
+            is Mp4ItemValue.StemValue -> {
+                binaryValues = arrayOf(value.copyData())
+                9
+            }
+            is Mp4ItemValue.OpaqueValue -> {
+                binaryValues = arrayOf(value.copyData())
+                10
+            }
+        }
+        return NativeMp4Item(
+            item.key,
+            typeCode,
+            item.atomDataType,
+            item.handler.name,
+            booleanValue,
+            numericValues,
+            stringValues,
+            binaryValues,
+            coverArts
+        )
+    }
+
+    private fun fromNativeMp4Item(native: NativeMp4Item): Mp4Item {
+        val value = when (native.typeCode) {
+            0 -> Mp4ItemValue.BooleanValue(native.booleanValue)
+            1 -> Mp4ItemValue.IntValue(native.numericValues.single().toInt())
+            2 -> Mp4ItemValue.IntPairValue(
+                native.numericValues[0].toInt(), native.numericValues[1].toInt()
+            )
+            3 -> Mp4ItemValue.ByteValue(native.numericValues.single().toInt())
+            4 -> Mp4ItemValue.UIntValue(native.numericValues.single())
+            5 -> Mp4ItemValue.LongValue(native.numericValues.single())
+            6 -> Mp4ItemValue.StringListValue(
+                Collections.unmodifiableList(native.stringValues.toList())
+            )
+            7 -> Mp4ItemValue.ByteVectorListValue(native.binaryValues.map { it.clone() })
+            8 -> Mp4ItemValue.CoverArtListValue(native.coverArts.map { cover ->
+                Mp4CoverArtValue(Mp4CoverArtFormat.fromNative(cover.format), cover.data)
+            })
+            9 -> Mp4ItemValue.StemValue(native.binaryValues.single())
+            10 -> Mp4ItemValue.OpaqueValue(native.binaryValues.single())
+            else -> throw IllegalStateException("TagLib returned an unsupported MP4 item type.")
+        }
+        val handler = runCatching { Mp4ItemHandler.valueOf(native.handler) }
+            .getOrDefault(Mp4ItemHandler.UNKNOWN)
+        return Mp4Item(native.key, value, native.atomDataType, handler)
     }
 
     fun addId3v2Frame(handle: Long, frameData: ByteArray, limits: ResourceLimits) {

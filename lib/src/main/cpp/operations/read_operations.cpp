@@ -19,13 +19,36 @@ TagLib::StringList NativeSession::complexPropertyKeys(const char *operation) {
     verifyBudgetState(operation);
     const TagLib::StringList keys = file_->complexPropertyKeys();
     verifyStream(operation);
-    if (static_cast<uint64_t>(keys.size()) > maxContainerItemsPerLevel()) {
+    TagLib::StringList filteredKeys;
+    const TagLib::MP4::ItemMap *mp4Items = nullptr;
+    if (format_ == Format::MP4) {
+        auto *mp4File = dynamic_cast<TagLib::MP4::File *>(file_.get());
+        TagLib::MP4::Tag *mp4Tag = mp4File == nullptr ? nullptr : mp4File->tag();
+        if (mp4Tag != nullptr) {
+            mp4Items = &mp4Tag->itemMap();
+        }
+    }
+    for (const auto &key : keys) {
+        if (mp4Items != nullptr && key.upper() == "PICTURE"
+                && mp4Items->contains("covr")
+                && mp4Items->value("covr").type() != TagLib::MP4::Item::Type::CoverArtList) {
+            continue;
+        }
+        if (mp4Items != nullptr && key.upper() == "STEM"
+                && mp4Items->contains("stem")
+                && (mp4Items->value("stem").type() != TagLib::MP4::Item::Type::Stem
+                    || Mp4ItemFactory::isOpaque(mp4Items->value("stem")))) {
+            continue;
+        }
+        filteredKeys.append(key);
+    }
+    if (static_cast<uint64_t>(filteredKeys.size()) > maxContainerItemsPerLevel()) {
         throw NativeFailure(kResourceLimit, operation,
                 "Complex-property keys exceed maxContainerItemsPerLevel.", 0,
-                "maxContainerItemsPerLevel", static_cast<jlong>(keys.size()),
+                "maxContainerItemsPerLevel", static_cast<jlong>(filteredKeys.size()),
                 static_cast<jlong>(maxContainerItemsPerLevel()));
     }
-    return keys;
+    return filteredKeys;
 }
 
 

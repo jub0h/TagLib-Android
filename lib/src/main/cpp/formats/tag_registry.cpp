@@ -28,6 +28,9 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         case Format::WAVPACK:
             result.emplace_back("COMMON_TAG_READ");
             result.emplace_back("MULTI_VALUE_PROPERTIES");
+            if (format_ == Format::MP4) {
+                result.emplace_back("MP4_ITEMS_READ");
+            }
             break;
     }
 
@@ -51,6 +54,11 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         case Format::WAVPACK:
             result.emplace_back("COMMON_TAG_WRITE");
             result.emplace_back("EMBEDDED_PICTURES_READ");
+            if (format_ == Format::MP4) {
+                result.emplace_back("MP4_ITEMS_CREATE");
+                result.emplace_back("MP4_ITEMS_WRITE");
+                result.emplace_back("MP4_ITEMS_REMOVE");
+            }
             if (supportsArtworkMutation()) {
                 result.emplace_back("EMBEDDED_PICTURES_WRITE");
                 result.emplace_back("EMBEDDED_PICTURES_CREATE");
@@ -74,8 +82,16 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
             "MULTI_VALUE_PROPERTIES",
             "EMBEDDED_PICTURES_READ"
     };
+    if (format_ == Format::MP4) {
+        result.emplace_back("MP4_ITEMS_READ");
+    }
     if (hasWritableTagSession()) {
         result.emplace_back("COMMON_TAG_WRITE");
+        if (format_ == Format::MP4) {
+            result.emplace_back("MP4_ITEMS_CREATE");
+            result.emplace_back("MP4_ITEMS_WRITE");
+            result.emplace_back("MP4_ITEMS_REMOVE");
+        }
         if (supportsArtworkMutation()) {
             result.emplace_back("EMBEDDED_PICTURES_WRITE");
             result.emplace_back("EMBEDDED_PICTURES_CREATE");

@@ -121,6 +121,23 @@ struct NativeId3v2Info {
     std::vector<std::string> frameIdsInOrder;
 };
 
+struct NativeMp4CoverArtRecord {
+    int format = 0;
+    std::vector<uint8_t> data;
+};
+
+struct NativeMp4ItemRecord {
+    std::string key;
+    int typeCode = 0;
+    int atomDataType = 255;
+    std::string handler;
+    bool booleanValue = false;
+    std::vector<int64_t> numericValues;
+    std::vector<std::string> stringValues;
+    std::vector<std::vector<uint8_t>> binaryValues;
+    std::vector<NativeMp4CoverArtRecord> coverArts;
+};
+
 struct NativeArtworkRecord {
     TagLib::ByteVector data;
     uint64_t sizeBytes = 0U;

@@ -50,3 +50,12 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeId3v2Frame {
     *;
 }
+
+# Preserve the MP4 item and cover-art DTO constructors and fields accessed by JNI.
+-keep class io.github.jub0h.taglib.android.internal.NativeMp4Item {
+    *;
+}
+
+-keep class io.github.jub0h.taglib.android.internal.NativeMp4CoverArt {
+    *;
+}

@@ -137,6 +137,9 @@ public:
     uint64_t maxMetadataBytes() const;
     uint64_t maxTextFieldBytes() const;
     uint64_t maxTextFields() const;
+    uint64_t maxArtworkBytes() const;
+    uint64_t maxArtworkCount() const;
+    uint64_t maxTotalArtworkBytes() const;
     unsigned int maxContainerDepth() const;
     unsigned int maxContainerItemsPerLevel() const;
     unsigned int maxTotalContainerItems() const;
@@ -209,6 +212,16 @@ public:
             const std::string &typeName,
             const char *operation
     );
+
+    std::vector<NativeMp4ItemRecord> mp4Items();
+
+    bool mp4Item(const std::string &key, NativeMp4ItemRecord *result);
+
+    std::string mp4ItemHandler(const std::string &key);
+
+    void setMp4Item(const NativeMp4ItemRecord &item);
+
+    void removeMp4Item(const std::string &key);
 
     std::vector<NativeId3v2FrameRecord> id3v2Frames();
 

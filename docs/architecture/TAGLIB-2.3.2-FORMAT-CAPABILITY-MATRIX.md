@@ -10,7 +10,7 @@ This document audits the 22 format families named by the TagLib-Android coverage
 
 A capability at one layer does not imply availability at the next layer. In particular, a public TagLib header, compiled source file, or Kotlin enum value does not establish that the Android parser admits the format or exposes the operation.
 
-This is a source-level audit of the supplied TagLib `v2.3.2` source and the repository snapshot at the 4.6.1 commit. It is not a runtime conformance test and does not claim that every valid or malformed media file will behave identically.
+This is a source-level audit of the supplied TagLib `v2.3.2` source and the current repository snapshot. It is not a runtime conformance test and does not claim that every valid or malformed media file will behave identically.
 
 ## 2. Status vocabulary
 
@@ -49,7 +49,7 @@ The matrix abbreviations are `I`, `P`, `N`, `A`, and `L`, respectively. For comp
 
 ### 3.1 Parser admission
 
-The current `createParser()` in `lib/src/main/cpp/native_bridge.cpp` registers exactly these 16 parser classes:
+The current `createParser()` in `lib/src/main/cpp/session/parser_factory.cpp` registers exactly these 16 parser classes. The MP4 parser is constructed with the project `Mp4ItemFactory` adapter; the other parser classes use their upstream constructors.
 
 - `MPEG::File`
 - `FLAC::File`
@@ -80,18 +80,20 @@ The current public Kotlin surface exposes:
 - The convenience properties title, artist, album, comment, genre, year, and track.
 - A detached common audio-property snapshot: duration, bitrate, sample rate, and channels.
 - Read-only detached artwork metadata and bytes.
-- Format information, a MIME type, a capability set, and detected tag-family identifiers.
+- Format information, a MIME type, granular capability sets, and detected tag-family identifiers.
+- ID3v1 and ID3v2 details, ordered frame snapshots, generic frame mutation, and explicit ID3v2 versioned saving.
+- Typed MP4 item snapshots, ItemFactory handler lookup, create/replace/remove, and raw opaque payload transport.
 - Save and publication operations through the session API.
 
-`NativeBridge` has no typed operations for ID3 frames, APE items, ASF attributes, FLAC metadata blocks, MP4 atoms/items/chapters, RIFF chunks, DSDIFF chunks, Matroska tags/chapters/attachments, or tracker patterns/instruments/samples.
+Typed operations for APE items, ASF attributes, FLAC metadata blocks, MP4 atom traversal/chapters, RIFF chunks, DSDIFF chunks, Matroska tags/chapters/attachments, and tracker patterns/instruments/samples remain outside the current binding.
 
-At the 4.6.1 audit baseline, `NativeSession::capabilities()` announced only `COMMON_TAG_READ`, `MULTI_VALUE_PROPERTIES`, and conditionally `COMMON_TAG_WRITE`. Phase 4.6.3 replaces that single mixed set with two independently transported sets:
+The binding transports two independently calculated capability sets:
 
-- `formatCapabilities()` reports operations supported by the admitted format through the current public API. It includes common reads and multi-value property transport; common writes and normalized artwork reads are included for admitted formats other than Shorten.
-- `sessionCapabilities()` reports operations enabled by the opened session. It includes common reads, multi-value property transport, and the artwork-read operation; common writes are included only when the current session has a writable tag and Working Copy.
-- Kotlin exposes `capabilities` as the intersection of those sets. This prevents a writable-session condition from making a format advertise an unsupported writer, and prevents format-level write support from appearing on a read-only session.
+- `formatCapabilities()` reports operations supported by an admitted format through the current public API. It includes common reads, multi-value property transport, common writes where supported, normalized artwork reads, and the MP4-specific item operations for MP4.
+- `sessionCapabilities()` reports operations enabled by the opened session. MP4 item reads are available in either read-only or writable sessions; create/write/remove are included only when the session has a writable tag and Working Copy.
+- Kotlin exposes `capabilities` as the intersection of those sets, so a writable-session condition cannot make another format advertise MP4 operations and a format-level write capability cannot appear on a read-only session.
 
-The normalized artwork read path is now advertised as `EMBEDDED_PICTURES_READ` for the admitted formats covered by the matrix, excluding Shorten. No artwork write, chapter, attachment, or typed format-specific metadata operation is advertised. The additional enum identifiers introduced in 4.6.3 are vocabulary only until their end-to-end Kotlin/JNI operations exist.
+The dedicated MP4 item API is advertised through `MP4_ITEMS_READ`, `MP4_ITEMS_CREATE`, `MP4_ITEMS_WRITE`, and `MP4_ITEMS_REMOVE`. The specialized artwork adapter, atom traversal, chapters, attachments, and advanced STEM interpretation remain future work.
 
 ### 3.3 Common save and preservation behavior
 
@@ -142,7 +144,7 @@ This table answers a different question: what is reachable through the current A
 | Ogg Opus | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
 | Ogg Speex | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
 | Ogg FLAC | I | I | I | P | N | P | N | P | N | N | N | P | P | P |
-| MP4 | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
+| MP4 | I | I | I | P | I | P | I | P | N | A | N | I | P | P |
 | APE | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
 | ASF | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
 | WAV | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
@@ -199,8 +201,9 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.6 MP4
 
 - **TagLib:** `MP4::File`, `MP4::Tag`, item/value types, atoms, cover art, stems, Nero chapters, and QuickTime chapters are implemented in the upstream source.
-- **Binding:** parser admission, common properties, common audio snapshot, generic artwork read, and save are connected. Tag-family detection currently checks only whether the generic tag is non-empty before reporting `MP4_ITEM_LIST`.
-- **Not exposed:** item-key enumeration and mutation, typed cover-art write, atom traversal/editing, Nero/QuickTime chapter read/write, and stem APIs.
+- **Binding:** parser admission uses the project `Mp4ItemFactory`; common properties, common audio snapshot, generic artwork read, typed `MP4::Tag::itemMap()` snapshots, handler lookup, item create/replace/remove, and save are connected. The item map includes the standalone `stem` entry when present. `MP4::Item` values are transported as typed Kotlin models for booleans, signed integers, integer pairs, unsigned bytes/integers, 64-bit integers, string lists, binary lists, cover-art lists, raw STEM bytes, and opaque unknown payloads.
+- **Unknown-item behavior:** unrecognized four-character `ilst` keys and items that TagLib cannot parse are stored as opaque raw item payloads and rendered back through the custom factory. Malformed free-form items, and parsed free-form names that cannot be represented by TagLib’s three-part colon-delimited key convention, receive a synthetic opaque key based on their atom offset while retaining their original atom payload. TagLib normalizes the `gnre` atom to its canonical `©gen` item-map key; the wrapper preserves that behavior so the generic `GENRE` property remains available. TagLib's `ItemMap` is keyed by item name, so duplicate occurrences with the same key are collapsed and cannot be guaranteed to survive as duplicates. Opaque preservation applies to `ilst` items only; other custom atoms outside `ilst` require the atom API planned for 4.11.4.
+- **Not exposed:** direct atom traversal/editing, Nero/QuickTime chapter read/write, dedicated cover-art adapter APIs, and structured STEM interpretation. Cover art is currently accessible through the generic `CoverArtListValue` item representation; the specialist artwork API is 4.11.2.
 
 ### 6.7 APE
 

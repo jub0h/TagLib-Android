@@ -253,6 +253,15 @@ uint64_t NativeSession::maxTextFieldBytes() const { return maxTextFieldBytes_; }
 uint64_t NativeSession::maxTextFields() const { return maxTextFields_; }
 
 
+uint64_t NativeSession::maxArtworkBytes() const { return maxArtworkBytes_; }
+
+
+uint64_t NativeSession::maxArtworkCount() const { return maxArtworkCount_; }
+
+
+uint64_t NativeSession::maxTotalArtworkBytes() const { return maxTotalArtworkBytes_; }
+
+
 unsigned int NativeSession::maxContainerDepth() const { return containerBudget_.limits.maxContainerDepth; }
 
 

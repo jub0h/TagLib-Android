@@ -172,6 +172,21 @@ final class NativeBridge {
     static native void nativeRemoveId3v2Frames(long handle, String frameId)
             throws NativeTagLibException;
 
+    static native NativeMp4Item[] nativeGetMp4Items(long handle)
+            throws NativeTagLibException;
+
+    static native NativeMp4Item nativeGetMp4Item(long handle, String key)
+            throws NativeTagLibException;
+
+    static native String nativeGetMp4ItemHandler(long handle, String key)
+            throws NativeTagLibException;
+
+    static native void nativeSetMp4Item(long handle, NativeMp4Item item)
+            throws NativeTagLibException;
+
+    static native void nativeRemoveMp4Item(long handle, String key)
+            throws NativeTagLibException;
+
     static native void nativeSetId3v1GenreNumber(long handle, int genreNumber)
             throws NativeTagLibException;
 

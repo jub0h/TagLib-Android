@@ -54,7 +54,16 @@ std::unique_ptr<TagLib::File> createParser(
     TRY_PARSER(Format::SHORTEN, TagLib::Shorten::File);
     TRY_PARSER(Format::WAVPACK, TagLib::WavPack::File);
     TRY_PARSER(Format::FLAC, TagLib::FLAC::File);
-    TRY_PARSER(Format::MP4, TagLib::MP4::File);
+    stream->seek(0, TagLib::IOStream::Beginning);
+    if (!stream->hasError() && TagLib::MP4::File::isSupported(stream)) {
+        stream->seek(0, TagLib::IOStream::Beginning);
+        if (!stream->hasError()) {
+            *detectedFormat = Format::MP4;
+            return std::make_unique<TagLib::MP4::File>(
+                    stream, true, TagLib::MP4::Properties::Average,
+                    &Mp4ItemFactory::instance());
+        }
+    }
     TRY_PARSER(Format::APE, TagLib::APE::File);
     TRY_PARSER(Format::ASF, TagLib::ASF::File);
     TRY_PARSER(Format::WAV, TagLib::RIFF::WAV::File);

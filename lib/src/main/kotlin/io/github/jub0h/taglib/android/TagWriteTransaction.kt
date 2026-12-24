@@ -96,6 +96,28 @@ class TagWriteTransaction internal constructor() {
         ) { it.removeProperties(type, snapshot).asOutcome() }
     }
 
+    /** Creates or replaces one MP4 item in the transaction's Working Copy. */
+    fun setMp4Item(item: Mp4Item) {
+        add(
+            "setMp4Item(${item.key})",
+            { NativeSessionAdapter.validateMp4ItemInput(item, it) }
+        ) {
+            it.setMp4Item(item)
+            TagWriteTransactionOutcome()
+        }
+    }
+
+    /** Removes one MP4 item from the transaction's Working Copy. */
+    fun removeMp4Item(key: String) {
+        add(
+            "removeMp4Item($key)",
+            { NativeSessionAdapter.validateMp4KeyInput(key, it) }
+        ) {
+            it.removeMp4Item(key)
+            TagWriteTransactionOutcome()
+        }
+    }
+
     /** Replaces the raw ID3v1 genre byte without canonical-name conversion. */
     fun setId3v1GenreNumber(genreNumber: Int) {
         require(genreNumber in 0..255) {

@@ -13,6 +13,28 @@ TagLib::List<TagLib::VariantMap> NativeSession::complexProperties(
     verifyBudgetState(operation);
     ensureSupportedComplexKey(key, operation);
     TagLib::List<TagLib::VariantMap> values;
+    if (format_ == Format::MP4) {
+        auto *mp4File = dynamic_cast<TagLib::MP4::File *>(file_.get());
+        TagLib::MP4::Tag *mp4Tag = mp4File == nullptr ? nullptr : mp4File->tag();
+        if (mp4Tag == nullptr) {
+            throw NativeFailure(kInvalidFile, operation,
+                    "The MP4 parser did not expose an MP4 tag.");
+        }
+        const TagLib::MP4::ItemMap &items = mp4Tag->itemMap();
+        if (key.upper() == "PICTURE" && items.contains("covr")
+                && items.value("covr").type() != TagLib::MP4::Item::Type::CoverArtList) {
+            // The item API can preserve malformed recognized atoms opaquely.
+            // Do not ask TagLib's complex-property adapter to cast that value.
+            verifyStream(operation);
+            return values;
+        }
+        if (key.upper() == "STEM" && items.contains("stem")
+                && (items.value("stem").type() != TagLib::MP4::Item::Type::Stem
+                    || Mp4ItemFactory::isOpaque(items.value("stem")))) {
+            verifyStream(operation);
+            return values;
+        }
+    }
     if (format_ == Format::MPEG && key.upper() == "PICTURE") {
         // MPEG artwork is deliberately scoped to ID3v2 APIC frames. Going
         // through TagUnion would merge families on read and fan writes out

@@ -237,6 +237,50 @@ class TagSession internal constructor(
     }
 
     /**
+     * Returns detached snapshots from TagLib's MP4 item map in key order.
+     * This includes the standalone `stem` item when present. TagLib normalizes
+     * the `gnre` atom to its canonical `©gen` key. Opaque values preserve
+     * uninterpreted item payload bytes; duplicate keys are collapsed by
+     * TagLib's ItemMap model.
+     */
+    @Throws(TagLibException::class)
+    fun mp4Items(): List<Mp4Item> = withNativeSession { handle ->
+        NativeSessionAdapter.mp4Items(handle)
+    }
+
+    /** Returns one detached MP4 item snapshot, or null when [key] is absent. */
+    @Throws(TagLibException::class)
+    fun mp4Item(key: String): Mp4Item? = withNativeSession { handle ->
+        NativeSessionAdapter.mp4Item(handle, key, resourceLimits)
+    }
+
+    /** Returns the ItemFactory handler TagLib selects for [key]. */
+    @Throws(TagLibException::class)
+    fun mp4ItemHandler(key: String): Mp4ItemHandler = withNativeSession { handle ->
+        NativeSessionAdapter.mp4ItemHandler(handle, key, resourceLimits)
+    }
+
+    /**
+     * Creates or replaces one MP4 item-map entry in the Working Copy. The
+     * change remains pending until [save] is called. The `stem` key is stored
+     * in TagLib's standalone STEM atom rather than inside `ilst`.
+     */
+    @Throws(TagLibException::class)
+    fun setMp4Item(item: Mp4Item) {
+        withNativeSession { handle ->
+            NativeSessionAdapter.setMp4Item(handle, item, resourceLimits)
+        }
+    }
+
+    /** Removes one MP4 item-map entry from the Working Copy, including `stem`. */
+    @Throws(TagLibException::class)
+    fun removeMp4Item(key: String) {
+        withNativeSession { handle ->
+            NativeSessionAdapter.removeMp4Item(handle, key, resourceLimits)
+        }
+    }
+
+    /**
      * Returns the current ID3v1 tag details, or null when this format/session
      * does not currently contain an ID3v1 tag. ID3v1.1 is identified using
      * TagLib's parser rule: the reserved comment byte is zero and track is non-zero.
