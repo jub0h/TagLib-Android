@@ -1,0 +1,37 @@
+#pragma once
+
+#include <jni.h>
+
+#include "tpropertymap.h"
+#include "transport/native_dtos.h"
+
+namespace taglib_android::internal {
+
+class NativeSession;
+
+NativeWriteSnapshot snapshotWriteResult(const TagLib::PropertyMap &properties);
+jobjectArray newArtworkInfoArray(
+        JNIEnv *environment,
+        const std::vector<NativeArtworkRecord> &artwork
+);
+jobject newArtworkObject(
+        JNIEnv *environment,
+        const NativeArtworkRecord &artwork,
+        jint index
+);
+jobject newId3v2Info(JNIEnv *environment, const NativeId3v2Info &info);
+jobject newId3v2Frame(JNIEnv *environment, const NativeId3v2FrameRecord &frame);
+jobject newAudioProperties(
+        JNIEnv *environment,
+        TagLib::AudioProperties *properties
+);
+jobject newFormatInfo(JNIEnv *environment, NativeSession &session);
+jobject newTagFamilySnapshot(JNIEnv *environment, const NativeTagFamilyRecord &record);
+jobjectArray newTagFamilySnapshotArray(
+        JNIEnv *environment,
+        const std::vector<NativeTagFamilyRecord> &records
+);
+jobject newTagSnapshot(JNIEnv *environment, NativeSnapshot snapshot);
+jobject newNativeWriteResult(JNIEnv *environment, const TagLib::PropertyMap &properties);
+
+} // namespace taglib_android::internal

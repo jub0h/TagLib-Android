@@ -1,0 +1,288 @@
+#include "native_bridge_internal.h"
+
+namespace taglib_android::internal {
+
+void NativeSession::saveAndVerify(jint requestedId3v2Version) {
+    ensureWritable("save");
+    if (requestedId3v2Version != 0
+            && requestedId3v2Version != 3 && requestedId3v2Version != 4) {
+        throw NativeFailure(kInvalidArgument, "save",
+                "The requested ID3v2 version must be 3 or 4.");
+    }
+    if (requestedId3v2Version != 0
+            && format_ != Format::MPEG && format_ != Format::WAV
+            && format_ != Format::AIFF && format_ != Format::DSF) {
+        throw NativeFailure(kSaveRejected, "save",
+                "The detected format does not expose a version-selectable ID3v2 save operation in TagLib 2.3.2.");
+    }
+    try {
+        saved_ = false;
+        verifyBudgetState("save");
+        (void) tagSnapshot();
+        (void) artworkSnapshot("save");
+
+        if (format_ == Format::OGG_VORBIS || format_ == Format::OGG_OPUS
+                || format_ == Format::OGG_SPEEX || format_ == Format::OGG_FLAC) {
+            // tagSnapshot() validates the normalized properties, while this
+            // Xiph-specific pass also accounts for the vendor ID and field count.
+            NativeXiphCommentInfo xiphInfo;
+            (void) xiphCommentInfo(&xiphInfo);
+        }
+
+        constexpr uint64_t kFlacMetadataBlockMaximum = 0x00FFFFFFULL;
+        if (auto *oggFlac = dynamic_cast<TagLib::Ogg::FLAC::File *>(file_.get())) {
+            if (!oggFlac->hasXiphComment()) {
+                throw NativeFailure(kSaveRejected, "save",
+                        "TagLib 2.3.2 cannot save Ogg FLAC files without an existing Vorbis-comment packet.");
+            }
+            const TagLib::ByteVector renderedComment = oggFlac->tag()->render(false);
+            if (static_cast<uint64_t>(renderedComment.size()) > kFlacMetadataBlockMaximum) {
+                throw NativeFailure(kSaveRejected, "save",
+                        "The Ogg FLAC comment packet exceeds the format limit; saving was rejected to prevent TagLib from removing embedded pictures.");
+            }
+        }
+        if (auto *flac = dynamic_cast<TagLib::FLAC::File *>(file_.get())) {
+            TagLib::Ogg::XiphComment *xiphComment = flac->xiphComment(true);
+            if (!flac->hasXiphComment()) {
+                TagLib::Tag::duplicate(flac->tag(), xiphComment, false);
+            }
+            const TagLib::ByteVector renderedComment = xiphComment->render(false);
+            if (static_cast<uint64_t>(renderedComment.size()) > kFlacMetadataBlockMaximum) {
+                throw NativeFailure(kSaveRejected, "save",
+                        "The FLAC Vorbis-comment block exceeds the format limit.");
+            }
+            for (TagLib::FLAC::Picture *picture : flac->pictureList()) {
+                if (picture != nullptr && static_cast<uint64_t>(picture->render().size())
+                        > kFlacMetadataBlockMaximum) {
+                    throw NativeFailure(kSaveRejected, "save",
+                            "A FLAC picture block exceeds the format limit; saving was rejected to prevent TagLib from silently dropping it.");
+                }
+            }
+            const TagLib::ByteVector bextData = flac->BEXTData();
+            const TagLib::ByteVector xmlData = flac->iXMLData().data(TagLib::String::UTF8);
+            if ((!bextData.isEmpty() && static_cast<uint64_t>(bextData.size()) + 12ULL
+                        > kFlacMetadataBlockMaximum)
+                    || (!xmlData.isEmpty() && static_cast<uint64_t>(xmlData.size()) + 12ULL
+                        > kFlacMetadataBlockMaximum)) {
+                throw NativeFailure(kSaveRejected, "save",
+                        "A FLAC broadcast-metadata block exceeds the format limit.");
+            }
+        }
+
+        TagLib::ID3v2::Tag *id3v2Tag = id3v2TagIfPresent();
+        if (id3v2Tag != nullptr) {
+            const TagLib::ID3v2::Header *header = id3v2Tag->header();
+            if (header != nullptr && (header->unsynchronisation()
+                    || header->extendedHeader() || header->footerPresent())) {
+                throw NativeFailure(kSaveRejected, "save",
+                        "Saving this ID3v2 tag was rejected because TagLib 2.3.2 cannot preserve tag-level unsynchronisation, extended headers, or footers.");
+            }
+            if (header != nullptr) {
+                for (const TagLib::ID3v2::Frame *frame : id3v2Tag->frameList()) {
+                    if (frame != nullptr && frame->frameID().size() != 4U) {
+                        throw NativeFailure(kSaveRejected, "save",
+                                "Saving this ID3v2 tag was rejected because TagLib 2.3.2 would discard a frame whose identifier is not four bytes.");
+                    }
+                    if (frame != nullptr && frame->header()->tagAlterPreservation()) {
+                        throw NativeFailure(kSaveRejected, "save",
+                                "Saving this ID3v2 tag was rejected because TagLib 2.3.2 would discard a frame marked for removal when the tag is altered.");
+                    }
+                }
+            }
+        }
+
+        bool saveAccepted = false;
+        {
+            taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+            taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+            if (requestedId3v2Version == 0) {
+                saveAccepted = file_->save();
+            } else {
+                const TagLib::ID3v2::Version version = requestedId3v2Version == 3
+                        ? TagLib::ID3v2::v3 : TagLib::ID3v2::v4;
+                switch (format_) {
+                    case Format::MPEG: {
+                        auto *file = dynamic_cast<TagLib::MPEG::File *>(file_.get());
+                        saveAccepted = file != nullptr && file->save(
+                                TagLib::MPEG::File::AllTags,
+                                TagLib::MPEG::File::StripOthers,
+                                version,
+                                TagLib::MPEG::File::Duplicate);
+                        break;
+                    }
+                    case Format::WAV: {
+                        auto *file = dynamic_cast<TagLib::RIFF::WAV::File *>(file_.get());
+                        saveAccepted = file != nullptr && file->save(
+                                TagLib::RIFF::WAV::File::AllTags,
+                                TagLib::RIFF::WAV::File::StripOthers,
+                                version);
+                        break;
+                    }
+                    case Format::AIFF: {
+                        auto *file = dynamic_cast<TagLib::RIFF::AIFF::File *>(file_.get());
+                        saveAccepted = file != nullptr && file->save(version);
+                        break;
+                    }
+                    case Format::DSF: {
+                        auto *file = dynamic_cast<TagLib::DSF::File *>(file_.get());
+                        saveAccepted = file != nullptr && file->save(version);
+                        break;
+                    }
+                    case Format::FLAC:
+                    case Format::OGG_OPUS:
+                    case Format::OGG_VORBIS:
+                    case Format::OGG_FLAC:
+                    case Format::MP4:
+                    case Format::APE:
+                    case Format::ASF:
+                    case Format::MPC:
+                    case Format::OGG_SPEEX:
+                    case Format::SHORTEN:
+                    case Format::TRUEAUDIO:
+                    case Format::WAVPACK:
+                        throw NativeFailure(kSaveRejected, "save",
+                                "The detected format does not expose a version-selectable ID3v2 save operation in TagLib 2.3.2.");
+                }
+            }
+        }
+        verifyBudgetState("save");
+        if (stream_->hasError()) {
+            throwStreamFailure("save", *stream_);
+        }
+        if (!saveAccepted) {
+            throw NativeFailure(kSaveRejected, "save",
+                    "TagLib rejected saving this format or metadata state.");
+        }
+        constexpr uint64_t kId3v2MaximumBodySize = 0x0FFFFFFFULL;
+        if (TagLib::ID3v2::Tag *savedId3v2Tag = id3v2TagIfPresent()) {
+            const uint64_t renderedBodySize =
+                    static_cast<uint64_t>(savedId3v2Tag->header()->tagSize());
+            if (renderedBodySize > kId3v2MaximumBodySize) {
+                throw NativeFailure(kSaveRejected, "save",
+                        "The rendered ID3v2 body exceeds the 28-bit synchsafe size limit; the Working Copy will not be published.",
+                        0, "maxId3v2TagBodyBytes",
+                        static_cast<jlong>(renderedBodySize),
+                        static_cast<jlong>(kId3v2MaximumBodySize));
+            }
+        }
+        int syncResult;
+        do {
+            syncResult = ::fsync(stream_->descriptor());
+        } while (syncResult != 0 && errno == EINTR);
+        if (syncResult != 0) {
+            const int error = errno;
+            throw NativeFailure(writeFailureCode(error),
+                    "save", "Unable to synchronize the saved working copy.", error);
+        }
+
+        const uint64_t consumedScanBytes = saturatedMetricSum(streamBytesReadBase_, stream_->bytesRead());
+        const uint64_t consumedScanReads = saturatedMetricSum(streamReadCallsBase_, stream_->readCalls());
+        const uint64_t consumedScanSeeks = saturatedMetricSum(streamSeekCallsBase_, stream_->seekCalls());
+        if (consumedScanBytes >= scanLimits_.maxScanBytes
+                || consumedScanReads >= scanLimits_.maxScanReadOperations
+                || consumedScanSeeks >= scanLimits_.maxScanSeekOperations) {
+            const char *resource = consumedScanBytes >= scanLimits_.maxScanBytes
+                    ? "maxScanBytes"
+                    : (consumedScanReads >= scanLimits_.maxScanReadOperations
+                            ? "maxScanReadOperations" : "maxScanSeekOperations");
+            const uint64_t actual = std::string(resource) == "maxScanBytes"
+                    ? consumedScanBytes : (std::string(resource) == "maxScanReadOperations"
+                            ? consumedScanReads : consumedScanSeeks);
+            const uint64_t maximum = std::string(resource) == "maxScanBytes"
+                    ? scanLimits_.maxScanBytes : (std::string(resource) == "maxScanReadOperations"
+                            ? scanLimits_.maxScanReadOperations : scanLimits_.maxScanSeekOperations);
+            throw NativeFailure(kResourceLimit, "save",
+                    "The session scan budget is exhausted before saved-file validation.", 0,
+                    resource, static_cast<jlong>(actual), static_cast<jlong>(maximum));
+        }
+        taglib_android::ScanBudgetLimits remainingScanLimits;
+        remainingScanLimits.maxScanBytes = scanLimits_.maxScanBytes - consumedScanBytes;
+        remainingScanLimits.maxScanReadOperations = scanLimits_.maxScanReadOperations - consumedScanReads;
+        remainingScanLimits.maxScanSeekOperations = scanLimits_.maxScanSeekOperations - consumedScanSeeks;
+
+        const int duplicate = duplicateDescriptor(stream_->descriptor());
+        if (duplicate < 0) {
+            const int error = errno;
+            throw NativeFailure(kWriteFailed, "save",
+                    "Unable to reopen the saved working copy for validation.", error);
+        }
+        ScopedFd duplicateGuard(duplicate);
+        auto validationStream = std::make_unique<taglib_android::CheckedFdIOStream>(
+                duplicateGuard.get(), false, maxSingleReadBytes_, remainingScanLimits);
+        (void) duplicateGuard.release();
+        if (!validationStream->isOpen() || validationStream->hasError()) {
+            const int error = validationStream->errorNumber();
+            throw NativeFailure(kWriteFailed, "save",
+                    "Unable to initialize the saved working-copy validation stream.", error);
+        }
+
+        taglib_android::ContainerBudgetState validationContainer = containerBudget_;
+        validationContainer.resourceLimitExceeded = false;
+        validationContainer.resourceName.clear();
+        validationContainer.detail.clear();
+        validationContainer.actualValue = -1;
+        validationContainer.maximumValue = -1;
+        taglib_android::CompressionBudgetState validationCompression = compressionBudget_;
+        validationCompression.failure = taglib_android::CompressionFailure::None;
+        validationCompression.resourceName.clear();
+        validationCompression.detail.clear();
+        validationCompression.actualValue = -1;
+        validationCompression.maximumValue = -1;
+        Format validatedFormat = format_;
+        std::unique_ptr<TagLib::File> validationFile;
+        TagLib::AudioProperties *validatedAudioProperties = nullptr;
+        {
+            taglib_android::ScopedContainerBudget containerScope(validationContainer);
+            taglib_android::ScopedCompressionBudget compressionScope(validationCompression);
+            validationFile = createParser(validationStream.get(), &validatedFormat);
+            if (validationFile != nullptr && validationFile->isOpen() && validationFile->isValid()) {
+                validatedAudioProperties = validationFile->audioProperties();
+            }
+        }
+        containerBudget_ = std::move(validationContainer);
+        compressionBudget_ = std::move(validationCompression);
+        if (containerBudget_.resourceLimitExceeded) {
+            throw NativeFailure(kResourceLimit, "save", containerBudget_.detail, 0,
+                    containerBudget_.resourceName, containerBudget_.actualValue,
+                    containerBudget_.maximumValue);
+        }
+        if (compressionBudget_.failure == taglib_android::CompressionFailure::ResourceLimit) {
+            throw NativeFailure(kResourceLimit, "save", compressionBudget_.detail, 0,
+                    compressionBudget_.resourceName, compressionBudget_.actualValue,
+                    compressionBudget_.maximumValue);
+        }
+        if (compressionBudget_.failure == taglib_android::CompressionFailure::InvalidData) {
+            throw NativeFailure(kParserIncomplete, "save", compressionBudget_.detail);
+        }
+        if (validationStream->hasError()) {
+            throwStreamFailure("validateSavedCopy", *validationStream);
+        }
+        if (validationFile == nullptr || !validationFile->isOpen()
+                || !validationFile->isValid() || validatedFormat != format_
+                || validatedAudioProperties == nullptr) {
+            throw NativeFailure(kInvalidFile, "save",
+                    "The saved working copy failed TagLib parser validation.");
+        }
+
+        file_.reset();
+        if (stream_ != nullptr) {
+            streamBytesReadBase_ = saturatedMetricSum(streamBytesReadBase_, stream_->bytesRead());
+            streamReadCallsBase_ = saturatedMetricSum(streamReadCallsBase_, stream_->readCalls());
+            streamSeekCallsBase_ = saturatedMetricSum(streamSeekCallsBase_, stream_->seekCalls());
+            const int closeError = stream_->closeDescriptor();
+            stream_.reset();
+            if (closeError != 0) {
+                throw NativeFailure(kWriteFailed, "save",
+                        "Unable to release the previous working-copy stream.", closeError);
+            }
+        }
+        stream_ = std::move(validationStream);
+        file_ = std::move(validationFile);
+        saved_ = true;
+    } catch (...) {
+        writeFailed_ = true;
+        throw;
+    }
+}
+
+} // namespace taglib_android::internal

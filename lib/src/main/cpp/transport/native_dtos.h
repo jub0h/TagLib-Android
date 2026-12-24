@@ -1,0 +1,136 @@
+#pragma once
+
+#include <jni.h>
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "tbytevector.h"
+
+namespace taglib_android::internal {
+
+struct NativeSnapshot {
+    std::vector<std::string> keys;
+    std::vector<std::vector<std::string>> values;
+    std::vector<std::string> unsupported;
+};
+
+struct NativeTagFamilyRecord {
+    std::string typeName;
+    NativeSnapshot metadata;
+    std::vector<std::string> complexPropertyKeys;
+    bool presentInSource = false;
+};
+
+struct NativeXiphCommentInfo {
+    std::string vendorId;
+    uint64_t fieldCount = 0U;
+};
+
+struct NativeFlacMetadataInfo {
+    bool hasID3v1Tag = false;
+    bool hasID3v2Tag = false;
+    bool hasXiphComment = false;
+    bool hasIXMLData = false;
+    bool hasBEXTData = false;
+};
+
+struct NativeFlacAudioProperties {
+    int bitsPerSample = 0;
+    uint64_t sampleFrames = 0U;
+    TagLib::ByteVector signature;
+};
+
+struct NativeVorbisAudioProperties {
+    int vorbisVersion = 0;
+    int bitrateMaximum = 0;
+    int bitrateNominal = 0;
+    int bitrateMinimum = 0;
+};
+
+struct NativeOpusAudioProperties {
+    int opusVersion = 0;
+    int inputSampleRate = 0;
+    int outputGain = 0;
+};
+
+struct NativeSpeexAudioProperties {
+    int speexVersion = 0;
+    int bitrateNominal = 0;
+};
+
+struct NativeOggPageRecord {
+    uint64_t fileOffset = 0U;
+    uint32_t pageSizeBytes = 0U;
+    uint32_t headerSizeBytes = 0U;
+    uint32_t dataSizeBytes = 0U;
+    uint32_t streamSerialNumber = 0U;
+    uint32_t pageSequenceNumber = 0U;
+    int64_t absoluteGranularPosition = -1;
+    bool firstPacketContinued = false;
+    bool lastPacketCompleted = false;
+    bool firstPageOfStream = false;
+    bool lastPageOfStream = false;
+    std::vector<int> packetFragmentSizes;
+};
+
+struct NativeOggStreamRecord {
+    uint32_t serialNumber = 0U;
+    uint32_t pageCount = 0U;
+    uint32_t firstPageSequenceNumber = 0U;
+    uint32_t lastPageSequenceNumber = 0U;
+    int64_t firstGranulePosition = -1;
+    int64_t lastGranulePosition = -1;
+    bool hasBeginningOfStream = false;
+    bool hasEndOfStream = false;
+};
+
+struct NativeWriteSnapshot {
+    std::vector<std::string> keys;
+    std::vector<std::vector<std::string>> values;
+};
+
+struct NativeId3v2FrameRecord {
+    jint index = 0;
+    std::string frameId;
+    jint dataSizeBytes = 0;
+    jint headerSizeBytes = 0;
+    bool readOnly = false;
+    bool tagAlterPreservation = false;
+    bool fileAlterPreservation = false;
+    bool groupingIdentity = false;
+    bool compression = false;
+    bool encryption = false;
+    bool unsynchronisation = false;
+    bool dataLengthIndicator = false;
+    TagLib::ByteVector frameData;
+};
+
+struct NativeId3v2Info {
+    jint majorVersion = 0;
+    jint revisionNumber = 0;
+    bool unsynchronisation = false;
+    bool hasExtendedHeader = false;
+    jint extendedHeaderSizeBytes = -1;
+    bool experimentalIndicator = false;
+    bool footerPresent = false;
+    jlong tagSizeBytes = 0;
+    jlong completeTagSizeBytes = 0;
+    jlong paddingBytes = -1;
+    std::vector<std::string> frameIdsInOrder;
+};
+
+struct NativeArtworkRecord {
+    TagLib::ByteVector data;
+    uint64_t sizeBytes = 0U;
+    std::string mimeType;
+    std::string description;
+    std::string pictureType;
+    int width = 0;
+    int height = 0;
+    int colorDepth = 0;
+    int numberOfColors = 0;
+};
+
+} // namespace taglib_android::internal

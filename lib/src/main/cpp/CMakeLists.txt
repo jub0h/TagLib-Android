@@ -58,20 +58,53 @@ include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_scan_patch.cmake")
 target_sources(
         tag
         PRIVATE
-        "${CMAKE_CURRENT_LIST_DIR}/taglib_android_compression_budget.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/taglib_android_container_budget.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/common/taglib_android_compression_budget.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/common/taglib_android_container_budget.cpp"
 )
 target_include_directories(
         tag
         PRIVATE
         "${CMAKE_CURRENT_LIST_DIR}"
+        "${CMAKE_CURRENT_LIST_DIR}/common"
 )
 
 add_library(
         taglib_android
         SHARED
-        checked_fd_io_stream.cpp
+        common/checked_fd_io_stream.cpp
+        common/jni_helpers.cpp
+        common/native_failure.cpp
         native_bridge.cpp
+        session/native_session.cpp
+        session/parser_factory.cpp
+        session/session_handle.cpp
+        transport/complex_property.cpp
+        transport/complex_property_input.cpp
+        transport/jni_dto_builders.cpp
+        operations/complex_property_operations.cpp
+        operations/read_operations.cpp
+        operations/save_operations.cpp
+        operations/tag_operations.cpp
+        operations/write_operations.cpp
+        operations/publish_operations.cpp
+        formats/id3/id3v1.cpp
+        formats/id3/id3v2_tag.cpp
+        formats/id3/id3v2_frames.cpp
+        formats/flac/flac_file.cpp
+        formats/ogg/ogg_codecs.cpp
+        formats/ogg/ogg_pages.cpp
+        formats/mpeg/mpeg_file.cpp
+        formats/tag_registry.cpp
+        jni/backend_jni.cpp
+        jni/session_jni.cpp
+        jni/audio_properties_jni.cpp
+        jni/ogg_flac_jni.cpp
+        jni/tag_jni.cpp
+        jni/id3_jni.cpp
+        jni/artwork_jni.cpp
+        jni/property_jni.cpp
+        jni/publish_jni.cpp
+        jni/flac_picture_jni.cpp
 )
 
 # TagLib headers include sibling headers by short names (for example
@@ -94,6 +127,8 @@ endforeach()
 target_include_directories(
         taglib_android
         PRIVATE
+        "${CMAKE_CURRENT_LIST_DIR}"
+        "${CMAKE_CURRENT_LIST_DIR}/common"
         ${TAGLIB_INCLUDE_DIRECTORIES}
 )
 

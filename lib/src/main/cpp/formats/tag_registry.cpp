@@ -1,0 +1,468 @@
+#include "native_bridge_internal.h"
+
+namespace taglib_android::internal {
+
+FormatDescription NativeSession::formatDescription() const {
+    return describeFormat(format_);
+}
+
+
+std::vector<std::string> NativeSession::formatCapabilities() const {
+    std::vector<std::string> result;
+    switch (format_) {
+        case Format::MPEG:
+        case Format::FLAC:
+        case Format::OGG_OPUS:
+        case Format::OGG_VORBIS:
+        case Format::OGG_FLAC:
+        case Format::MP4:
+        case Format::APE:
+        case Format::ASF:
+        case Format::WAV:
+        case Format::AIFF:
+        case Format::DSF:
+        case Format::MPC:
+        case Format::OGG_SPEEX:
+        case Format::SHORTEN:
+        case Format::TRUEAUDIO:
+        case Format::WAVPACK:
+            result.emplace_back("COMMON_TAG_READ");
+            result.emplace_back("MULTI_VALUE_PROPERTIES");
+            break;
+    }
+
+    // Keep write and artwork support explicit and fail closed for formats
+    // that may be admitted by a future parser expansion.
+    switch (format_) {
+        case Format::MPEG:
+        case Format::FLAC:
+        case Format::OGG_OPUS:
+        case Format::OGG_VORBIS:
+        case Format::OGG_FLAC:
+        case Format::MP4:
+        case Format::APE:
+        case Format::ASF:
+        case Format::WAV:
+        case Format::AIFF:
+        case Format::DSF:
+        case Format::MPC:
+        case Format::OGG_SPEEX:
+        case Format::TRUEAUDIO:
+        case Format::WAVPACK:
+            result.emplace_back("COMMON_TAG_WRITE");
+            result.emplace_back("EMBEDDED_PICTURES_READ");
+            if (supportsArtworkMutation()) {
+                result.emplace_back("EMBEDDED_PICTURES_WRITE");
+                result.emplace_back("EMBEDDED_PICTURES_CREATE");
+                result.emplace_back("EMBEDDED_PICTURES_REPLACE");
+                result.emplace_back("EMBEDDED_PICTURES_REMOVE");
+            }
+            break;
+        case Format::SHORTEN:
+            // TagLib's Shorten tag is a read-only stub without picture support.
+            break;
+    }
+    return result;
+}
+
+
+std::vector<std::string> NativeSession::sessionCapabilities() const {
+    // These operations are available in an open session. The Kotlin model
+    // intersects this set with formatCapabilities() before exposing them.
+    std::vector<std::string> result{
+            "COMMON_TAG_READ",
+            "MULTI_VALUE_PROPERTIES",
+            "EMBEDDED_PICTURES_READ"
+    };
+    if (hasWritableTagSession()) {
+        result.emplace_back("COMMON_TAG_WRITE");
+        if (supportsArtworkMutation()) {
+            result.emplace_back("EMBEDDED_PICTURES_WRITE");
+            result.emplace_back("EMBEDDED_PICTURES_CREATE");
+            result.emplace_back("EMBEDDED_PICTURES_REPLACE");
+            result.emplace_back("EMBEDDED_PICTURES_REMOVE");
+        }
+    }
+    return result;
+}
+
+
+bool NativeSession::supportsArtworkMutation() const {
+    switch (format_) {
+        case Format::MPEG: // The adapter writes only ID3v2 APIC frames.
+        case Format::FLAC:
+        case Format::OGG_OPUS:
+        case Format::OGG_VORBIS:
+        case Format::OGG_SPEEX:
+        case Format::MP4:
+        case Format::ASF:
+            return true;
+        case Format::OGG_FLAC: // Its specialized save path is not enabled for artwork writes.
+        case Format::APE: // TagLib's APE mapping collapses arbitrary picture collections to two items.
+        case Format::WAV:
+        case Format::AIFF:
+        case Format::DSF:
+        case Format::MPC:
+        case Format::SHORTEN:
+        case Format::TRUEAUDIO:
+        case Format::WAVPACK:
+            return false;
+    }
+    return false;
+}
+
+
+std::vector<std::string> NativeSession::presentTagTypes() const {
+    return sourcePresentTagTypes_;
+}
+
+
+std::vector<std::string> NativeSession::availableTagTypes() const {
+    switch (format_) {
+        case Format::MPEG: return {"ID3V1", "ID3V2", "APE_V2"};
+        case Format::FLAC: return {"XIPH_COMMENT", "ID3V1", "ID3V2"};
+        case Format::OGG_OPUS:
+        case Format::OGG_VORBIS:
+        case Format::OGG_FLAC:
+        case Format::OGG_SPEEX: return {"XIPH_COMMENT"};
+        case Format::MP4: return {"MP4_ITEM_LIST"};
+        case Format::APE: return {"APE_V2", "ID3V1"};
+        case Format::ASF: return {"ASF_TAG"};
+        case Format::WAV: return {"ID3V2", "RIFF_INFO"};
+        case Format::AIFF: return {"ID3V2"};
+        case Format::DSF: return {"ID3V2"};
+        case Format::MPC: return {"APE_V2", "ID3V1"};
+        case Format::TRUEAUDIO: return {"ID3V1", "ID3V2"};
+        case Format::WAVPACK: return {"ID3V1", "APE_V2"};
+        case Format::SHORTEN: return {};
+    }
+    return {};
+}
+
+
+std::vector<std::string> NativeSession::strippableTagTypes() const {
+    switch (format_) {
+        case Format::MPEG: return {"ID3V1", "ID3V2", "APE_V2"};
+        case Format::FLAC: return {"XIPH_COMMENT", "ID3V1", "ID3V2"};
+        case Format::MP4: return {"MP4_ITEM_LIST"};
+        case Format::APE: return {"APE_V2", "ID3V1"};
+        case Format::WAV: return {"ID3V2", "RIFF_INFO"};
+        case Format::MPC: return {"APE_V2", "ID3V1"};
+        case Format::TRUEAUDIO: return {"ID3V1", "ID3V2"};
+        case Format::WAVPACK: return {"ID3V1", "APE_V2"};
+        case Format::OGG_OPUS:
+        case Format::OGG_VORBIS:
+        case Format::OGG_FLAC:
+        case Format::OGG_SPEEX:
+        case Format::ASF:
+        case Format::AIFF:
+        case Format::DSF:
+        case Format::SHORTEN: return {};
+    }
+    return {};
+}
+
+
+bool NativeSession::hasTag(const std::string &typeName) const {
+    ensureOpen("hasTag");
+    return std::find(sourcePresentTagTypes_.begin(), sourcePresentTagTypes_.end(),
+                     typeName) != sourcePresentTagTypes_.end();
+}
+
+
+TagLib::Tag *NativeSession::tagForType(
+        const std::string &typeName,
+        bool create,
+        const char *operation
+) {
+    const std::vector<std::string> available = availableTagTypes();
+    if (std::find(available.begin(), available.end(), typeName) == available.end()) {
+        throw NativeFailure(kInvalidArgument, operation,
+                "The requested tag family is not available for the detected format.");
+    }
+
+    switch (format_) {
+        case Format::MPEG: {
+            auto *file = dynamic_cast<TagLib::MPEG::File *>(file_.get());
+            if (file == nullptr) break;
+            if (typeName == "ID3V1") { if (auto *tag = file->ID3v1Tag(create)) return tag; break; }
+            if (typeName == "ID3V2") { if (auto *tag = file->ID3v2Tag(create)) return tag; break; }
+            if (typeName == "APE_V2") { if (auto *tag = file->APETag(create)) return tag; break; }
+            break;
+        }
+        case Format::FLAC: {
+            auto *file = dynamic_cast<TagLib::FLAC::File *>(file_.get());
+            if (file == nullptr) break;
+            if (typeName == "ID3V1") { if (auto *tag = file->ID3v1Tag(create)) return tag; break; }
+            if (typeName == "ID3V2") { if (auto *tag = file->ID3v2Tag(create)) return tag; break; }
+            if (typeName == "XIPH_COMMENT") { if (auto *tag = file->xiphComment(create)) return tag; break; }
+            break;
+        }
+        case Format::APE: {
+            auto *file = dynamic_cast<TagLib::APE::File *>(file_.get());
+            if (file == nullptr) break;
+            if (typeName == "ID3V1") { if (auto *tag = file->ID3v1Tag(create)) return tag; break; }
+            if (typeName == "APE_V2") { if (auto *tag = file->APETag(create)) return tag; break; }
+            break;
+        }
+        case Format::MPC: {
+            auto *file = dynamic_cast<TagLib::MPC::File *>(file_.get());
+            if (file == nullptr) break;
+            if (typeName == "ID3V1") { if (auto *tag = file->ID3v1Tag(create)) return tag; break; }
+            if (typeName == "APE_V2") { if (auto *tag = file->APETag(create)) return tag; break; }
+            break;
+        }
+        case Format::TRUEAUDIO: {
+            auto *file = dynamic_cast<TagLib::TrueAudio::File *>(file_.get());
+            if (file == nullptr) break;
+            if (typeName == "ID3V1") { if (auto *tag = file->ID3v1Tag(create)) return tag; break; }
+            if (typeName == "ID3V2") { if (auto *tag = file->ID3v2Tag(create)) return tag; break; }
+            break;
+        }
+        case Format::WAVPACK: {
+            auto *file = dynamic_cast<TagLib::WavPack::File *>(file_.get());
+            if (file == nullptr) break;
+            if (typeName == "ID3V1") { if (auto *tag = file->ID3v1Tag(create)) return tag; break; }
+            if (typeName == "APE_V2") { if (auto *tag = file->APETag(create)) return tag; break; }
+            break;
+        }
+        case Format::WAV: {
+            auto *file = dynamic_cast<TagLib::RIFF::WAV::File *>(file_.get());
+            if (file == nullptr) break;
+            if (typeName == "ID3V2") return file->ID3v2Tag();
+            if (typeName == "RIFF_INFO") return file->InfoTag();
+            break;
+        }
+        case Format::AIFF: {
+            auto *file = dynamic_cast<TagLib::RIFF::AIFF::File *>(file_.get());
+            if (file != nullptr && typeName == "ID3V2") return file->tag();
+            break;
+        }
+        case Format::MP4:
+        case Format::ASF:
+        case Format::DSF:
+        case Format::OGG_OPUS:
+        case Format::OGG_VORBIS:
+        case Format::OGG_FLAC:
+        case Format::OGG_SPEEX:
+            if (file_->tag() != nullptr) return file_->tag();
+            break;
+        case Format::SHORTEN:
+            break;
+    }
+
+    throw NativeFailure(kInvalidArgument, operation,
+            create
+                ? "TagLib could not create the requested tag family."
+                : "The requested tag family is not present in the parsed file.");
+}
+
+
+TagLib::Tag *NativeSession::tagForTypeIfPresent(
+        const std::string &typeName,
+        const char *operation
+) {
+    const std::vector<std::string> available = availableTagTypes();
+    if (std::find(available.begin(), available.end(), typeName) == available.end()) {
+        throw NativeFailure(kInvalidArgument, operation,
+                "The requested tag family is not available for the detected format.");
+    }
+    if (typeName == "XIPH_COMMENT" && format_ == Format::OGG_FLAC) {
+        auto *oggFlac = dynamic_cast<TagLib::Ogg::FLAC::File *>(file_.get());
+        if (oggFlac == nullptr || !oggFlac->hasXiphComment()) {
+            verifyStream(operation);
+            return nullptr;
+        }
+    }
+    try {
+        return tagForType(typeName, false, operation);
+    } catch (const NativeFailure &) {
+        return nullptr;
+    }
+}
+
+
+void NativeSession::createTag(const std::string &typeName) {
+    ensureWritable("createTag");
+    taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+    taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+    verifyBudgetState("createTag");
+    const std::vector<std::string> available = availableTagTypes();
+    if (std::find(available.begin(), available.end(), typeName) == available.end()) {
+        throw NativeFailure(kInvalidArgument, "createTag",
+                "The requested tag family is not available for the detected format.");
+    }
+    if ((format_ == Format::OGG_OPUS || format_ == Format::OGG_VORBIS
+            || format_ == Format::OGG_SPEEX) && file_->tag() == nullptr) {
+        throw NativeFailure(kInvalidArgument, "createTag",
+                "TagLib 2.3.2 does not expose a public accessor to create a missing Ogg comment before save.");
+    }
+    try {
+        (void) tagForType(typeName, true, "createTag");
+        saved_ = false;
+        verifyStream("createTag");
+    } catch (...) {
+        writeFailed_ = true;
+        throw;
+    }
+}
+
+
+void NativeSession::stripTag(const std::string &typeName) {
+    ensureWritable("stripTag");
+    taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+    taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+    verifyBudgetState("stripTag");
+    const std::vector<std::string> strippable = strippableTagTypes();
+    if (std::find(strippable.begin(), strippable.end(), typeName) == strippable.end()) {
+        throw NativeFailure(kInvalidArgument, "stripTag",
+                "TagLib 2.3.2 does not expose a verified selective strip operation for this tag family.");
+    }
+    saved_ = false;
+    try {
+        switch (format_) {
+            case Format::MPEG: {
+                auto *file = dynamic_cast<TagLib::MPEG::File *>(file_.get());
+                const int flag = typeName == "ID3V1" ? TagLib::MPEG::File::ID3v1
+                        : typeName == "ID3V2" ? TagLib::MPEG::File::ID3v2
+                        : TagLib::MPEG::File::APE;
+                if (file == nullptr || !file->strip(flag)) throw std::runtime_error("MPEG strip failed");
+                break;
+            }
+            case Format::FLAC: {
+                auto *file = dynamic_cast<TagLib::FLAC::File *>(file_.get());
+                const int flag = typeName == "ID3V1" ? TagLib::FLAC::File::ID3v1
+                        : typeName == "ID3V2" ? TagLib::FLAC::File::ID3v2
+                        : TagLib::FLAC::File::XiphComment;
+                if (file == nullptr) throw std::runtime_error("FLAC strip failed");
+                file->strip(flag);
+                break;
+            }
+            case Format::APE: {
+                auto *file = dynamic_cast<TagLib::APE::File *>(file_.get());
+                const int flag = typeName == "ID3V1" ? TagLib::APE::File::ID3v1
+                        : TagLib::APE::File::APE;
+                if (file == nullptr) throw std::runtime_error("APE strip failed");
+                file->strip(flag);
+                break;
+            }
+            case Format::MPC: {
+                auto *file = dynamic_cast<TagLib::MPC::File *>(file_.get());
+                const int flag = typeName == "ID3V1" ? TagLib::MPC::File::ID3v1
+                        : TagLib::MPC::File::APE;
+                if (file == nullptr) throw std::runtime_error("MPC strip failed");
+                file->strip(flag);
+                break;
+            }
+            case Format::TRUEAUDIO: {
+                auto *file = dynamic_cast<TagLib::TrueAudio::File *>(file_.get());
+                const int flag = typeName == "ID3V1" ? TagLib::TrueAudio::File::ID3v1
+                        : TagLib::TrueAudio::File::ID3v2;
+                if (file == nullptr) throw std::runtime_error("TrueAudio strip failed");
+                file->strip(flag);
+                break;
+            }
+            case Format::WAVPACK: {
+                auto *file = dynamic_cast<TagLib::WavPack::File *>(file_.get());
+                const int flag = typeName == "ID3V1" ? TagLib::WavPack::File::ID3v1
+                        : TagLib::WavPack::File::APE;
+                if (file == nullptr) throw std::runtime_error("WavPack strip failed");
+                file->strip(flag);
+                break;
+            }
+            case Format::WAV: {
+                auto *file = dynamic_cast<TagLib::RIFF::WAV::File *>(file_.get());
+                const auto flag = typeName == "ID3V2" ? TagLib::RIFF::WAV::File::ID3v2
+                        : TagLib::RIFF::WAV::File::Info;
+                if (file == nullptr) throw std::runtime_error("WAV strip failed");
+                file->strip(flag);
+                break;
+            }
+            case Format::MP4: {
+                auto *file = dynamic_cast<TagLib::MP4::File *>(file_.get());
+                if (file == nullptr || !file->strip(TagLib::MP4::File::MP4)) {
+                    throw std::runtime_error("MP4 strip failed");
+                }
+                break;
+            }
+            case Format::OGG_OPUS:
+            case Format::OGG_VORBIS:
+            case Format::OGG_FLAC:
+            case Format::OGG_SPEEX:
+            case Format::ASF:
+            case Format::AIFF:
+            case Format::DSF:
+            case Format::SHORTEN:
+                throw std::runtime_error("Unsupported selective strip operation");
+        }
+        verifyStream("stripTag");
+    } catch (...) {
+        writeFailed_ = true;
+        throw;
+    }
+}
+
+
+std::vector<std::string> NativeSession::detectPresentTagTypes() {
+    ensureOpen("formatInfo");
+    taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+    taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+    std::vector<std::string> result;
+
+    if (auto *mpeg = dynamic_cast<TagLib::MPEG::File *>(file_.get())) {
+        if (mpeg->hasID3v1Tag()) result.emplace_back("ID3V1");
+        if (mpeg->hasID3v2Tag()) result.emplace_back("ID3V2");
+        if (mpeg->hasAPETag()) result.emplace_back("APE_V2");
+    } else if (auto *flac = dynamic_cast<TagLib::FLAC::File *>(file_.get())) {
+        if (flac->hasID3v1Tag()) result.emplace_back("ID3V1");
+        if (flac->hasID3v2Tag()) result.emplace_back("ID3V2");
+        if (flac->hasXiphComment()) result.emplace_back("XIPH_COMMENT");
+    } else if (auto *oggFlac = dynamic_cast<TagLib::Ogg::FLAC::File *>(file_.get())) {
+        if (oggFlac->hasXiphComment()) {
+            result.emplace_back("XIPH_COMMENT");
+        }
+    } else if (format_ == Format::OGG_OPUS
+            || format_ == Format::OGG_VORBIS) {
+        if (file_->tag() != nullptr && !file_->tag()->isEmpty()) {
+            result.emplace_back("XIPH_COMMENT");
+        }
+    } else if (auto *ape = dynamic_cast<TagLib::APE::File *>(file_.get())) {
+        if (ape->hasID3v1Tag()) result.emplace_back("ID3V1");
+        if (ape->hasAPETag()) result.emplace_back("APE_V2");
+    } else if (format_ == Format::MP4) {
+        if (file_->tag() != nullptr && !file_->tag()->isEmpty()) {
+            result.emplace_back("MP4_ITEM_LIST");
+        }
+    } else if (format_ == Format::ASF) {
+        if (file_->tag() != nullptr && !file_->tag()->isEmpty()) {
+            result.emplace_back("ASF_TAG");
+        }
+    } else if (auto *wav = dynamic_cast<TagLib::RIFF::WAV::File *>(file_.get())) {
+        if (wav->hasID3v2Tag()) result.emplace_back("ID3V2");
+        if (wav->hasInfoTag()) result.emplace_back("RIFF_INFO");
+    } else if (auto *aiff = dynamic_cast<TagLib::RIFF::AIFF::File *>(file_.get())) {
+        if (aiff->hasID3v2Tag()) result.emplace_back("ID3V2");
+    } else if (auto *dsf = dynamic_cast<TagLib::DSF::File *>(file_.get())) {
+        if (dsf->tag() != nullptr && !dsf->tag()->isEmpty()) {
+            result.emplace_back("ID3V2");
+        }
+    } else if (auto *trueAudio = dynamic_cast<TagLib::TrueAudio::File *>(file_.get())) {
+        if (trueAudio->hasID3v1Tag()) result.emplace_back("ID3V1");
+        if (trueAudio->hasID3v2Tag()) result.emplace_back("ID3V2");
+    } else if (auto *wavPack = dynamic_cast<TagLib::WavPack::File *>(file_.get())) {
+        if (wavPack->hasID3v1Tag()) result.emplace_back("ID3V1");
+        if (wavPack->hasAPETag()) result.emplace_back("APE_V2");
+    } else if (auto *mpc = dynamic_cast<TagLib::MPC::File *>(file_.get())) {
+        if (mpc->hasID3v1Tag()) result.emplace_back("ID3V1");
+        if (mpc->hasAPETag()) result.emplace_back("APE_V2");
+    } else if (format_ == Format::OGG_SPEEX) {
+        if (file_->tag() != nullptr && !file_->tag()->isEmpty()) {
+            result.emplace_back("XIPH_COMMENT");
+        }
+    }
+
+    verifyStream("formatInfo");
+    return result;
+}
+
+} // namespace taglib_android::internal

@@ -1,0 +1,323 @@
+#pragma once
+
+#include <jni.h>
+
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <sys/stat.h>
+#include <vector>
+
+#include "tag.h"
+#include "tbytevector.h"
+#include "tfile.h"
+#include "tpropertymap.h"
+#include "tstring.h"
+#include "tvariant.h"
+
+#include "common/checked_fd_io_stream.h"
+#include "common/native_failure.h"
+#include "common/scoped_fd.h"
+#include "common/taglib_android_compression_budget.h"
+#include "common/taglib_android_container_budget.h"
+#include "session/session_types.h"
+#include "transport/native_dtos.h"
+
+namespace TagLib {
+class AudioProperties;
+namespace ID3v2 { class Tag; }
+namespace MPEG { class File; }
+}
+
+namespace taglib_android::internal {
+
+class NativeSession final {
+public:
+    NativeSession(
+            ScopedFd sourceDescriptor,
+            std::unique_ptr<taglib_android::CheckedFdIOStream> stream,
+            std::unique_ptr<TagLib::File> file,
+            Format format,
+            const struct stat &initialStatus,
+            jlong maxMetadataBytes,
+            jint maxTextFieldBytes,
+            jint maxTextFields,
+            jlong maxArtworkBytes,
+            jint maxArtworkCount,
+            jlong maxTotalArtworkBytes,
+            jint maxArtworkMimeBytes,
+            jint maxArtworkDescriptionBytes,
+            taglib_android::ContainerBudgetState containerBudget,
+            taglib_android::CompressionBudgetState compressionBudget,
+            taglib_android::ScanBudgetLimits scanLimits,
+            size_t maxSingleReadBytes
+    );
+
+    ~NativeSession();
+
+    std::mutex &mutex();
+
+    const struct stat &sourceIdentity() const;
+
+    void ensureOpen(const char *operation) const;
+
+    void verifyStream(const char *operation);
+
+    void verifySourceUnchanged(const char *operation);
+
+    void verifyBudgetState(const char *operation) const;
+
+    taglib_android::ContainerBudgetState &containerBudgetState();
+    taglib_android::CompressionBudgetState &compressionBudgetState();
+    uint64_t containerElements() const;
+    uint64_t maxContainerDepthReached() const;
+    uint64_t decompressionOperations() const;
+    uint64_t compressedInputBytes() const;
+    uint64_t expandedOutputBytes() const;
+    uint64_t artworkCount() const;
+    uint64_t artworkBytesTransferred() const;
+    void recordArtworkTransfer(uint64_t bytes);
+
+    TagLib::AudioProperties *audioProperties(const char *operation);
+
+    TagLib::MPEG::File *mpegFile(const char *operation);
+
+    bool oggContainerInfo(
+            std::vector<NativeOggPageRecord> *pages,
+            std::vector<NativeOggStreamRecord> *streams
+    );
+
+    bool readOggPage(int index, NativeOggPageRecord *page, TagLib::ByteVector *bytes);
+
+    bool xiphCommentInfo(NativeXiphCommentInfo *result);
+
+    bool flacMetadataInfo(NativeFlacMetadataInfo *result);
+
+    bool flacAudioProperties(NativeFlacAudioProperties *result);
+
+    bool vorbisAudioProperties(NativeVorbisAudioProperties *result);
+
+    bool opusAudioProperties(NativeOpusAudioProperties *result);
+
+    bool speexAudioProperties(NativeSpeexAudioProperties *result);
+
+    bool oggFlacAudioProperties(NativeFlacAudioProperties *result);
+
+    bool flacIXMLData(std::string *result);
+
+    bool flacBEXTData(TagLib::ByteVector *result);
+
+    void setFlacIXMLData(const std::string &value);
+
+    void setFlacBEXTData(const TagLib::ByteVector &value);
+
+    FormatDescription formatDescription() const;
+
+    uint64_t ioBytesRead() const;
+
+    uint64_t ioReadCalls() const;
+
+    uint64_t ioSeekCalls() const;
+
+    std::vector<std::string> formatCapabilities() const;
+
+    std::vector<std::string> sessionCapabilities() const;
+
+    bool supportsArtworkMutation() const;
+
+    bool hasWritableTagSession() const;
+
+    void invalidateWriteState();
+
+    bool isWriteFailed() const;
+
+    void ensureWritable(const char *operation) const;
+
+    uint64_t maxMetadataBytes() const;
+    uint64_t maxTextFieldBytes() const;
+    uint64_t maxTextFields() const;
+    unsigned int maxContainerDepth() const;
+    unsigned int maxContainerItemsPerLevel() const;
+    unsigned int maxTotalContainerItems() const;
+
+    TagLib::StringList complexPropertyKeys(const char *operation);
+
+    TagLib::List<TagLib::VariantMap> complexProperties(
+            const TagLib::String &key,
+            const char *operation,
+            bool validateArtwork = true
+    );
+
+    bool setComplexProperties(
+            const TagLib::String &key,
+            const TagLib::List<TagLib::VariantMap> &values
+    );
+
+    TagLib::PropertyMap setProperties(const TagLib::PropertyMap &properties);
+
+    TagLib::PropertyMap updateProperties(const TagLib::PropertyMap &properties);
+
+    TagLib::PropertyMap mergeProperties(const TagLib::PropertyMap &properties);
+
+    TagLib::PropertyMap removeProperties(const TagLib::StringList &keys);
+
+    void validateArtworkRecords(
+            const TagLib::List<TagLib::VariantMap> &pictures,
+            const char *operation,
+            bool validateForWrite = false
+    ) const;
+
+    void ensureSupportedComplexKey(const TagLib::String &key, const char *operation) const;
+
+    void validatePropertyMap(
+            const TagLib::PropertyMap &properties,
+            const char *operation
+    ) const;
+
+    void ensureUnambiguousPropertyView(const char *operation) const;
+
+    TagLib::PropertyMap applyProperties(
+            const char *operation,
+            const TagLib::PropertyMap &properties
+    );
+
+    void removeUnsupportedProperties(const TagLib::StringList &keys);
+
+    void saveAndVerify(jint requestedId3v2Version = 0);
+    jint publishLocal(int directoryDescriptor, const std::string &destinationName,
+                      const std::string &temporaryName,
+                      const std::shared_ptr<std::mutex> &resourceMutex);
+    jint publishContentUri(int destinationDescriptor);
+
+
+    std::vector<std::string> presentTagTypes() const;
+
+    std::vector<std::string> availableTagTypes() const;
+
+    std::vector<std::string> strippableTagTypes() const;
+
+    bool hasTag(const std::string &typeName) const;
+
+    TagLib::Tag *tagForType(
+            const std::string &typeName,
+            bool create,
+            const char *operation
+    );
+
+    TagLib::Tag *tagForTypeIfPresent(
+            const std::string &typeName,
+            const char *operation
+    );
+
+    std::vector<NativeId3v2FrameRecord> id3v2Frames();
+
+    void addId3v2Frame(const TagLib::ByteVector &data);
+
+    void replaceId3v2Frame(jint index, const TagLib::ByteVector &data);
+
+    void removeId3v2Frame(jint index);
+
+    void removeId3v2Frames(const std::string &frameId);
+
+    std::vector<jint> id3v1TagInfo();
+
+    TagLib::ID3v2::Tag *id3v2TagIfPresent() const;
+
+    bool id3v2TagInfo(NativeId3v2Info *result);
+
+    void setId3v1GenreNumber(jint genreNumber);
+
+    NativeTagFamilyRecord tagFamilySnapshot(
+            const std::string &typeName,
+            const char *operation
+    );
+
+    std::vector<NativeTagFamilyRecord> tagFamilySnapshots();
+
+    TagLib::PropertyMap mutateTagProperties(
+            const std::string &typeName,
+            const char *operation,
+            int mode,
+            const TagLib::PropertyMap &input,
+            const TagLib::StringList &removeKeys = TagLib::StringList()
+    );
+
+    void removeTagUnsupportedProperties(
+            const std::string &typeName,
+            const TagLib::StringList &keys
+    );
+
+    TagLib::StringList tagComplexPropertyKeys(const std::string &typeName);
+
+    TagLib::List<TagLib::VariantMap> tagComplexProperties(
+            const std::string &typeName, const TagLib::String &key
+    );
+
+    bool setTagComplexProperties(
+            const std::string &typeName,
+            const TagLib::String &key,
+            const TagLib::List<TagLib::VariantMap> &values
+    );
+
+    void createTag(const std::string &typeName);
+
+    void stripTag(const std::string &typeName);
+
+    std::vector<std::string> detectPresentTagTypes();
+
+    NativeSnapshot tagSnapshot();
+
+    std::vector<NativeArtworkRecord> artworkSnapshot(
+            const char *operation,
+            int dataIndex = -1
+    );
+
+    jint closeResources();
+
+private:
+    static void validateId3v1PropertyMap(
+            const TagLib::PropertyMap &properties,
+            const char *operation
+    );
+
+    static uint64_t saturatedMetricSum(uint64_t left, uint64_t right);
+
+    std::mutex mutex_;
+    // The parser borrows the stream; the source descriptor remains separate
+    // and read-only for source identity checks.
+    ScopedFd sourceDescriptor_;
+    // Declaration order is intentional: the parser is destroyed before stream.
+    std::unique_ptr<taglib_android::CheckedFdIOStream> stream_;
+    std::unique_ptr<TagLib::File> file_;
+    Format format_;
+    struct stat initialStatus_;
+    uint64_t maxMetadataBytes_;
+    uint64_t maxTextFieldBytes_;
+    uint64_t maxTextFields_;
+    uint64_t maxArtworkBytes_;
+    uint64_t maxArtworkCount_;
+    uint64_t maxTotalArtworkBytes_;
+    uint64_t maxArtworkMimeBytes_;
+    uint64_t maxArtworkDescriptionBytes_;
+    taglib_android::ContainerBudgetState containerBudget_;
+    taglib_android::CompressionBudgetState compressionBudget_;
+    taglib_android::ScanBudgetLimits scanLimits_;
+    size_t maxSingleReadBytes_;
+    bool saved_;
+    uint64_t streamBytesReadBase_;
+    uint64_t streamReadCallsBase_;
+    uint64_t streamSeekCallsBase_;
+    uint64_t artworkCount_;
+    uint64_t artworkBytesTransferred_;
+    bool contentPublished_;
+    struct stat contentPublicationStatus_;
+    bool writeFailed_;
+    bool closed_;
+    mutable bool oggPageCacheValid_ = false;
+    mutable std::vector<NativeOggPageRecord> oggPageCache_;
+    mutable std::vector<NativeOggStreamRecord> oggStreamCache_;
+    std::vector<std::string> sourcePresentTagTypes_;
+};
+
+} // namespace taglib_android::internal

@@ -1,0 +1,124 @@
+#include "native_bridge_internal.h"
+
+namespace taglib_android::internal {
+
+TagLib::List<TagLib::VariantMap> NativeSession::complexProperties(
+        const TagLib::String &key,
+        const char *operation,
+        bool validateArtwork
+) {
+    ensureOpen(operation);
+    taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+    taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+    verifyBudgetState(operation);
+    ensureSupportedComplexKey(key, operation);
+    TagLib::List<TagLib::VariantMap> values;
+    if (format_ == Format::MPEG && key.upper() == "PICTURE") {
+        // MPEG artwork is deliberately scoped to ID3v2 APIC frames. Going
+        // through TagUnion would merge families on read and fan writes out
+        // to every underlying tag family.
+        auto *mpegFile = dynamic_cast<TagLib::MPEG::File *>(file_.get());
+        TagLib::ID3v2::Tag *id3v2 = mpegFile == nullptr
+                ? nullptr : mpegFile->ID3v2Tag(false);
+        if (id3v2 != nullptr) {
+            values = id3v2->complexProperties(key);
+        }
+    } else {
+        values = file_->complexProperties(key);
+    }
+    verifyStream(operation);
+    if (static_cast<uint64_t>(values.size()) > maxContainerItemsPerLevel()) {
+        throw NativeFailure(kResourceLimit, operation,
+                "Complex-property records exceed maxContainerItemsPerLevel.", 0,
+                "maxContainerItemsPerLevel", static_cast<jlong>(values.size()),
+                static_cast<jlong>(maxContainerItemsPerLevel()));
+    }
+    if (key.upper() == "PICTURE" && validateArtwork) {
+        validateArtworkRecords(values, operation);
+    }
+    return values;
+}
+
+
+bool NativeSession::setComplexProperties(
+        const TagLib::String &key,
+        const TagLib::List<TagLib::VariantMap> &values
+) {
+    ensureWritable("setComplexProperties");
+    taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+    taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+    verifyBudgetState("setComplexProperties");
+    ensureSupportedComplexKey(key, "setComplexProperties");
+    if (static_cast<uint64_t>(values.size()) > maxContainerItemsPerLevel()) {
+        throw NativeFailure(kResourceLimit, "setComplexProperties",
+                "Complex-property records exceed maxContainerItemsPerLevel.", 0,
+                "maxContainerItemsPerLevel", static_cast<jlong>(values.size()),
+                static_cast<jlong>(maxContainerItemsPerLevel()));
+    }
+    if (key.upper() == "PICTURE") {
+        validateArtworkRecords(values, "setComplexProperties", true);
+    }
+    saved_ = false;
+    try {
+        bool applied = false;
+        if (format_ == Format::MPEG && key.upper() == "PICTURE") {
+            // Create or update only ID3v2; preserve ID3v1 and APE tags.
+            auto *mpegFile = dynamic_cast<TagLib::MPEG::File *>(file_.get());
+            TagLib::ID3v2::Tag *id3v2 = mpegFile == nullptr
+                    ? nullptr : mpegFile->ID3v2Tag(!values.isEmpty());
+            // Removing artwork from a file without ID3v2 is a successful
+            // no-op; do not create an otherwise empty ID3v2 tag.
+            applied = id3v2 == nullptr
+                    ? values.isEmpty()
+                    : id3v2->setComplexProperties(key, values);
+        } else {
+            applied = file_->setComplexProperties(key, values);
+        }
+        verifyStream("setComplexProperties");
+        return applied;
+    } catch (...) {
+        writeFailed_ = true;
+        throw;
+    }
+}
+
+
+void NativeSession::ensureSupportedComplexKey(const TagLib::String &key, const char *operation) const {
+    if (key.isEmpty()) {
+        throw NativeFailure(kInvalidArgument, operation, "Complex-property keys must not be empty.");
+    }
+    const TagLib::String normalized = key.upper();
+    bool supported = false;
+    switch (format_) {
+        case Format::MPEG:
+        case Format::WAV:
+        case Format::AIFF:
+        case Format::DSF:
+        case Format::TRUEAUDIO:
+            supported = normalized == "PICTURE" || normalized == "GENERALOBJECT";
+            break;
+        case Format::FLAC:
+        case Format::OGG_OPUS:
+        case Format::OGG_VORBIS:
+        case Format::OGG_FLAC:
+        case Format::APE:
+        case Format::ASF:
+        case Format::MPC:
+        case Format::OGG_SPEEX:
+        case Format::WAVPACK:
+            supported = normalized == "PICTURE";
+            break;
+        case Format::MP4:
+            supported = normalized == "PICTURE" || normalized == "STEM";
+            break;
+        case Format::SHORTEN:
+            supported = false;
+            break;
+    }
+    if (!supported) {
+        throw NativeFailure(kInvalidArgument, operation,
+                "The requested complex-property key is not supported by the active TagLib format.");
+    }
+}
+
+} // namespace taglib_android::internal

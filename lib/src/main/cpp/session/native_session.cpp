@@ -1,0 +1,297 @@
+#include "native_bridge_internal.h"
+
+namespace taglib_android::internal {
+
+NativeSession::NativeSession(
+        ScopedFd sourceDescriptor,
+        std::unique_ptr<taglib_android::CheckedFdIOStream> stream,
+        std::unique_ptr<TagLib::File> file,
+        Format format,
+        const struct stat &initialStatus,
+        jlong maxMetadataBytes,
+        jint maxTextFieldBytes,
+        jint maxTextFields,
+        jlong maxArtworkBytes,
+        jint maxArtworkCount,
+        jlong maxTotalArtworkBytes,
+        jint maxArtworkMimeBytes,
+        jint maxArtworkDescriptionBytes,
+        taglib_android::ContainerBudgetState containerBudget,
+        taglib_android::CompressionBudgetState compressionBudget,
+        taglib_android::ScanBudgetLimits scanLimits,
+        size_t maxSingleReadBytes
+)
+        : sourceDescriptor_(std::move(sourceDescriptor)),
+          stream_(std::move(stream)),
+          file_(std::move(file)),
+          format_(format),
+          initialStatus_(initialStatus),
+          maxMetadataBytes_(static_cast<uint64_t>(maxMetadataBytes)),
+          maxTextFieldBytes_(static_cast<uint64_t>(maxTextFieldBytes)),
+          maxTextFields_(static_cast<uint64_t>(maxTextFields)),
+          maxArtworkBytes_(static_cast<uint64_t>(maxArtworkBytes)),
+          maxArtworkCount_(static_cast<uint64_t>(maxArtworkCount)),
+          maxTotalArtworkBytes_(static_cast<uint64_t>(maxTotalArtworkBytes)),
+          maxArtworkMimeBytes_(static_cast<uint64_t>(maxArtworkMimeBytes)),
+          maxArtworkDescriptionBytes_(static_cast<uint64_t>(maxArtworkDescriptionBytes)),
+          containerBudget_(std::move(containerBudget)),
+          compressionBudget_(std::move(compressionBudget)),
+          scanLimits_(scanLimits),
+          maxSingleReadBytes_(maxSingleReadBytes),
+          saved_(false),
+          streamBytesReadBase_(0U),
+          streamReadCallsBase_(0U),
+          streamSeekCallsBase_(0U),
+          artworkCount_(0U),
+          artworkBytesTransferred_(0U),
+          contentPublished_(false),
+          contentPublicationStatus_{},
+          writeFailed_(false),
+          closed_(false) {
+    sourcePresentTagTypes_ = detectPresentTagTypes();
+}
+
+
+NativeSession::~NativeSession() {
+    closeResources();
+}
+
+
+std::mutex &NativeSession::mutex() {
+    return mutex_;
+}
+
+
+const struct stat &NativeSession::sourceIdentity() const {
+    return initialStatus_;
+}
+
+
+void NativeSession::ensureOpen(const char *operation) const {
+    if (closed_ || sourceDescriptor_.get() < 0 || file_ == nullptr || stream_ == nullptr) {
+        throw NativeFailure(
+                kSessionClosed,
+                operation,
+                "The native audio session is closed."
+        );
+    }
+    if (writeFailed_) {
+        throw NativeFailure(
+                kWriteFailed,
+                operation,
+                "The Working Copy is no longer trusted after a previous write failure; close this session."
+        );
+    }
+}
+
+
+void NativeSession::verifyStream(const char *operation) {
+    verifyBudgetState(operation);
+    if (stream_->hasError()) {
+        throwStreamFailure(operation, *stream_);
+    }
+
+    verifySourceUnchanged(operation);
+}
+
+
+void NativeSession::verifySourceUnchanged(const char *operation) {
+    struct stat currentStatus {};
+    if (sourceDescriptor_.get() < 0
+            || ::fstat(sourceDescriptor_.get(), &currentStatus) != 0) {
+        throw NativeFailure(
+                kReadFailed,
+                operation,
+                "Unable to verify the audio source.",
+                errno
+        );
+    }
+
+    if (currentStatus.st_dev != initialStatus_.st_dev
+            || currentStatus.st_ino != initialStatus_.st_ino
+            || currentStatus.st_size != initialStatus_.st_size
+            || currentStatus.st_mtime != initialStatus_.st_mtime
+            || currentStatus.st_ctime != initialStatus_.st_ctime
+            || currentStatus.st_mtim.tv_nsec != initialStatus_.st_mtim.tv_nsec
+            || currentStatus.st_ctim.tv_nsec != initialStatus_.st_ctim.tv_nsec) {
+        throw NativeFailure(
+                kSourceChanged,
+                operation,
+                "The audio source changed while it was being parsed."
+        );
+    }
+}
+
+
+void NativeSession::verifyBudgetState(const char *operation) const {
+    if (containerBudget_.resourceLimitExceeded) {
+        throw NativeFailure(kResourceLimit, operation, containerBudget_.detail, 0,
+                containerBudget_.resourceName, containerBudget_.actualValue,
+                containerBudget_.maximumValue);
+    }
+    if (compressionBudget_.failure == taglib_android::CompressionFailure::ResourceLimit) {
+        throw NativeFailure(kResourceLimit, operation, compressionBudget_.detail, 0,
+                compressionBudget_.resourceName, compressionBudget_.actualValue,
+                compressionBudget_.maximumValue);
+    }
+    if (compressionBudget_.failure == taglib_android::CompressionFailure::InvalidData) {
+        throw NativeFailure(kParserIncomplete, operation, compressionBudget_.detail);
+    }
+}
+
+
+taglib_android::ContainerBudgetState &NativeSession::containerBudgetState() { return containerBudget_; }
+
+
+taglib_android::CompressionBudgetState &NativeSession::compressionBudgetState() { return compressionBudget_; }
+
+
+uint64_t NativeSession::containerElements() const { return containerBudget_.totalItems; }
+
+
+uint64_t NativeSession::maxContainerDepthReached() const { return containerBudget_.maxDepthReached; }
+
+
+uint64_t NativeSession::decompressionOperations() const { return compressionBudget_.operations; }
+
+
+uint64_t NativeSession::compressedInputBytes() const { return compressionBudget_.compressedInputBytes; }
+
+
+uint64_t NativeSession::expandedOutputBytes() const { return compressionBudget_.expandedOutputBytes; }
+
+
+uint64_t NativeSession::artworkCount() const { return artworkCount_; }
+
+
+uint64_t NativeSession::artworkBytesTransferred() const { return artworkBytesTransferred_; }
+
+
+void NativeSession::recordArtworkTransfer(uint64_t bytes) {
+    const uint64_t maximumMetric = static_cast<uint64_t>(std::numeric_limits<jlong>::max());
+    if (artworkCount_ < maximumMetric) {
+        ++artworkCount_;
+    }
+    if (bytes > maximumMetric - artworkBytesTransferred_) {
+        artworkBytesTransferred_ = maximumMetric;
+    } else {
+        artworkBytesTransferred_ += bytes;
+    }
+}
+
+
+uint64_t NativeSession::ioBytesRead() const {
+    return saturatedMetricSum(streamBytesReadBase_, stream_->bytesRead());
+}
+
+
+uint64_t NativeSession::ioReadCalls() const {
+    return saturatedMetricSum(streamReadCallsBase_, stream_->readCalls());
+}
+
+
+uint64_t NativeSession::ioSeekCalls() const {
+    return saturatedMetricSum(streamSeekCallsBase_, stream_->seekCalls());
+}
+
+
+bool NativeSession::hasWritableTagSession() const {
+    return file_ != nullptr
+            && stream_ != nullptr
+            && file_->tag() != nullptr
+            && !file_->readOnly()
+            && !stream_->readOnly();
+}
+
+
+void NativeSession::invalidateWriteState() {
+    writeFailed_ = true;
+    saved_ = false;
+}
+
+
+bool NativeSession::isWriteFailed() const {
+    return writeFailed_;
+}
+
+
+void NativeSession::ensureWritable(const char *operation) const {
+    ensureOpen(operation);
+    oggPageCacheValid_ = false;
+    oggPageCache_.clear();
+    oggStreamCache_.clear();
+    if (file_->readOnly() || stream_->readOnly()) {
+        throw NativeFailure(
+                kReadOnly,
+                operation,
+                "Metadata mutation requires a Context-backed writable working copy."
+        );
+    }
+    if (file_->tag() == nullptr) {
+        throw NativeFailure(
+                kReadOnly,
+                operation,
+                "The detected format does not expose a common metadata tag."
+        );
+    }
+    if (format_ == Format::SHORTEN) {
+        throw NativeFailure(
+                kReadOnly,
+                operation,
+                "The Shorten format does not support metadata mutation in TagLib 2.3.2."
+        );
+    }
+}
+
+
+uint64_t NativeSession::maxMetadataBytes() const { return maxMetadataBytes_; }
+
+
+uint64_t NativeSession::maxTextFieldBytes() const { return maxTextFieldBytes_; }
+
+
+uint64_t NativeSession::maxTextFields() const { return maxTextFields_; }
+
+
+unsigned int NativeSession::maxContainerDepth() const { return containerBudget_.limits.maxContainerDepth; }
+
+
+unsigned int NativeSession::maxContainerItemsPerLevel() const { return containerBudget_.limits.maxContainerItemsPerLevel; }
+
+
+unsigned int NativeSession::maxTotalContainerItems() const { return containerBudget_.limits.maxTotalContainerItems; }
+
+
+jint NativeSession::closeResources() {
+    if (closed_) {
+        return 0;
+    }
+    closed_ = true;
+
+    // TagLib::File borrows IOStream; destroy the parser before either
+    // descriptor. The source descriptor is retained only for identity checks.
+    file_.reset();
+
+    int firstCloseError = 0;
+    if (stream_ != nullptr) {
+        firstCloseError = stream_->closeDescriptor();
+        stream_.reset();
+    }
+
+    if (sourceDescriptor_.get() >= 0) {
+        const int descriptor = sourceDescriptor_.release();
+        if (::close(descriptor) != 0 && firstCloseError == 0) {
+            firstCloseError = errno;
+        }
+    }
+
+    return static_cast<jint>(firstCloseError);
+}
+
+
+uint64_t NativeSession::saturatedMetricSum(uint64_t left, uint64_t right) {
+    return right > std::numeric_limits<uint64_t>::max() - left
+            ? std::numeric_limits<uint64_t>::max() : left + right;
+}
+
+} // namespace taglib_android::internal

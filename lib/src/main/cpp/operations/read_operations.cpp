@@ -1,0 +1,301 @@
+#include "native_bridge_internal.h"
+
+namespace taglib_android::internal {
+
+TagLib::AudioProperties *NativeSession::audioProperties(const char *operation) {
+    ensureOpen(operation);
+    taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+    taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+    TagLib::AudioProperties *properties = file_->audioProperties();
+    verifyStream(operation);
+    return properties;
+}
+
+
+TagLib::StringList NativeSession::complexPropertyKeys(const char *operation) {
+    ensureOpen(operation);
+    taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+    taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+    verifyBudgetState(operation);
+    const TagLib::StringList keys = file_->complexPropertyKeys();
+    verifyStream(operation);
+    if (static_cast<uint64_t>(keys.size()) > maxContainerItemsPerLevel()) {
+        throw NativeFailure(kResourceLimit, operation,
+                "Complex-property keys exceed maxContainerItemsPerLevel.", 0,
+                "maxContainerItemsPerLevel", static_cast<jlong>(keys.size()),
+                static_cast<jlong>(maxContainerItemsPerLevel()));
+    }
+    return keys;
+}
+
+
+NativeSnapshot NativeSession::tagSnapshot() {
+    ensureOpen("readTag");
+    taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+    taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+    verifyBudgetState("readTag");
+    const TagLib::PropertyMap properties = file_->properties();
+    verifyStream("readTag");
+
+    NativeSnapshot snapshot;
+    uint64_t totalBytes = 0U;
+    uint64_t fieldCount = 0U;
+
+    auto addText = [&](const TagLib::String &value) -> std::string {
+        const std::string utf8 = value.to8Bit(true);
+        if (utf8.size() > maxTextFieldBytes_) {
+            throw NativeFailure(
+                    kResourceLimit,
+                    "readTag",
+                    "A metadata text value exceeded maxTextFieldBytes.",
+                    0,
+                    "maxTextFieldBytes",
+                    static_cast<jlong>(utf8.size()),
+                    static_cast<jlong>(maxTextFieldBytes_)
+            );
+        }
+
+        const uint64_t size = static_cast<uint64_t>(utf8.size());
+        if (size > maxMetadataBytes_ - std::min(
+                totalBytes,
+                maxMetadataBytes_
+        )) {
+            const uint64_t attemptedTotal = size > std::numeric_limits<uint64_t>::max() - totalBytes
+                    ? std::numeric_limits<uint64_t>::max() : totalBytes + size;
+            throw NativeFailure(
+                    kResourceLimit,
+                    "readTag",
+                    "The textual metadata snapshot exceeded maxMetadataBytes.",
+                    0,
+                    "maxMetadataBytes",
+                    static_cast<jlong>(attemptedTotal),
+                    static_cast<jlong>(maxMetadataBytes_)
+            );
+        }
+
+        totalBytes += size;
+        ++fieldCount;
+        if (fieldCount > maxTextFields_) {
+            throw NativeFailure(
+                    kResourceLimit,
+                    "readTag",
+                    "The metadata snapshot exceeded maxTextFields.",
+                    0,
+                    "maxTextFields",
+                    static_cast<jlong>(fieldCount),
+                    static_cast<jlong>(maxTextFields_)
+            );
+        }
+
+        return utf8;
+    };
+
+    for (auto iterator = properties.cbegin();
+         iterator != properties.cend();
+         ++iterator) {
+        snapshot.keys.push_back(addText(iterator->first));
+
+        std::vector<std::string> row;
+        for (auto value = iterator->second.cbegin();
+             value != iterator->second.cend();
+             ++value) {
+            row.push_back(addText(*value));
+        }
+        snapshot.values.push_back(std::move(row));
+    }
+
+    for (auto iterator = properties.unsupportedData().cbegin();
+         iterator != properties.unsupportedData().cend();
+         ++iterator) {
+        snapshot.unsupported.push_back(addText(*iterator));
+    }
+
+    verifyStream("readTag");
+    return snapshot;
+}
+
+
+std::vector<NativeArtworkRecord> NativeSession::artworkSnapshot(
+        const char *operation,
+        int dataIndex
+) {
+    ensureOpen(operation);
+    taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+    taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+    verifyBudgetState(operation);
+
+    // TagLib's normalized complex-property API preserves format-specific
+    // parsing while giving this bridge one consistent picture contract.
+    const TagLib::List<TagLib::VariantMap> pictures =
+            complexProperties(TagLib::String("PICTURE"), operation, false);
+    verifyStream(operation);
+
+    if (static_cast<uint64_t>(pictures.size()) > maxArtworkCount_) {
+        throw NativeFailure(
+                kResourceLimit,
+                operation,
+                "The file contains more embedded pictures than maxArtworkCount.",
+                0,
+                "maxArtworkCount",
+                static_cast<jlong>(pictures.size()),
+                static_cast<jlong>(maxArtworkCount_)
+        );
+    }
+
+    std::vector<NativeArtworkRecord> result;
+    result.reserve(static_cast<size_t>(pictures.size()));
+    uint64_t totalBytes = 0U;
+    uint64_t totalMetadataBytes = 0U;
+    uint64_t artworkTextFields = 0U;
+
+    for (const TagLib::VariantMap &picture : pictures) {
+        bool dataValid = false;
+        TagLib::ByteVector data = picture.value("data").toByteVector(&dataValid);
+        if (!dataValid) {
+            throw NativeFailure(
+                    kInvalidFile,
+                    operation,
+                    "TagLib returned an embedded picture without binary data."
+            );
+        }
+
+        const uint64_t dataSize = static_cast<uint64_t>(data.size());
+        if (dataSize > maxArtworkBytes_) {
+            throw NativeFailure(
+                    kResourceLimit,
+                    operation,
+                    "An embedded picture exceeded maxArtworkBytes.",
+                    0,
+                    "maxArtworkBytes",
+                    static_cast<jlong>(dataSize),
+                    static_cast<jlong>(maxArtworkBytes_)
+            );
+        }
+        if (dataSize > maxTotalArtworkBytes_ - std::min(
+                totalBytes,
+                maxTotalArtworkBytes_
+        )) {
+            const uint64_t attemptedTotal = dataSize > std::numeric_limits<uint64_t>::max() - totalBytes
+                    ? std::numeric_limits<uint64_t>::max() : totalBytes + dataSize;
+            throw NativeFailure(
+                    kResourceLimit,
+                    operation,
+                    "Embedded pictures exceeded maxTotalArtworkBytes.",
+                    0,
+                    "maxTotalArtworkBytes",
+                    static_cast<jlong>(attemptedTotal),
+                    static_cast<jlong>(maxTotalArtworkBytes_)
+            );
+        }
+        totalBytes += dataSize;
+        if (dataSize > maxMetadataBytes_ - std::min(
+                totalMetadataBytes,
+                maxMetadataBytes_
+        )) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "Artwork payloads exceed maxMetadataBytes.", 0,
+                    "maxMetadataBytes", static_cast<jlong>(totalMetadataBytes + dataSize),
+                    static_cast<jlong>(maxMetadataBytes_));
+        }
+        totalMetadataBytes += dataSize;
+
+        NativeArtworkRecord record;
+        record.sizeBytes = dataSize;
+        if (static_cast<int>(result.size()) == dataIndex) {
+            record.data = std::move(data);
+        }
+
+        bool valueValid = false;
+        const TagLib::String mimeType =
+                picture.value("mimeType").toString(&valueValid);
+        if (valueValid) {
+            record.mimeType = mimeType.to8Bit(true);
+        }
+        const TagLib::String description =
+                picture.value("description").toString(&valueValid);
+        if (valueValid) {
+            record.description = description.to8Bit(true);
+        }
+        const TagLib::String pictureType =
+                picture.value("pictureType").toString(&valueValid);
+        if (valueValid) {
+            record.pictureType = pictureType.to8Bit(true);
+        }
+
+        auto readDimension = [&](const char *key) -> int {
+            bool valid = false;
+            const int value = picture.value(key).toInt(&valid);
+            return valid && value > 0 ? value : 0;
+        };
+        record.width = readDimension("width");
+        record.height = readDimension("height");
+        record.colorDepth = readDimension("colorDepth");
+        record.numberOfColors = readDimension("numColors");
+
+        for (const std::string *text : {
+                &record.mimeType, &record.description, &record.pictureType
+        }) {
+            ++artworkTextFields;
+            if (artworkTextFields > maxTextFields_) {
+                throw NativeFailure(kResourceLimit, operation,
+                        "Artwork metadata exceeds maxTextFields.", 0,
+                        "maxTextFields", static_cast<jlong>(artworkTextFields),
+                        static_cast<jlong>(maxTextFields_));
+            }
+            const uint64_t textBytes = static_cast<uint64_t>(text->size());
+            if (textBytes > maxMetadataBytes_ - std::min(
+                    totalMetadataBytes,
+                    maxMetadataBytes_
+            )) {
+                const uint64_t attempted = textBytes > std::numeric_limits<uint64_t>::max()
+                        - totalMetadataBytes
+                        ? std::numeric_limits<uint64_t>::max()
+                        : totalMetadataBytes + textBytes;
+                throw NativeFailure(kResourceLimit, operation,
+                        "Artwork metadata exceeds maxMetadataBytes.", 0,
+                        "maxMetadataBytes", static_cast<jlong>(attempted),
+                        static_cast<jlong>(maxMetadataBytes_));
+            }
+            totalMetadataBytes += textBytes;
+        }
+
+        const auto textWithinLimit = [&](const std::string &value) {
+            return value.size() <= maxTextFieldBytes_;
+        };
+        if (record.mimeType.size() > maxArtworkMimeBytes_
+                || record.description.size() > maxArtworkDescriptionBytes_) {
+            const bool mimeExceeded = record.mimeType.size() > maxArtworkMimeBytes_;
+            const size_t actual = mimeExceeded
+                    ? record.mimeType.size() : record.description.size();
+            const uint64_t maximum = mimeExceeded
+                    ? maxArtworkMimeBytes_ : maxArtworkDescriptionBytes_;
+            const char *resource = mimeExceeded
+                    ? "maxArtworkMimeBytes" : "maxArtworkDescriptionBytes";
+            throw NativeFailure(kResourceLimit, operation,
+                    mimeExceeded
+                            ? "Embedded picture MIME type exceeded maxArtworkMimeBytes."
+                            : "Embedded picture description exceeded maxArtworkDescriptionBytes.",
+                    0, resource, static_cast<jlong>(actual), static_cast<jlong>(maximum));
+        }
+        if (!textWithinLimit(record.mimeType)
+                || !textWithinLimit(record.description)
+                || !textWithinLimit(record.pictureType)) {
+            throw NativeFailure(
+                    kResourceLimit,
+                    operation,
+                    "Embedded picture metadata exceeded maxTextFieldBytes.",
+                    0,
+                    "maxTextFieldBytes",
+                    static_cast<jlong>(std::max({record.mimeType.size(), record.description.size(), record.pictureType.size()})),
+                    static_cast<jlong>(maxTextFieldBytes_)
+            );
+        }
+
+        result.push_back(std::move(record));
+    }
+
+    verifyStream(operation);
+    return result;
+}
+
+} // namespace taglib_android::internal
