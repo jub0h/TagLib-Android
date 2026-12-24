@@ -87,6 +87,11 @@ class TagSession internal constructor(
     val audioProperties: AudioProperties
         get() = withNativeSession(NativeSessionAdapter::audioProperties)
 
+    /** Returns MPEG-specific properties, or null for non-MPEG sessions. */
+    @get:Throws(TagLibException::class)
+    val mpegProperties: MpegAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::mpegAudioProperties)
+
     /**
      * Returns the detected format and the capabilities currently implemented
      * for this session. Context-backed sessions parse their private working

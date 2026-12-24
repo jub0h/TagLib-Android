@@ -5,6 +5,11 @@ import io.github.jub0h.taglib.android.AudioCapability
 import io.github.jub0h.taglib.android.AudioFormat
 import io.github.jub0h.taglib.android.AudioFormatInfo
 import io.github.jub0h.taglib.android.AudioProperties
+import io.github.jub0h.taglib.android.MpegAudioProperties
+import io.github.jub0h.taglib.android.MpegChannelConfiguration
+import io.github.jub0h.taglib.android.MpegChannelMode
+import io.github.jub0h.taglib.android.MpegVersion
+import io.github.jub0h.taglib.android.MpegVbrHeader
 import io.github.jub0h.taglib.android.AudioTagType
 import io.github.jub0h.taglib.android.Id3v1Genres
 import io.github.jub0h.taglib.android.Id3v2TagInfo
@@ -107,6 +112,41 @@ internal object NativeSessionAdapter {
                 channels = native.channels.takeIf { it > 0 }
             )
         }
+    }
+
+    fun mpegAudioProperties(handle: Long): MpegAudioProperties? = translate {
+        val native = NativeBridge.nativeGetMpegAudioProperties(handle) ?: return@translate null
+        val v = native.values
+        fun optional(index: Int): Int? = v[index].takeIf { it >= 0L }?.toInt()
+        val vbr = when (v[16].toInt()) {
+            1 -> MpegVbrHeader.Type.XING
+            2 -> MpegVbrHeader.Type.VBRI
+            else -> null
+        }?.let { type ->
+            val frames = v[17].takeIf { it >= 0L }
+            val size = v[18].takeIf { it >= 0L }
+            if (frames != null && size != null) MpegVbrHeader(type, frames, size) else null
+        }
+        MpegAudioProperties(
+            durationMillis = native.durationMillis.takeIf { it > 0L },
+            bitrateKbps = optional(0),
+            sampleRateHz = optional(1),
+            channels = optional(2),
+            version = when (v[3].toInt()) { 0 -> MpegVersion.MPEG_1; 1 -> MpegVersion.MPEG_2; 2 -> MpegVersion.MPEG_2_5; 3 -> MpegVersion.MPEG_4; else -> null },
+            layer = optional(4),
+            protectionEnabled = v[5].takeIf { it >= 0L }?.let { it != 0L },
+            channelMode = when (v[6].toInt()) { 0 -> MpegChannelMode.STEREO; 1 -> MpegChannelMode.JOINT_STEREO; 2 -> MpegChannelMode.DUAL_CHANNEL; 3 -> MpegChannelMode.SINGLE_CHANNEL; else -> null },
+            channelConfiguration = MpegChannelConfiguration.values().getOrNull(v[7].toInt()),
+            isADTS = v[8].takeIf { it >= 0L }?.let { it != 0L },
+            isCopyrighted = v[9].takeIf { it >= 0L }?.let { it != 0L },
+            isOriginal = v[10].takeIf { it >= 0L }?.let { it != 0L },
+            frameBitrateKbps = optional(11),
+            frameSampleRateHz = optional(12),
+            isPadded = v[13].takeIf { it >= 0L }?.let { it != 0L },
+            frameLengthBytes = optional(14),
+            samplesPerFrame = optional(15),
+            vbrHeader = vbr
+        )
     }
 
     fun formatInfo(handle: Long): AudioFormatInfo {

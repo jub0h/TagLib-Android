@@ -66,6 +66,10 @@ final class NativeBridge {
             long handle
     ) throws NativeTagLibException;
 
+    static native NativeMpegAudioProperties nativeGetMpegAudioProperties(
+            long handle
+    ) throws NativeTagLibException;
+
     static native NativeFormatInfo nativeGetFormatInfo(
             long handle
     ) throws NativeTagLibException;

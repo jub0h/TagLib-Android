@@ -46,6 +46,7 @@
 #include "riff/wav/infotag.h"
 
 #include "mpeg/mpegfile.h"
+#include "mpeg/xingheader.h"
 #include "flac/flacfile.h"
 #include "ogg/opus/opusfile.h"
 #include "ogg/vorbis/vorbisfile.h"
@@ -1180,6 +1181,12 @@ public:
         TagLib::AudioProperties *properties = file_->audioProperties();
         verifyStream(operation);
         return properties;
+    }
+
+    TagLib::MPEG::File *mpegFile(const char *operation) {
+        ensureOpen(operation);
+        auto *mpeg = dynamic_cast<TagLib::MPEG::File *>(file_.get());
+        return mpeg;
     }
 
     FormatDescription formatDescription() const {
@@ -5889,6 +5896,101 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAudioProperti
         return newAudioProperties(environment, properties);
     } catch (...) {
         throwCurrentException(environment, "audioProperties");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMpegAudioProperties(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        session->ensureOpen("mpegAudioProperties");
+        taglib_android::ScopedCompressionBudget compressionScope(session->compressionBudgetState());
+        taglib_android::ScopedContainerBudget containerScope(session->containerBudgetState());
+        TagLib::MPEG::File *file = session->mpegFile("mpegAudioProperties");
+        if (file == nullptr) {
+            session->verifyStream("mpegAudioProperties");
+            return nullptr;
+        }
+        TagLib::MPEG::Properties *properties = file->audioProperties();
+        if (properties == nullptr) {
+            session->verifyStream("mpegAudioProperties");
+            return nullptr;
+        }
+
+        jlong values[19] = {};
+        values[0] = std::max(0, properties->bitrate());
+        values[1] = std::max(0, properties->sampleRate());
+        values[2] = std::max(0, properties->channels());
+        values[3] = static_cast<jint>(properties->version());
+        values[4] = properties->layer();
+        values[5] = properties->protectionEnabled() ? 1 : 0;
+        values[6] = static_cast<jint>(properties->channelMode());
+        values[7] = static_cast<jint>(properties->channelConfiguration());
+        values[8] = properties->isADTS() ? 1 : 0;
+        values[9] = properties->isCopyrighted() ? 1 : 0;
+        values[10] = properties->isOriginal() ? 1 : 0;
+        values[11] = -1;
+        values[12] = -1;
+        values[13] = -1;
+        values[14] = -1;
+        values[15] = -1;
+        values[16] = 0;
+        values[17] = -1;
+        values[18] = -1;
+
+        const TagLib::offset_t firstFrame = file->firstFrameOffset();
+        if (firstFrame >= 0) {
+            TagLib::MPEG::Header header(file, firstFrame, true);
+            if (header.isValid()) {
+                values[11] = std::max(0, header.bitrate());
+                values[12] = std::max(0, header.sampleRate());
+                values[13] = header.isPadded() ? 1 : 0;
+                values[14] = std::max(0, header.frameLength());
+                values[15] = std::max(0, header.samplesPerFrame());
+            }
+        }
+
+        const TagLib::MPEG::XingHeader *xing = properties->xingHeader();
+        if (xing != nullptr && xing->isValid()) {
+            values[16] = static_cast<jlong>(xing->type());
+            values[17] = static_cast<jlong>(xing->totalFrames());
+            values[18] = static_cast<jlong>(xing->totalSize());
+        }
+
+        const jint duration = properties->lengthInMilliseconds();
+        jclass dtoClass = environment->FindClass(
+                "io/github/jub0h/taglib/android/internal/NativeMpegAudioProperties");
+        if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
+        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(J[J)V");
+        if (constructor == nullptr || environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+        jlongArray data = environment->NewLongArray(19);
+        if (data == nullptr || environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+        environment->SetLongArrayRegion(data, 0, 19, values);
+        jobject result = nullptr;
+        if (!environment->ExceptionCheck()) {
+            result = environment->NewObject(dtoClass, constructor,
+                    static_cast<jlong>(std::max(0, duration)), data);
+        }
+        environment->DeleteLocalRef(data);
+        environment->DeleteLocalRef(dtoClass);
+        session->verifyStream("mpegAudioProperties");
+        return result;
+    } catch (...) {
+        throwCurrentException(environment, "mpegAudioProperties");
         return nullptr;
     }
 }
