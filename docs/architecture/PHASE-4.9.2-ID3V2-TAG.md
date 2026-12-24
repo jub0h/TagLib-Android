@@ -44,7 +44,7 @@ TagLib's ID3v2.3 downgrade path can discard frames not supported by that version
 
 ## Format family identifiers
 
-The structural accessor is independent of the public tag-family naming. AIFF continues to report `AIFF_TAG`; its underlying object is an `ID3v2::Tag`. DSF exposes its ID3v2-backed tag for this snapshot while preserving existing tag-family behavior.
+The structural accessor is independent of the public tag-family naming. AIFF reports its underlying tag as `ID3V2`, matching the actual `ID3v2::Tag` implementation. The legacy `AIFF_TAG` enum value remains available for source compatibility but is no longer emitted by the format snapshot.
 
 ## Verification
 

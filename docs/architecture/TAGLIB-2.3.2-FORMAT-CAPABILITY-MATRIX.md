@@ -223,7 +223,7 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.10 AIFF
 
 - **TagLib:** `RIFF::AIFF::File` supports ID3v2 tags, AIFF audio properties, and save operations; RIFF chunk infrastructure is available upstream.
-- **Binding:** parser admission, common properties, common audio snapshot, normalized artwork read when available through ID3v2, ID3v2 structural/frame snapshots, generic binary frame mutations, version-selectable ID3v2.3/2.4 save, and default save are connected. The current tag-family detector reports `AIFF_TAG` when the AIFF ID3v2 tag is present.
+- **Binding:** parser admission, common properties, common audio snapshot, normalized artwork read when available through ID3v2, ID3v2 structural/frame snapshots, generic binary frame mutations, version-selectable ID3v2.3/2.4 save, and default save are connected. The tag-family detector reports `ID3V2` when the AIFF ID3v2 tag is present; the legacy `AIFF_TAG` enum value remains reserved for source compatibility.
 - **Not exposed:** AIFF chunk traversal/editing, typed ID3v2 frame subclasses/semantic editing, and AIFF-specific property details beyond the common snapshot.
 
 ### 6.11 DSF
@@ -392,7 +392,7 @@ The audit uses the supplied TagLib 2.3.2 source archive. Relevant upstream imple
 
 ### ID3v2 tag-level operations (phase 4.9.2)
 
-- Structural snapshots are available for present ID3v2 tags in MPEG, FLAC, WAV, AIFF, DSF and TrueAudio. AIFF continues to use the public `AIFF_TAG` family identifier; the structural accessor does not rename that family.
+- Structural snapshots are available for present ID3v2 tags in MPEG, FLAC, WAV, AIFF, DSF and TrueAudio. AIFF reports its underlying tag through the shared `ID3V2` family identifier.
 - Explicit version-selectable ID3v2.3/2.4 save is available for MPEG, WAV, AIFF and DSF, matching the concrete TagLib 2.3.2 overloads. FLAC and TrueAudio retain their default save behavior and reject an explicit version request.
 - Save preflight rejects tag-level unsynchronisation, extended headers, footers, and frame identifiers whose byte length is not four, preventing known TagLib 2.3.2 renderer data loss.
 

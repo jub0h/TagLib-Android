@@ -1807,7 +1807,7 @@ public:
             case Format::APE: return {"APE_V2", "ID3V1"};
             case Format::ASF: return {"ASF_TAG"};
             case Format::WAV: return {"ID3V2", "RIFF_INFO"};
-            case Format::AIFF: return {"AIFF_TAG"};
+            case Format::AIFF: return {"ID3V2"};
             case Format::DSF: return {"ID3V2"};
             case Format::MPC: return {"APE_V2", "ID3V1"};
             case Format::TRUEAUDIO: return {"ID3V1", "ID3V2"};
@@ -1908,9 +1908,13 @@ public:
                 if (typeName == "RIFF_INFO") return file->InfoTag();
                 break;
             }
+            case Format::AIFF: {
+                auto *file = dynamic_cast<TagLib::RIFF::AIFF::File *>(file_.get());
+                if (file != nullptr && typeName == "ID3V2") return file->tag();
+                break;
+            }
             case Format::MP4:
             case Format::ASF:
-            case Format::AIFF:
             case Format::DSF:
             case Format::OGG_OPUS:
             case Format::OGG_VORBIS:
@@ -2236,7 +2240,10 @@ public:
             }
             case Format::WAV: {
                 auto *file = dynamic_cast<TagLib::RIFF::WAV::File *>(file_.get());
-                return file == nullptr ? nullptr : file->ID3v2Tag();
+                if (file == nullptr) return nullptr;
+                TagLib::ID3v2::Tag *tag = file->ID3v2Tag();
+                return tag != nullptr && (file->hasID3v2Tag() || !tag->isEmpty())
+                        ? tag : nullptr;
             }
             case Format::AIFF: {
                 auto *file = dynamic_cast<TagLib::RIFF::AIFF::File *>(file_.get());
@@ -2815,7 +2822,7 @@ public:
             if (wav->hasID3v2Tag()) result.emplace_back("ID3V2");
             if (wav->hasInfoTag()) result.emplace_back("RIFF_INFO");
         } else if (auto *aiff = dynamic_cast<TagLib::RIFF::AIFF::File *>(file_.get())) {
-            if (aiff->hasID3v2Tag()) result.emplace_back("AIFF_TAG");
+            if (aiff->hasID3v2Tag()) result.emplace_back("ID3V2");
         } else if (auto *dsf = dynamic_cast<TagLib::DSF::File *>(file_.get())) {
             if (dsf->tag() != nullptr && !dsf->tag()->isEmpty()) {
                 result.emplace_back("ID3V2");
