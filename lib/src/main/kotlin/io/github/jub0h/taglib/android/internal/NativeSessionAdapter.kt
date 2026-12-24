@@ -6,6 +6,8 @@ import io.github.jub0h.taglib.android.AudioFormat
 import io.github.jub0h.taglib.android.AudioFormatInfo
 import io.github.jub0h.taglib.android.AudioProperties
 import io.github.jub0h.taglib.android.FlacMetadataBlock
+import io.github.jub0h.taglib.android.FlacAudioProperties
+import io.github.jub0h.taglib.android.FlacMetadataInfo
 import io.github.jub0h.taglib.android.MpegAudioProperties
 import io.github.jub0h.taglib.android.MpegChannelConfiguration
 import io.github.jub0h.taglib.android.MpegChannelMode
@@ -155,6 +157,43 @@ internal object NativeSessionAdapter {
     fun renderFlacUnknown(typeCode: Int, payload: ByteArray): ByteArray = translate {
         NativeBridge.ensureLoaded()
         NativeBridge.nativeRenderFlacUnknown(typeCode, payload)
+    }
+
+    fun flacAudioProperties(handle: Long): FlacAudioProperties? = translate {
+        val native = NativeBridge.nativeGetFlacAudioProperties(handle) ?: return@translate null
+        FlacAudioProperties(
+            bitsPerSample = native.bitsPerSample,
+            sampleFrames = native.sampleFrames,
+            signature = native.signature
+        )
+    }
+
+    fun flacMetadataInfo(handle: Long): FlacMetadataInfo? = translate {
+        NativeBridge.nativeGetFlacMetadataInfo(handle)?.let { native ->
+            FlacMetadataInfo(
+                hasID3v1Tag = native.hasID3v1Tag,
+                hasID3v2Tag = native.hasID3v2Tag,
+                hasXiphComment = native.hasXiphComment,
+                hasIXMLData = native.hasIXMLData,
+                hasBEXTData = native.hasBEXTData
+            )
+        }
+    }
+
+    fun flacIXMLData(handle: Long): String? = translate {
+        NativeBridge.nativeGetFlacIXMLData(handle)?.takeIf { it.isNotEmpty() }
+    }
+
+    fun setFlacIXMLData(handle: Long, value: String?) {
+        translate { NativeBridge.nativeSetFlacIXMLData(handle, value) }
+    }
+
+    fun flacBextData(handle: Long): ByteArray? = translate {
+        NativeBridge.nativeGetFlacBextData(handle)?.takeIf { it.isNotEmpty() }?.copyOf()
+    }
+
+    fun setFlacBextData(handle: Long, value: ByteArray?) {
+        translate { NativeBridge.nativeSetFlacBextData(handle, value) }
     }
 
     fun mpegAudioProperties(handle: Long): MpegAudioProperties? = translate {

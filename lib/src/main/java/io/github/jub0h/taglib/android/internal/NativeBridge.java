@@ -74,6 +74,24 @@ final class NativeBridge {
             long handle
     ) throws NativeTagLibException;
 
+    static native NativeFlacAudioProperties nativeGetFlacAudioProperties(long handle)
+            throws NativeTagLibException;
+
+    static native NativeFlacMetadataInfo nativeGetFlacMetadataInfo(long handle)
+            throws NativeTagLibException;
+
+    static native String nativeGetFlacIXMLData(long handle)
+            throws NativeTagLibException;
+
+    static native void nativeSetFlacIXMLData(long handle, String value)
+            throws NativeTagLibException;
+
+    static native byte[] nativeGetFlacBextData(long handle)
+            throws NativeTagLibException;
+
+    static native void nativeSetFlacBextData(long handle, byte[] value)
+            throws NativeTagLibException;
+
     static native NativeFlacMetadataBlock nativeParseFlacPicture(
             byte[] payload
     ) throws NativeTagLibException;

@@ -92,6 +92,61 @@ class TagSession internal constructor(
     val mpegProperties: MpegAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::mpegAudioProperties)
 
+    /** Returns FLAC-specific technical properties, or null for non-FLAC sessions. */
+    @get:Throws(TagLibException::class)
+    val flacAudioProperties: FlacAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::flacAudioProperties)
+
+    /** Returns FLAC metadata-presence flags, or null for non-FLAC sessions. */
+    @get:Throws(TagLibException::class)
+    val flacMetadataInfo: FlacMetadataInfo?
+        get() = withNativeSession(NativeSessionAdapter::flacMetadataInfo)
+
+    /**
+     * Reads the iXML payload from a native FLAC file. Returns null for an
+     * unsupported format or when TagLib reports no iXML payload. Assigning
+     * null or an empty string removes iXML when the Working Copy is saved.
+     */
+    @get:Throws(TagLibException::class)
+    @set:Throws(TagLibException::class)
+    var flacIXMLData: String?
+        get() = withNativeSession(NativeSessionAdapter::flacIXMLData)
+        set(value) {
+            value?.let { data ->
+                val size = data.toByteArray(Charsets.UTF_8).size.toLong()
+                require(size <= resourceLimits.maxTextFieldBytes.toLong()) {
+                    "FLAC iXML data exceeds maxTextFieldBytes."
+                }
+                require(size <= resourceLimits.maxMetadataBytes) {
+                    "FLAC iXML data exceeds maxMetadataBytes."
+                }
+            }
+            withNativeSession { handle -> NativeSessionAdapter.setFlacIXMLData(handle, value) }
+        }
+
+    /**
+     * Reads the raw BEXT payload from a native FLAC file. Returns null for an
+     * unsupported format or an empty payload. Assigning null or an empty array
+     * removes BEXT when the Working Copy is saved.
+     */
+    @get:Throws(TagLibException::class)
+    @set:Throws(TagLibException::class)
+    var flacBextData: ByteArray?
+        get() = withNativeSession(NativeSessionAdapter::flacBextData)?.copyOf()
+        set(value) {
+            value?.let { data ->
+                require(data.size.toLong() <= resourceLimits.maxMetadataBytes) {
+                    "FLAC BEXT data exceeds maxMetadataBytes."
+                }
+                require(data.size.toLong() <= 0x00FF_FFFFL - 12L) {
+                    "FLAC BEXT data exceeds the FLAC APPLICATION block limit."
+                }
+            }
+            withNativeSession { handle ->
+                NativeSessionAdapter.setFlacBextData(handle, value?.copyOf())
+            }
+        }
+
     /** Returns a detached XiphComment snapshot when the parser exposes one. */
     @get:Throws(TagLibException::class)
     val xiphCommentInfo: XiphCommentInfo?
@@ -137,7 +192,9 @@ class TagSession internal constructor(
 
     /**
      * Removes only [type] when the concrete TagLib file implementation
-     * exposes a selective strip operation for that family.
+     * exposes a selective strip operation for that family. On native FLAC,
+     * stripping XiphComment also clears its embedded picture collection, as
+     * required by TagLib 2.3.2's FLAC::File implementation.
      */
     @Throws(TagLibException::class)
     fun stripTag(type: AudioTagType) {

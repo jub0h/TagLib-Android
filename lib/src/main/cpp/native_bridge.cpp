@@ -964,6 +964,20 @@ struct NativeXiphCommentInfo {
     uint64_t fieldCount = 0U;
 };
 
+struct NativeFlacMetadataInfo {
+    bool hasID3v1Tag = false;
+    bool hasID3v2Tag = false;
+    bool hasXiphComment = false;
+    bool hasIXMLData = false;
+    bool hasBEXTData = false;
+};
+
+struct NativeFlacAudioProperties {
+    int bitsPerSample = 0;
+    uint64_t sampleFrames = 0U;
+    TagLib::ByteVector signature;
+};
+
 class NativeSession;
 void validateComplexPropertiesSnapshot(
         const TagLib::List<TagLib::VariantMap> &values,
@@ -1285,6 +1299,178 @@ public:
         *result = std::move(snapshot);
         verifyStream(operation);
         return true;
+    }
+
+    bool flacMetadataInfo(NativeFlacMetadataInfo *result) {
+        const char *operation = "flacMetadataInfo";
+        ensureOpen(operation);
+        if (result == nullptr) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "The FLAC metadata information destination must not be null.");
+        }
+        auto *file = dynamic_cast<TagLib::FLAC::File *>(file_.get());
+        if (file == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState(operation);
+        result->hasID3v1Tag = file->hasID3v1Tag();
+        result->hasID3v2Tag = file->hasID3v2Tag();
+        result->hasXiphComment = file->hasXiphComment();
+        result->hasIXMLData = file->hasiXMLData();
+        result->hasBEXTData = file->hasBEXTData();
+        verifyStream(operation);
+        return true;
+    }
+
+    bool flacAudioProperties(NativeFlacAudioProperties *result) {
+        const char *operation = "flacAudioProperties";
+        ensureOpen(operation);
+        if (result == nullptr) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "The FLAC audio properties destination must not be null.");
+        }
+        auto *file = dynamic_cast<TagLib::FLAC::File *>(file_.get());
+        if (file == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        auto *properties = file->audioProperties();
+        if (properties == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+        result->bitsPerSample = properties->bitsPerSample();
+        result->sampleFrames = properties->sampleFrames();
+        result->signature = properties->signature();
+        if (result->signature.size() > maxMetadataBytes_) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "The FLAC stream signature exceeds maxMetadataBytes.", 0,
+                    "maxMetadataBytes", static_cast<jlong>(result->signature.size()),
+                    static_cast<jlong>(maxMetadataBytes_));
+        }
+        verifyStream(operation);
+        return true;
+    }
+
+    bool flacIXMLData(std::string *result) {
+        const char *operation = "flacIXMLData";
+        ensureOpen(operation);
+        if (result == nullptr) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "The iXML result destination must not be null.");
+        }
+        auto *file = dynamic_cast<TagLib::FLAC::File *>(file_.get());
+        if (file == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState(operation);
+        const std::string value = file->iXMLData().to8Bit(true);
+        if (value.size() > maxTextFieldBytes_) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "The FLAC iXML data exceeds maxTextFieldBytes.", 0,
+                    "maxTextFieldBytes", static_cast<jlong>(value.size()),
+                    static_cast<jlong>(maxTextFieldBytes_));
+        }
+        if (value.size() > maxMetadataBytes_) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "The FLAC iXML data exceeds maxMetadataBytes.", 0,
+                    "maxMetadataBytes", static_cast<jlong>(value.size()),
+                    static_cast<jlong>(maxMetadataBytes_));
+        }
+        *result = value;
+        verifyStream(operation);
+        return true;
+    }
+
+    bool flacBEXTData(TagLib::ByteVector *result) {
+        const char *operation = "flacBEXTData";
+        ensureOpen(operation);
+        if (result == nullptr) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "The BEXT result destination must not be null.");
+        }
+        auto *file = dynamic_cast<TagLib::FLAC::File *>(file_.get());
+        if (file == nullptr) {
+            verifyStream(operation);
+            return false;
+        }
+        taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+        taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+        verifyBudgetState(operation);
+        const TagLib::ByteVector value = file->BEXTData();
+        if (value.size() > maxMetadataBytes_) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "The FLAC BEXT data exceeds maxMetadataBytes.", 0,
+                    "maxMetadataBytes", static_cast<jlong>(value.size()),
+                    static_cast<jlong>(maxMetadataBytes_));
+        }
+        *result = value;
+        verifyStream(operation);
+        return true;
+    }
+
+    void setFlacIXMLData(const std::string &value) {
+        const char *operation = "setFlacIXMLData";
+        ensureWritable(operation);
+        auto *file = dynamic_cast<TagLib::FLAC::File *>(file_.get());
+        if (file == nullptr) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "iXML metadata is supported only by native FLAC files.");
+        }
+        verifyBudgetState(operation);
+        if (value.size() > maxTextFieldBytes_) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "The FLAC iXML data exceeds maxTextFieldBytes.", 0,
+                    "maxTextFieldBytes", static_cast<jlong>(value.size()),
+                    static_cast<jlong>(maxTextFieldBytes_));
+        }
+        if (value.size() > maxMetadataBytes_ || value.size() > 0x00FFFFFFULL - 12ULL) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "The FLAC iXML data exceeds the configured metadata or FLAC block limit.", 0,
+                    "maxMetadataBytes", static_cast<jlong>(value.size()),
+                    static_cast<jlong>(std::min<uint64_t>(maxMetadataBytes_, 0x00FFFFFFULL - 12ULL)));
+        }
+        saved_ = false;
+        try {
+            file->setiXMLData(TagLib::String(value, TagLib::String::UTF8));
+            verifyStream(operation);
+        } catch (...) {
+            writeFailed_ = true;
+            throw;
+        }
+    }
+
+    void setFlacBEXTData(const TagLib::ByteVector &value) {
+        const char *operation = "setFlacBEXTData";
+        ensureWritable(operation);
+        auto *file = dynamic_cast<TagLib::FLAC::File *>(file_.get());
+        if (file == nullptr) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "BEXT metadata is supported only by native FLAC files.");
+        }
+        verifyBudgetState(operation);
+        if (value.size() > maxMetadataBytes_ || static_cast<uint64_t>(value.size()) > 0x00FFFFFFULL - 12ULL) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "The FLAC BEXT data exceeds the configured metadata or FLAC block limit.", 0,
+                    "maxMetadataBytes", static_cast<jlong>(value.size()),
+                    static_cast<jlong>(std::min<uint64_t>(maxMetadataBytes_, 0x00FFFFFFULL - 12ULL)));
+        }
+        saved_ = false;
+        try {
+            file->setBEXTData(value);
+            verifyStream(operation);
+        } catch (...) {
+            writeFailed_ = true;
+            throw;
+        }
     }
 
     FormatDescription formatDescription() const {
@@ -6097,6 +6283,184 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMpegAudioProp
     } catch (...) {
         throwCurrentException(environment, "mpegAudioProperties");
         return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFlacAudioProperties(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        NativeFlacAudioProperties properties;
+        if (!session->flacAudioProperties(&properties)) return nullptr;
+        if (properties.sampleFrames > static_cast<uint64_t>(std::numeric_limits<jlong>::max())
+                || properties.signature.size() > static_cast<unsigned int>(std::numeric_limits<jsize>::max())) {
+            throw NativeFailure(kResourceLimit, "flacAudioProperties",
+                    "FLAC technical properties exceed the JNI representation limits.");
+        }
+        jclass dtoClass = environment->FindClass(
+                "io/github/jub0h/taglib/android/internal/NativeFlacAudioProperties");
+        if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
+        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(IJ[B)V");
+        if (constructor == nullptr || environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+        jbyteArray signature = environment->NewByteArray(static_cast<jsize>(properties.signature.size()));
+        if (signature == nullptr || environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
+        if (!properties.signature.isEmpty()) {
+            environment->SetByteArrayRegion(signature, 0,
+                    static_cast<jsize>(properties.signature.size()),
+                    reinterpret_cast<const jbyte *>(properties.signature.data()));
+        }
+        jobject result = nullptr;
+        if (!environment->ExceptionCheck()) {
+            result = environment->NewObject(dtoClass, constructor,
+                    static_cast<jint>(properties.bitsPerSample),
+                    static_cast<jlong>(properties.sampleFrames), signature);
+        }
+        environment->DeleteLocalRef(signature);
+        environment->DeleteLocalRef(dtoClass);
+        return result;
+    } catch (...) {
+        throwCurrentException(environment, "flacAudioProperties");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFlacMetadataInfo(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        NativeFlacMetadataInfo info;
+        if (!session->flacMetadataInfo(&info)) return nullptr;
+        jclass dtoClass = environment->FindClass(
+                "io/github/jub0h/taglib/android/internal/NativeFlacMetadataInfo");
+        if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
+        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(ZZZZZ)V");
+        jobject result = nullptr;
+        if (constructor != nullptr && !environment->ExceptionCheck()) {
+            result = environment->NewObject(dtoClass, constructor,
+                    info.hasID3v1Tag ? JNI_TRUE : JNI_FALSE,
+                    info.hasID3v2Tag ? JNI_TRUE : JNI_FALSE,
+                    info.hasXiphComment ? JNI_TRUE : JNI_FALSE,
+                    info.hasIXMLData ? JNI_TRUE : JNI_FALSE,
+                    info.hasBEXTData ? JNI_TRUE : JNI_FALSE);
+        }
+        environment->DeleteLocalRef(dtoClass);
+        return result;
+    } catch (...) {
+        throwCurrentException(environment, "flacMetadataInfo");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFlacIXMLData(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        std::string value;
+        if (!session->flacIXMLData(&value)) return nullptr;
+        return newUtf8String(environment, value);
+    } catch (...) {
+        throwCurrentException(environment, "flacIXMLData");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeSetFlacIXMLData(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jstring valueObject
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const std::string value = valueObject == nullptr ? std::string()
+                : readJavaString(environment, valueObject, "iXML data", "setFlacIXMLData",
+                        session->maxTextFieldBytes());
+        if (environment->ExceptionCheck()) return;
+        session->setFlacIXMLData(value);
+    } catch (...) {
+        throwCurrentException(environment, "setFlacIXMLData");
+    }
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFlacBextData(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        TagLib::ByteVector value;
+        if (!session->flacBEXTData(&value)) return nullptr;
+        if (value.size() > static_cast<unsigned int>(std::numeric_limits<jsize>::max())) {
+            throw NativeFailure(kResourceLimit, "flacBEXTData",
+                    "The FLAC BEXT data exceeds the JNI array limit.");
+        }
+        jbyteArray result = environment->NewByteArray(static_cast<jsize>(value.size()));
+        if (result == nullptr || environment->ExceptionCheck()) return nullptr;
+        if (!value.isEmpty()) {
+            environment->SetByteArrayRegion(result, 0, static_cast<jsize>(value.size()),
+                    reinterpret_cast<const jbyte *>(value.data()));
+        }
+        return environment->ExceptionCheck() ? nullptr : result;
+    } catch (...) {
+        throwCurrentException(environment, "flacBEXTData");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeSetFlacBextData(
+        JNIEnv *environment, jclass bridgeClass, jlong handle, jbyteArray valueObject
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        std::vector<jbyte> bytes;
+        if (valueObject != nullptr) {
+            const jsize count = environment->GetArrayLength(valueObject);
+            if (count < 0 || static_cast<uint64_t>(count) > session->maxMetadataBytes()
+                    || static_cast<uint64_t>(count) > 0x00FFFFFFULL - 12ULL) {
+                throw NativeFailure(kResourceLimit, "setFlacBEXTData",
+                        "The FLAC BEXT data exceeds the configured metadata or FLAC block limit.", 0,
+                        "maxMetadataBytes", count,
+                        static_cast<jlong>(std::min<uint64_t>(session->maxMetadataBytes(), 0x00FFFFFFULL - 12ULL)));
+            }
+            bytes.resize(static_cast<size_t>(count));
+            if (count > 0) {
+                environment->GetByteArrayRegion(valueObject, 0, count, bytes.data());
+                if (environment->ExceptionCheck()) return;
+            }
+        }
+        const char *data = bytes.empty() ? "" : reinterpret_cast<const char *>(bytes.data());
+        session->setFlacBEXTData(TagLib::ByteVector(data, static_cast<unsigned int>(bytes.size())));
+    } catch (...) {
+        throwCurrentException(environment, "setFlacBEXTData");
     }
 }
 

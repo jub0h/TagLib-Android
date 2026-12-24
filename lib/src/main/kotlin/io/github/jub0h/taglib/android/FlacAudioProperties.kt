@@ -1,0 +1,32 @@
+package io.github.jub0h.taglib.android
+
+/**
+ * Immutable technical properties exposed by TagLib for native FLAC files.
+ *
+ * The MD5 signature is the raw 16-byte STREAMINFO signature when TagLib
+ * provides it. An empty array means the parser did not provide a complete
+ * signature. An all-zero signature is preserved as reported by TagLib and
+ * means that no checksum value was recorded in the stream.
+ */
+class FlacAudioProperties internal constructor(
+    val bitsPerSample: Int,
+    val sampleFrames: Long,
+    signature: ByteArray
+) {
+    private val signatureBytes = signature.copyOf()
+
+    /** Returns a detached copy of the STREAMINFO MD5 signature (16 bytes, or empty if unavailable). */
+    val signature: ByteArray
+        get() = signatureBytes.copyOf()
+
+    init {
+        require(bitsPerSample >= 0) { "bitsPerSample must not be negative." }
+        require(sampleFrames >= 0L) { "sampleFrames must not be negative." }
+        require(signatureBytes.isEmpty() || signatureBytes.size == 16) {
+            "A FLAC STREAMINFO signature must be empty or contain 16 bytes."
+        }
+    }
+
+    override fun toString(): String =
+        "FlacAudioProperties(bitsPerSample=$bitsPerSample, sampleFrames=$sampleFrames)"
+}
