@@ -74,6 +74,26 @@ final class NativeBridge {
             long handle
     ) throws NativeTagLibException;
 
+    static native NativeFlacMetadataBlock nativeParseFlacPicture(
+            byte[] payload
+    ) throws NativeTagLibException;
+
+    static native byte[] nativeRenderFlacPicture(
+            int pictureType,
+            String mimeType,
+            String description,
+            int width,
+            int height,
+            int colorDepth,
+            int numberOfColors,
+            byte[] data
+    ) throws NativeTagLibException;
+
+    static native byte[] nativeRenderFlacUnknown(
+            int typeCode,
+            byte[] payload
+    ) throws NativeTagLibException;
+
     static native NativeFormatInfo nativeGetFormatInfo(
             long handle
     ) throws NativeTagLibException;

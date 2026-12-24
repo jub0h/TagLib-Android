@@ -5,6 +5,7 @@ import io.github.jub0h.taglib.android.AudioCapability
 import io.github.jub0h.taglib.android.AudioFormat
 import io.github.jub0h.taglib.android.AudioFormatInfo
 import io.github.jub0h.taglib.android.AudioProperties
+import io.github.jub0h.taglib.android.FlacMetadataBlock
 import io.github.jub0h.taglib.android.MpegAudioProperties
 import io.github.jub0h.taglib.android.MpegChannelConfiguration
 import io.github.jub0h.taglib.android.MpegChannelMode
@@ -113,6 +114,47 @@ internal object NativeSessionAdapter {
                 channels = native.channels.takeIf { it > 0 }
             )
         }
+    }
+
+    fun decodeFlacPicture(payload: ByteArray): FlacMetadataBlock.Picture = translate {
+        NativeBridge.ensureLoaded()
+        val native = NativeBridge.nativeParseFlacPicture(payload)
+        require(native.typeCode == FlacMetadataBlock.PICTURE_BLOCK_TYPE) {
+            "TagLib returned an unexpected FLAC metadata block type."
+        }
+        FlacMetadataBlock.Picture(
+            pictureType = native.pictureType,
+            mimeType = native.mimeType,
+            description = native.description,
+            width = native.width,
+            height = native.height,
+            colorDepth = native.colorDepth,
+            numberOfColors = native.numberOfColors,
+            data = native.data,
+            payloadLength = native.payloadLength
+        )
+    }
+
+    fun renderFlacPicture(
+        pictureType: Int,
+        mimeType: String,
+        description: String,
+        width: Int,
+        height: Int,
+        colorDepth: Int,
+        numberOfColors: Int,
+        data: ByteArray
+    ): ByteArray = translate {
+        NativeBridge.ensureLoaded()
+        NativeBridge.nativeRenderFlacPicture(
+            pictureType, mimeType, description, width, height, colorDepth,
+            numberOfColors, data
+        )
+    }
+
+    fun renderFlacUnknown(typeCode: Int, payload: ByteArray): ByteArray = translate {
+        NativeBridge.ensureLoaded()
+        NativeBridge.nativeRenderFlacUnknown(typeCode, payload)
     }
 
     fun mpegAudioProperties(handle: Long): MpegAudioProperties? = translate {
