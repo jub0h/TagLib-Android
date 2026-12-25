@@ -582,7 +582,7 @@ internal object NativeSessionAdapter {
                     "APE text values exceed maxTextFields."
                 }
                 value.values.forEach { text ->
-                    require('\0' !in text) {
+                    require('\u0000' !in text) {
                         "APE text values must not contain embedded NUL characters."
                     }
                     val size = text.toByteArray(Charsets.UTF_8).size.toLong()
@@ -628,7 +628,7 @@ internal object NativeSessionAdapter {
                     textFields += value.values.size.toLong()
                     value.values.forEach { text ->
                         val size = text.toByteArray(Charsets.UTF_8).size.toLong()
-                        require('\0' !in text && size <= limits.maxTextFieldBytes.toLong()) {
+                        require('\u0000' !in text && size <= limits.maxTextFieldBytes.toLong()) {
                             "An APE text value contains NUL or exceeds maxTextFieldBytes."
                         }
                         require(size <= limits.maxMetadataBytes - metadataBytes) {
