@@ -19,6 +19,9 @@ import io.github.jub0h.taglib.android.MpegVbrHeader
 import io.github.jub0h.taglib.android.XiphCommentInfo
 import io.github.jub0h.taglib.android.AudioTagType
 import io.github.jub0h.taglib.android.Id3v1Genres
+import io.github.jub0h.taglib.android.ApeItem
+import io.github.jub0h.taglib.android.ApeItemValue
+import io.github.jub0h.taglib.android.ApeTagInfo
 import io.github.jub0h.taglib.android.Id3v2TagInfo
 import io.github.jub0h.taglib.android.Id3v2FrameInfo
 import io.github.jub0h.taglib.android.Id3v2WriteVersion
@@ -501,6 +504,217 @@ internal object NativeSessionAdapter {
                 frameData = native.frameData
             )
         })
+    }
+
+    fun apeItems(handle: Long, limits: ResourceLimits): List<ApeItem> = translate {
+        val items = NativeBridge.nativeGetApeItems(handle).map(::fromNativeApeItem)
+        validateApeSnapshot(items, limits)
+        Collections.unmodifiableList(items)
+    }
+
+    fun apeItem(handle: Long, key: String, limits: ResourceLimits): ApeItem? {
+        validateApeKeyInput(key, limits)
+        return translate {
+            NativeBridge.nativeGetApeItem(handle, key)?.let(::fromNativeApeItem)?.also {
+                validateApeSnapshot(listOf(it), limits)
+            }
+        }
+    }
+
+    fun apeTagInfo(handle: Long): ApeTagInfo? = translate {
+        NativeBridge.nativeGetApeTagInfo(handle)?.let { native ->
+            ApeTagInfo(
+                presentInSource = native.presentInSource,
+                footerVersion = native.footerVersion.takeIf { it >= 0 },
+                headerPresent = native.headerPresent.takeIf { it >= 0 }?.let { it != 0 },
+                footerPresent = native.footerPresent.takeIf { it >= 0 }?.let { it != 0 },
+                declaredItemCount = native.declaredItemCount.takeIf { it >= 0 },
+                parsedItemCount = native.parsedItemCount,
+                tagSizeBytes = native.tagSizeBytes.takeIf { it >= 0L },
+                completeTagSizeBytes = native.completeTagSizeBytes.takeIf { it >= 0L }
+            )
+        }
+    }
+
+    fun setApeItem(handle: Long, item: ApeItem, limits: ResourceLimits) {
+        validateApeItemInput(item, limits)
+        translate { NativeBridge.nativeSetApeItem(handle, toNativeApeItem(item)) }
+    }
+
+    fun removeApeItem(handle: Long, key: String, limits: ResourceLimits) {
+        validateApeKeyInput(key, limits)
+        translate { NativeBridge.nativeRemoveApeItem(handle, key) }
+    }
+
+    internal fun validateApeKeyInput(key: String, limits: ResourceLimits) {
+        require(key.length in 2..255 && key.all { it.code in 0x20..0x7E }) {
+            "APE item keys must contain 2..255 printable ASCII characters."
+        }
+        require(!listOf("ID3", "TAG", "OGGS", "MP+").any { it.equals(key, ignoreCase = true) }) {
+            "APE item keys must not use reserved names."
+        }
+        require(key.toByteArray(Charsets.UTF_8).size <= limits.maxTextFieldBytes) {
+            "APE item key exceeds maxTextFieldBytes."
+        }
+    }
+
+    internal fun validateApeItemInput(item: ApeItem, limits: ResourceLimits) {
+        validateApeKeyInput(item.key, limits)
+        var metadataBytes = item.key.toByteArray(Charsets.UTF_8).size.toLong()
+        require(metadataBytes <= limits.maxMetadataBytes) {
+            "APE item key exceeds maxMetadataBytes."
+        }
+        fun addMetadata(bytes: Long) {
+            require(bytes >= 0L && bytes <= limits.maxMetadataBytes - metadataBytes) {
+                "APE item data exceeds maxMetadataBytes."
+            }
+            metadataBytes += bytes
+        }
+        when (val value = item.value) {
+            is ApeItemValue.Text -> {
+                require(value.values.isNotEmpty()) {
+                    "APE text items must contain at least one value."
+                }
+                require(!(value.values.size == 1 && value.values.single().isEmpty())) {
+                    "A single empty APE text value cannot be serialized by TagLib."
+                }
+                require(value.values.size <= limits.maxTextFields) {
+                    "APE text values exceed maxTextFields."
+                }
+                value.values.forEach { text ->
+                    require('\0' !in text) {
+                        "APE text values must not contain embedded NUL characters."
+                    }
+                    val size = text.toByteArray(Charsets.UTF_8).size.toLong()
+                    require(size <= limits.maxTextFieldBytes.toLong()) {
+                        "An APE text value exceeds maxTextFieldBytes."
+                    }
+                    addMetadata(size)
+                }
+                if (value.values.size > 1) {
+                    addMetadata((value.values.size - 1).toLong())
+                }
+            }
+            is ApeItemValue.Binary -> {
+                val data = value.copyData()
+                require(data.isNotEmpty()) { "APE binary items must not be empty." }
+                addMetadata(data.size.toLong())
+            }
+            is ApeItemValue.Locator -> {
+                val data = value.copyData()
+                require(data.isNotEmpty()) { "APE locator items must not be empty." }
+                addMetadata(data.size.toLong())
+            }
+            is ApeItemValue.Reserved -> addMetadata(value.copyData().size.toLong())
+        }
+    }
+
+    private fun validateApeSnapshot(items: List<ApeItem>, limits: ResourceLimits) {
+        require(items.size <= limits.containerLimits.maxContainerItemsPerLevel
+            && items.size <= limits.containerLimits.maxTotalContainerItems) {
+            "APE item snapshots exceed the configured item limits."
+        }
+        var metadataBytes = 0L
+        var textFields = 0L
+        items.forEach { item ->
+            validateApeKeyInput(item.key, limits)
+            val keyBytes = item.key.toByteArray(Charsets.UTF_8).size.toLong()
+            require(keyBytes <= limits.maxMetadataBytes - metadataBytes) {
+                "APE item snapshots exceed maxMetadataBytes."
+            }
+            metadataBytes += keyBytes
+            when (val value = item.value) {
+                is ApeItemValue.Text -> {
+                    textFields += value.values.size.toLong()
+                    value.values.forEach { text ->
+                        val size = text.toByteArray(Charsets.UTF_8).size.toLong()
+                        require('\0' !in text && size <= limits.maxTextFieldBytes.toLong()) {
+                            "An APE text value contains NUL or exceeds maxTextFieldBytes."
+                        }
+                        require(size <= limits.maxMetadataBytes - metadataBytes) {
+                            "APE item snapshots exceed maxMetadataBytes."
+                        }
+                        metadataBytes += size
+                    }
+                    if (value.values.size > 1) {
+                        val separators = (value.values.size - 1).toLong()
+                        require(separators <= limits.maxMetadataBytes - metadataBytes) {
+                            "APE text separators exceed maxMetadataBytes."
+                        }
+                        metadataBytes += separators
+                    }
+                }
+                is ApeItemValue.Binary -> {
+                    textFields++
+                    val size = value.copyData().size.toLong()
+                    require(size <= limits.maxMetadataBytes - metadataBytes) {
+                        "APE item snapshots exceed maxMetadataBytes."
+                    }
+                    metadataBytes += size
+                }
+                is ApeItemValue.Locator -> {
+                    textFields++
+                    val size = value.copyData().size.toLong()
+                    require(size <= limits.maxMetadataBytes - metadataBytes) {
+                        "APE item snapshots exceed maxMetadataBytes."
+                    }
+                    metadataBytes += size
+                }
+                is ApeItemValue.Reserved -> {
+                    textFields++
+                    val size = value.copyData().size.toLong()
+                    require(size <= limits.maxMetadataBytes - metadataBytes) {
+                        "APE item snapshots exceed maxMetadataBytes."
+                    }
+                    metadataBytes += size
+                }
+            }
+        }
+        require(textFields <= limits.maxTextFields.toLong()) {
+            "APE item values exceed maxTextFields."
+        }
+        require(metadataBytes <= limits.maxMetadataBytes) {
+            "APE item snapshots exceed maxMetadataBytes."
+        }
+    }
+
+    private fun toNativeApeItem(item: ApeItem): NativeApeItem {
+        val textValues: Array<String>
+        val binaryData: ByteArray
+        val typeCode = when (val value = item.value) {
+            is ApeItemValue.Text -> {
+                textValues = value.values.toTypedArray()
+                binaryData = byteArrayOf()
+                0
+            }
+            is ApeItemValue.Binary -> {
+                textValues = emptyArray()
+                binaryData = value.copyData()
+                1
+            }
+            is ApeItemValue.Locator -> {
+                textValues = emptyArray()
+                binaryData = value.copyData()
+                2
+            }
+            is ApeItemValue.Reserved -> {
+                textValues = emptyArray()
+                binaryData = value.copyData()
+                3
+            }
+        }
+        return NativeApeItem(item.key, typeCode, textValues, binaryData, item.isReadOnly)
+    }
+
+    private fun fromNativeApeItem(native: NativeApeItem): ApeItem {
+        val value = when (native.typeCode) {
+            0 -> ApeItemValue.Text(native.textValues.toList())
+            1 -> ApeItemValue.Binary(native.binaryData)
+            2 -> ApeItemValue.Locator(native.binaryData)
+            3 -> ApeItemValue.Reserved(native.binaryData)
+            else -> throw IllegalStateException("TagLib returned an unsupported APE item type.")
+        }
+        return ApeItem(native.key, value, native.readOnly)
     }
 
     fun mp4Chapters(

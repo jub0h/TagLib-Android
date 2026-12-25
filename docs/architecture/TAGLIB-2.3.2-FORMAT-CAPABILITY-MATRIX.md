@@ -82,6 +82,7 @@ The current public Kotlin surface exposes:
 - Detached artwork metadata and bytes, plus common artwork mutation operations where the active format has a verified adapter.
 - Format information, a MIME type, granular capability sets, and detected tag-family identifiers.
 - ID3v1 and ID3v2 details, ordered frame snapshots, generic frame mutation, and explicit ID3v2 versioned saving.
+- Typed APE item snapshots, case-insensitive lookup, typed text/binary/locator/reserved values, read-only-aware create/replace/remove, and APE footer snapshots for MPEG, APE, MPC, and WavPack.
 - Typed MP4 item snapshots, ItemFactory handler lookup, create/replace/remove, and raw opaque payload transport, including the standalone STEM byte payload.
 - Ordered MP4 `covr` cover-art snapshots, complete replacement, append, indexed replacement/removal, and explicit removal using the native `MP4::CoverArt::Format` values.
 - Independent Nero and QuickTime chapter snapshots, selected-system replacement/removal, and derived chapter durations.
@@ -89,15 +90,15 @@ The current public Kotlin surface exposes:
 - Guarded MP4 metadata removal using TagLib `MP4::File::strip(MP4)`, including its standalone STEM removal behavior.
 - Save and publication operations through the session API.
 
-Typed operations for APE items, ASF attributes, FLAC metadata blocks, RIFF chunks, DSDIFF chunks, Matroska tags/chapters/attachments, and tracker patterns/instruments/samples remain outside the current binding. MP4 atom hierarchy inspection is now available through a dedicated bounded read-only scanner; generic atom mutation remains unavailable.
+Typed operations for ASF attributes, FLAC metadata blocks, RIFF chunks, DSDIFF chunks, Matroska tags/chapters/attachments, and tracker patterns/instruments/samples remain outside the current binding. MP4 atom hierarchy inspection is now available through a dedicated bounded read-only scanner; generic atom mutation remains unavailable.
 
 The binding transports two independently calculated capability sets:
 
-- `formatCapabilities()` reports operations supported by an admitted format through the current public API. It includes common reads, multi-value property transport, common writes where supported, normalized artwork reads, embedded-picture operations for formats with verified mutation adapters, and MP4-specific item, chapter, atom-read, advanced-audio-properties, and metadata-removal operations for MP4.
-- `sessionCapabilities()` reports operations enabled by the opened session. MP4 item, chapter, atom, advanced-audio-properties, and embedded-picture reads are available in either read-only or writable sessions; item/chapter mutations, MP4 selective removal, and embedded-picture writes are included only when the session has a writable tag and Working Copy.
+- `formatCapabilities()` reports operations supported by an admitted format through the current public API. It includes common reads, multi-value property transport, common writes where supported, normalized artwork reads, embedded-picture operations for formats with verified mutation adapters, APE item operations for MPEG, APE, MPC, and WavPack, plus MP4-specific item, chapter, atom-read, advanced-audio-properties, and metadata-removal operations for MP4.
+- `sessionCapabilities()` reports operations enabled by the opened session. APE and MP4 item reads, MP4 chapter/atom/advanced-audio-properties reads, and embedded-picture reads are available in read-only or writable sessions when supported; APE/MP4 item mutations, MP4 chapter mutations/selective removal, and embedded-picture writes are included only when the session has a writable tag and Working Copy.
 - Kotlin exposes `capabilities` as the intersection of those sets, so a writable-session condition cannot make another format advertise MP4 operations and a format-level write capability cannot appear on a read-only session.
 
-The dedicated MP4 item API is advertised through `MP4_ITEMS_READ`, `MP4_ITEMS_CREATE`, `MP4_ITEMS_WRITE`, and `MP4_ITEMS_REMOVE`. The specialized `covr` cover-art API is implemented through the typed item transport and existing embedded-picture capabilities. MP4 chapters use `CHAPTERS_READ`, `CHAPTERS_WRITE`, `CHAPTERS_CREATE`, and `CHAPTERS_REMOVE`; mutation identifiers are present only for writable sessions. Bounded atom inspection uses `MP4_ATOMS_READ` at the format and session levels; it has no write/create/remove capability. MP4 properties use `ADVANCED_PROPERTIES_READ`; `FORMAT_SPECIFIC_METADATA_REMOVE` is available for writable MP4 sessions. STEM remains an opaque byte value, not a structured stem/channel model.
+The dedicated APE item API is advertised through `APE_ITEMS_READ`, `APE_ITEMS_CREATE`, `APE_ITEMS_WRITE`, and `APE_ITEMS_REMOVE` for MPEG, APE, MPC, and WavPack; mutation identifiers are included only for writable sessions. The dedicated MP4 item API is advertised through `MP4_ITEMS_READ`, `MP4_ITEMS_CREATE`, `MP4_ITEMS_WRITE`, and `MP4_ITEMS_REMOVE`. The specialized `covr` cover-art API is implemented through the typed item transport and existing embedded-picture capabilities. MP4 chapters use `CHAPTERS_READ`, `CHAPTERS_WRITE`, `CHAPTERS_CREATE`, and `CHAPTERS_REMOVE`; mutation identifiers are present only for writable sessions. Bounded atom inspection uses `MP4_ATOMS_READ` at the format and session levels; it has no write/create/remove capability. MP4 properties use `ADVANCED_PROPERTIES_READ`; `FORMAT_SPECIFIC_METADATA_REMOVE` is available for writable MP4 sessions. STEM remains an opaque byte value, not a structured stem/channel model.
 
 ### 3.3 Common save and preservation behavior
 
@@ -142,22 +143,22 @@ This table answers a different question: what is reachable through the current A
 
 | Format | DET | GR | GW | TF | SP | AP | CP | AW | CH | AT | BC | SS | UP | RS |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| MPEG | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
+| MPEG | I | I | I | I | I | P | I | P | N | N | N | I | P | P |
 | FLAC | I | I | I | I | N | P | P | P | N | N | N | I | P | P |
 | Ogg Vorbis | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
 | Ogg Opus | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
 | Ogg Speex | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
 | Ogg FLAC | I | I | I | P | N | P | N | P | N | N | N | P | P | P |
 | MP4 | I | I | I | P | I | P | I | P | N | A | N | I | P | P |
-| APE | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
+| APE | I | I | I | I | I | P | I | P | N | N | N | I | P | P |
 | ASF | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
 | WAV | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
 | AIFF | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
 | DSF | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
 | DSDIFF | N | N | N | N | N | N | N | N | N | N | N | N | N | I |
-| MPC | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
+| MPC | I | I | I | I | I | P | I | P | N | N | N | I | P | P |
 | TrueAudio | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
-| WavPack | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
+| WavPack | I | I | I | I | I | P | I | P | N | N | N | I | P | P |
 | Shorten | I | P | L | N | N | P | N | N | N | N | N | L | P | L |
 | Matroska | N | N | N | N | N | N | N | N | N | N | N | N | N | I |
 | MOD | N | N | N | N | N | N | N | A | A | A | N | N | N | I |
@@ -172,7 +173,7 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.1 MPEG
 
 - **TagLib:** `MPEG::File` supports ID3v1, ID3v2, and APE tags, MPEG audio properties, typed ID3v2 frames, attached-picture frames, chapter/table-of-contents frames, and save/strip operations.
-- **Binding:** parser admission, generic property read/write, common audio snapshot, ID3v1/ID3v2/APE family detection, ID3v1 version/genre details and Latin-1-safe mutation, TagLib's canonical ID3v1 genre table, ID3v2 structural/frame snapshots, generic ID3v2 frame add/replace/remove, version-selectable ID3v2.3/2.4 save, normalized artwork read, default save, and unsupported-data reporting/removal are connected. ID3v1 selective strip remains available through the existing family operation.
+- **Binding:** parser admission, generic property read/write, common audio snapshot, ID3v1/ID3v2/APE family detection, ID3v1 version/genre details and Latin-1-safe mutation, TagLib's canonical ID3v1 genre table, ID3v2 structural/frame snapshots, generic ID3v2 frame add/replace/remove, typed APE item/footer access and mutation, version-selectable ID3v2.3/2.4 save, normalized artwork read, default save, and unsupported-data reporting/removal are connected. ID3v1 selective strip remains available through the existing family operation.
 - **Not exposed:** typed ID3v2 frame subclasses/semantic field editing, chapter frames, table-of-contents frames, GEOB objects, and MPEG header/Xing details. Generic binary frame operations are exposed. ID3v2 version selection is available through the explicit session save overload.
 - **Classification:** generic audio properties are `PARCIAL` because Kotlin returns only duration, bitrate, sample rate, and channels, not the complete MPEG properties/header surface.
 
@@ -215,8 +216,8 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.7 APE
 
 - **TagLib:** APE files expose APE tags and typed items, common properties, audio properties, save/strip behavior, and a normalized `PICTURE` complex-property path on `APE::Tag`. Binary APE items and the normalized picture view are distinct from a general-purpose attachment model.
-- **Binding:** parser admission, APE and ID3v1 tag-family detection, common properties, ID3v1 version/genre details and validated ID3v1 mutation, common audio snapshot, and save are connected.
-- **Not exposed:** typed APE item enumeration/mutation, item flags/types, and direct binary-item operations. The binding's generic artwork read must not be interpreted as complete APE artwork support.
+- **Binding:** parser admission, APE and ID3v1 tag-family detection, common properties, ID3v1 version/genre details and validated ID3v1 mutation, typed APE item snapshots/lookup/create/replace/remove, APE footer details, common audio snapshot, and save are connected.
+- **Not exposed:** block-level APE structures and a general-purpose attachment model. Text, binary, locator, and reserved items are exposed separately from the normalized `PICTURE` view; generic artwork read must not be interpreted as complete APE artwork support.
 
 ### 6.8 ASF
 
@@ -251,8 +252,8 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.13 MPC (Musepack)
 
 - **TagLib:** `MPC::File` supports ID3v1 and APE tags, common properties, audio properties, and save/strip operations.
-- **Binding:** parser admission, ID3v1/APE tag-family detection, common metadata read/write, ID3v1 version/genre details and validated ID3v1 mutation, common audio snapshot, and save are connected.
-- **Not exposed:** typed APE items and Musepack-specific properties beyond the common audio snapshot.
+- **Binding:** parser admission, ID3v1/APE tag-family detection, common metadata read/write, ID3v1 version/genre details and validated ID3v1 mutation, common audio snapshot, typed APE item snapshots/lookup/create/replace/remove, APE footer information, and save are connected.
+- **Not exposed:** Musepack-specific properties beyond the common audio snapshot.
 
 ### 6.14 TrueAudio
 
@@ -263,8 +264,8 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.15 WavPack
 
 - **TagLib:** `WavPack::File` supports ID3v1 and APE tags, common properties, audio properties, and save/strip operations.
-- **Binding:** parser admission, ID3v1/APE family detection, common metadata operations, ID3v1 version/genre details and validated ID3v1 mutation, common audio snapshot, generic artwork read when available, and save are connected.
-- **Not exposed:** typed APE items, block-level WavPack metadata, and detailed codec properties.
+- **Binding:** parser admission, ID3v1/APE family detection, common metadata operations, ID3v1 version/genre details and validated ID3v1 mutation, common audio snapshot, generic artwork read when available, typed APE item snapshots/lookup/create/replace/remove, APE footer information, and save are connected.
+- **Not exposed:** block-level WavPack metadata and detailed codec properties.
 
 ### 6.16 Shorten
 
@@ -322,7 +323,7 @@ For the 16 admitted formats, the current binding provides the common `TagLib::Fi
 The following TagLib API families are present in the 2.3.2 source but do not have typed JNI/Kotlin operations in the current repository:
 
 - ID3v1/ID3v2 typed frames, frame factories, chapter frames, and table-of-contents frames.
-- APE item structures and ASF attribute structures.
+- ASF attribute structures; typed APE item structures are now exposed through the phase 4.12.1 API.
 - FLAC metadata blocks, typed picture mutation, BEXT and iXML access.
 - Ogg page/packet structures and complete Xiph comment operations.
 - Generic MP4 atom mutation and structured STEM interpretation (bounded read-only atom inspection, opaque STEM bytes, and MP4-specific audio properties are implemented in phases 4.11.1–4.11.5).

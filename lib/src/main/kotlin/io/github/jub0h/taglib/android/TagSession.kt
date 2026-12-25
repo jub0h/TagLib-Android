@@ -298,6 +298,41 @@ class TagSession internal constructor(
         NativeSessionAdapter.mp4AtomPayload(handle, atom, resourceLimits, mp4AtomSnapshotOwner)
     }
 
+    /** Returns a detached snapshot of APE items in TagLib map-key order. */
+    @Throws(TagLibException::class)
+    fun apeItems(): List<ApeItem> = withNativeSession { handle ->
+        NativeSessionAdapter.apeItems(handle, resourceLimits)
+    }
+
+    /** Returns one APE item using APE's case-insensitive key lookup, or null. */
+    @Throws(TagLibException::class)
+    fun apeItem(key: String): ApeItem? = withNativeSession { handle ->
+        NativeSessionAdapter.apeItem(handle, key, resourceLimits)
+    }
+
+    /** Returns APE source/footer information, or null for formats without APE_V2. */
+    @get:Throws(TagLibException::class)
+    val apeTagInfo: ApeTagInfo?
+        get() = withNativeSession(NativeSessionAdapter::apeTagInfo)
+
+    /** Creates or replaces one APE item in the Working Copy. */
+    @Throws(TagLibException::class)
+    fun setApeItem(item: ApeItem) {
+        NativeSessionAdapter.validateApeItemInput(item, resourceLimits)
+        withNativeSession { handle ->
+            NativeSessionAdapter.setApeItem(handle, item, resourceLimits)
+        }
+    }
+
+    /** Removes one non-read-only APE item from the Working Copy. */
+    @Throws(TagLibException::class)
+    fun removeApeItem(key: String) {
+        NativeSessionAdapter.validateApeKeyInput(key, resourceLimits)
+        withNativeSession { handle ->
+            NativeSessionAdapter.removeApeItem(handle, key, resourceLimits)
+        }
+    }
+
     /**
      * Returns detached snapshots from TagLib's MP4 item map in key order.
      * This includes the standalone `stem` item when present. TagLib normalizes

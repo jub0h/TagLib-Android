@@ -1,0 +1,8 @@
+package io.github.jub0h.taglib.android
+
+/** A detached APEv2 item, including its original item type and read-only flag. */
+data class ApeItem(
+    val key: String,
+    val value: ApeItemValue,
+    val isReadOnly: Boolean = false
+)

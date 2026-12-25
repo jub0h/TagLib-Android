@@ -120,6 +120,28 @@ class TagWriteTransaction internal constructor() {
         )
     }
 
+    /** Creates or replaces one APE item in the transaction's Working Copy. */
+    fun setApeItem(item: ApeItem) {
+        add(
+            "setApeItem(${item.key})",
+            { NativeSessionAdapter.validateApeItemInput(item, it) }
+        ) {
+            it.setApeItem(item)
+            TagWriteTransactionOutcome()
+        }
+    }
+
+    /** Removes one non-read-only APE item in the transaction's Working Copy. */
+    fun removeApeItem(key: String) {
+        add(
+            "removeApeItem($key)",
+            { NativeSessionAdapter.validateApeKeyInput(key, it) }
+        ) {
+            it.removeApeItem(key)
+            TagWriteTransactionOutcome()
+        }
+    }
+
     /** Creates or replaces one MP4 item in the transaction's Working Copy. */
     fun setMp4Item(item: Mp4Item) {
         add(

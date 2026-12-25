@@ -178,6 +178,21 @@ final class NativeBridge {
     static native boolean nativeHasMp4Tag(long handle)
             throws NativeTagLibException;
 
+    static native NativeApeItem[] nativeGetApeItems(long handle)
+            throws NativeTagLibException;
+
+    static native NativeApeItem nativeGetApeItem(long handle, String key)
+            throws NativeTagLibException;
+
+    static native NativeApeTagInfo nativeGetApeTagInfo(long handle)
+            throws NativeTagLibException;
+
+    static native void nativeSetApeItem(long handle, NativeApeItem item)
+            throws NativeTagLibException;
+
+    static native void nativeRemoveApeItem(long handle, String key)
+            throws NativeTagLibException;
+
     static native NativeMp4Item[] nativeGetMp4Items(long handle)
             throws NativeTagLibException;
 

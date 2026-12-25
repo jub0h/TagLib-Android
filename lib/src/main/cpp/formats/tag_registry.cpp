@@ -1,6 +1,14 @@
 #include "native_bridge_internal.h"
 
 namespace taglib_android::internal {
+namespace {
+
+bool supportsApeItems(Format format) {
+    return format == Format::MPEG || format == Format::APE
+            || format == Format::MPC || format == Format::WAVPACK;
+}
+
+} // namespace
 
 FormatDescription NativeSession::formatDescription() const {
     return describeFormat(format_);
@@ -28,6 +36,9 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         case Format::WAVPACK:
             result.emplace_back("COMMON_TAG_READ");
             result.emplace_back("MULTI_VALUE_PROPERTIES");
+            if (supportsApeItems(format_)) {
+                result.emplace_back("APE_ITEMS_READ");
+            }
             if (format_ == Format::MP4) {
                 result.emplace_back("MP4_ITEMS_READ");
                 result.emplace_back("CHAPTERS_READ");
@@ -58,6 +69,11 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         case Format::WAVPACK:
             result.emplace_back("COMMON_TAG_WRITE");
             result.emplace_back("EMBEDDED_PICTURES_READ");
+            if (supportsApeItems(format_)) {
+                result.emplace_back("APE_ITEMS_CREATE");
+                result.emplace_back("APE_ITEMS_WRITE");
+                result.emplace_back("APE_ITEMS_REMOVE");
+            }
             if (format_ == Format::MP4) {
                 result.emplace_back("MP4_ITEMS_CREATE");
                 result.emplace_back("MP4_ITEMS_WRITE");
@@ -89,6 +105,9 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
             "MULTI_VALUE_PROPERTIES",
             "EMBEDDED_PICTURES_READ"
     };
+    if (supportsApeItems(format_)) {
+        result.emplace_back("APE_ITEMS_READ");
+    }
     if (format_ == Format::MP4) {
         result.emplace_back("MP4_ITEMS_READ");
         result.emplace_back("CHAPTERS_READ");
@@ -97,6 +116,11 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
     }
     if (hasWritableTagSession()) {
         result.emplace_back("COMMON_TAG_WRITE");
+        if (supportsApeItems(format_)) {
+            result.emplace_back("APE_ITEMS_CREATE");
+            result.emplace_back("APE_ITEMS_WRITE");
+            result.emplace_back("APE_ITEMS_REMOVE");
+        }
         if (format_ == Format::MP4) {
             result.emplace_back("MP4_ITEMS_CREATE");
             result.emplace_back("MP4_ITEMS_WRITE");

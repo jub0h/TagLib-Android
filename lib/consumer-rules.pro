@@ -73,3 +73,12 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeMp4AudioProperties {
     *;
 }
+
+# Preserve the JNI APE item and footer DTO constructors and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeApeItem {
+    *;
+}
+
+-keep class io.github.jub0h.taglib.android.internal.NativeApeTagInfo {
+    *;
+}

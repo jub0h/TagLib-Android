@@ -1,7 +1,7 @@
 # TagLib 2.3.2 Public API Inventory
 
 > Phase 4.6.1 — source-level inventory and Android exposure decisions.
-> The upstream API inventory was originally audited against TagLib 2.3.2. The current binding coverage is updated through the TagLib-Android baseline at commit `1cd8b9b` (phase 4.11.2 implementation baseline), with TagLib pinned to upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f`.
+> The upstream API inventory was originally audited against TagLib 2.3.2. The current binding coverage is updated through the TagLib-Android baseline at commit `06ba2b1` (phase 4.11.5 implementation baseline), with TagLib pinned to upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f`.
 
 ## 1. Purpose and audit boundary
 
@@ -1864,7 +1864,7 @@ The ID3v1 adapter is available through TagLib accessors for MPEG, FLAC, APE, MPC
 
 ### `ape/apetag.h`
 
-**`Tag` — `WRAPPER`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
+**`Tag` — `WRAPPER`.** Phase 4.12.1 uses `itemListMap()`, `setItem()`, `removeItem()`, `footer()`, and `checkKey()` for detached typed item snapshots, bounded item mutation, and footer inspection. The general common-tag and normalized `PICTURE` paths remain separate. Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
 
 - `Tag();`
 - `Tag(TagLib::File *file, offset_t footerLocation);`
@@ -1904,7 +1904,7 @@ The ID3v1 adapter is available through TagLib accessors for MPEG, FLAC, APE, MPC
 
 ### `ape/apefooter.h`
 
-**`Footer` — `WRAPPER`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
+**`Footer` — `WRAPPER`.** Phase 4.12.1 exposes the parsed version, header/footer flags, declared item count, tag size, and complete tag size through `ApeTagInfo`; footer mutation/render helpers remain internal. Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
 
 - `Footer();`
 - `Footer(const ByteVector &data);`
@@ -1929,7 +1929,7 @@ The ID3v1 adapter is available through TagLib accessors for MPEG, FLAC, APE, MPC
 
 ### `ape/apeitem.h`
 
-**`Item` — `WRAPPER`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
+**`Item` — `WRAPPER`.** Phase 4.12.1 transports the key, text values or opaque non-text bytes, numeric type (including reserved value 3), and read-only flag into detached Kotlin models. Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
 
 - `Item();`
 - `Item(const String &key, const StringList &values);`
@@ -1957,7 +1957,7 @@ The ID3v1 adapter is available through TagLib accessors for MPEG, FLAC, APE, MPC
 - `ItemTypes type() const;`
 - `bool isEmpty() const;`
 
-**`enum ItemTypes` — `EXPOSE`.** Values: `Text = 0`, `Binary = 1`, `Locator = 2`. Map through Kotlin enums/value models; preserve unknown numeric/string values where forward compatibility requires it.
+**`enum ItemTypes` — `EXPOSE`.** Values: `Text = 0`, `Binary = 1`, `Locator = 2`; numeric value `3` is reserved and has no named enumerator. The binding transports value `3` as an opaque reserved item without assigning it additional semantics.
 
 ### `mpc/mpcfile.h`
 
@@ -3300,9 +3300,9 @@ For each symbol, the evidence should be read in this order: (1) public declarati
 
 ### 6.1 Current public Kotlin surface
 
-The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` and `ArtworkFormatDetails` models, plus common picture mutation methods), the ID3v1-specific `Id3v1TagInfo` and `Id3v1Genres` models/utilities, `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets (including per-artwork MIME and description ceilings), exceptions and `PublishMode`. It provides a generic metadata contract plus the completed ID3v1-specific surface; it does not yet expose typed objects for every TagLib format class.
+The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` and `ArtworkFormatDetails` models, plus common picture mutation methods), the ID3v1-specific `Id3v1TagInfo` and `Id3v1Genres` models/utilities, `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets (including per-artwork MIME and description ceilings), exceptions and `PublishMode`. It provides a generic metadata contract, completed ID3v1 and ID3v2 operations, and typed APE/MP4 item surfaces; it does not expose typed objects for every TagLib format class.
 
-Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `ArtworkFormatDetails.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `Id3v1TagInfo.kt`, `Id3v1Genres.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
+Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `ArtworkFormatDetails.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `ApeItem.kt`, `ApeItemValue.kt`, `ApeTagInfo.kt`, `Id3v1TagInfo.kt`, `Id3v1Genres.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
 
 `TagSession.artworkFormatDetails()` returns the immutable `ArtworkFormatDetails`
 for the active native storage representation, including represented metadata
@@ -3324,6 +3324,11 @@ payload validation result.
 - `nativeGetId3v1TagInfo`
 - `nativeSetId3v1GenreNumber`
 - `nativeGetId3v1Genres`
+- `nativeGetApeItems`
+- `nativeGetApeItem`
+- `nativeGetApeTagInfo`
+- `nativeSetApeItem`
+- `nativeRemoveApeItem`
 - `nativeGetIoMetrics`
 - `nativeGetArtworkInfo`
 - `nativeGetArtwork`
@@ -3340,13 +3345,14 @@ payload validation result.
 - `nativePublishContentUri`
 - `nativeClose`
 
-The bridge currently transports session open/close, common and format-specific audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. Typed JNI operations are also present for ID3v2 frames, MP4 items, MP4 Nero/QuickTime chapters, bounded MP4 atom snapshots and leaf-payload reads (`nativeGetMp4Atoms`, `nativeGetMp4AtomPayload`), MP4-specific audio properties (`nativeGetMp4AudioProperties`), live MP4 tag presence (`nativeHasMp4Tag`), and selected FLAC metadata operations. It does not declare typed JNI operations for APE items, ASF attributes, RIFF chunks, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
+The bridge currently transports session open/close, common and format-specific audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, APE item and footer operations, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. Typed JNI operations are also present for ID3v2 frames, MP4 items, MP4 Nero/QuickTime chapters, bounded MP4 atom snapshots and leaf-payload reads (`nativeGetMp4Atoms`, `nativeGetMp4AtomPayload`), MP4-specific audio properties (`nativeGetMp4AudioProperties`), live MP4 tag presence (`nativeHasMp4Tag`), and selected FLAC metadata operations. APE item/footer DTO transport is available for MPEG, APE, MPC, and WavPack. Typed JNI operations remain unavailable for ASF attributes, RIFF chunks, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
 
 ### 6.3 Existing upstream symbols used by the native bridge
 
 - `TagLib::File` / `TagLib::Tag` common property operations: `properties()`, `setProperties()`, `removeUnsupportedProperties()`, `audioProperties()` and `save()`.
 - `TagLib::AudioProperties` common duration/bitrate/sample-rate/channel interface.
 - `TagLib::PropertyMap`, `String`, `StringList`, `Variant`, `ByteVector` and `List<VariantMap>` for detached common metadata and normalized complex properties.
+- `APE::Tag::itemListMap()`, `setItem()`, `removeItem()`, `footer()`, `checkKey()`, and `APE::Item` typed accessors for values, raw non-text data, item types, and read-only flags.
 - `ID3v1::Tag::genreNumber()`, `setGenreNumber()`, `track()`, `genreList()`, and the default Latin-1 representation for the typed ID3v1 details and raw genre operations.
 - Concrete `File` parser classes for the 16 admitted formats in Section 5.1.
 - Selected `dynamic_cast` checks for MPEG, FLAC, APE, WAV, AIFF, DSF, TrueAudio, WavPack and MPC in format/capability reporting.
@@ -3361,7 +3367,8 @@ The bridge currently transports session open/close, common and format-specific a
 | Common audio properties | Implemented through `AudioProperties` and per-format `Properties` | Detached common snapshot implemented (duration, bitrate, sample rate, channels) |
 | Artwork | Multiple typed implementations plus normalized complex-property interface | Detached common snapshots, format-level representation details, and format-specific mutation dispatch for ID3v2 APIC plus verified FLAC/Xiph/ASF/MP4 handlers; MP4 additionally exposes `Mp4CoverArt` with native format and byte-preserving `covr` operations |
 | ID3v1 and ID3v2 | Public tag/frame APIs and source implementations | ID3v1 version/details, Latin-1-safe field writes, raw genre byte, canonical genre table, and selective strip are exposed for six admitted parser families; ID3v2 typed frame API remains unexposed |
-| APE items / ASF attributes | Public typed item/attribute APIs and source implementations | Not exposed as typed Kotlin API |
+| APE items | Public typed item APIs and source implementations | Typed text/binary/locator/reserved snapshots, lookup, read-only-aware mutation, footer information, and bounded JNI transport for MPEG, APE, MPC, and WavPack |
+| ASF attributes | Public typed attribute APIs and source implementations | Not exposed as typed Kotlin API |
 | FLAC blocks / pictures | Public typed metadata-block and picture APIs | Generic artwork read/write through normalized PICTURE properties; no full typed metadata-block API |
 | Ogg/Xiph comments | Public Xiph comment APIs | Common properties; no complete typed comment API |
 | MP4 items, atoms, cover art, chapters, properties and STEM | Public typed APIs and source implementations | Typed MP4 item snapshots/mutations, raw opaque STEM bytes, dedicated ordered `covr` cover-art reads/mutations, independent Nero/QuickTime chapter snapshots/mutations, bounded read-only atom hierarchy/payload inspection, MP4-specific audio properties, live `hasMP4Tag()`, and guarded MP4 metadata stripping; generic atom mutation and structured STEM interpretation remain unexposed |

@@ -164,6 +164,25 @@ struct NativeMp4AtomRecord {
     std::string userTypeHex;
 };
 
+struct NativeApeItemRecord {
+    std::string key;
+    int typeCode = 0;
+    std::vector<std::string> textValues;
+    std::vector<uint8_t> binaryData;
+    bool readOnly = false;
+};
+
+struct NativeApeTagInfoRecord {
+    bool presentInSource = false;
+    jint footerVersion = -1;
+    jint headerPresent = -1;
+    jint footerPresent = -1;
+    jint declaredItemCount = -1;
+    jint parsedItemCount = 0;
+    jlong tagSizeBytes = -1;
+    jlong completeTagSizeBytes = -1;
+};
+
 struct NativeMp4ItemRecord {
     std::string key;
     int typeCode = 0;

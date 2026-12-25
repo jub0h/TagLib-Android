@@ -224,6 +224,16 @@ public:
             const char *operation
     );
 
+    std::vector<NativeApeItemRecord> apeItems();
+
+    bool apeItem(const std::string &key, NativeApeItemRecord *result);
+
+    void setApeItem(const NativeApeItemRecord &item);
+
+    void removeApeItem(const std::string &key);
+
+    bool apeTagInfo(NativeApeTagInfoRecord *result);
+
     std::vector<NativeMp4ItemRecord> mp4Items();
 
     bool mp4Item(const std::string &key, NativeMp4ItemRecord *result);

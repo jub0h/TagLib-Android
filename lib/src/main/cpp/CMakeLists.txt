@@ -86,10 +86,12 @@ add_library(
         operations/tag_operations.cpp
         operations/write_operations.cpp
         operations/publish_operations.cpp
+        operations/ape_item_operations.cpp
         operations/mp4_item_operations.cpp
         operations/mp4_chapter_operations.cpp
         operations/mp4_atom_operations.cpp
         operations/mp4_properties_operations.cpp
+        formats/ape/ape_items.cpp
         formats/mp4/mp4_item_factory.cpp
         formats/mp4/mp4_items.cpp
         formats/mp4/mp4_chapters.cpp
@@ -112,6 +114,7 @@ add_library(
         jni/property_jni.cpp
         jni/publish_jni.cpp
         jni/flac_picture_jni.cpp
+        jni/ape_items_jni.cpp
         jni/mp4_items_jni.cpp
         jni/mp4_chapters_jni.cpp
         jni/mp4_atoms_jni.cpp
