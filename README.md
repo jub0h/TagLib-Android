@@ -192,8 +192,8 @@ the provider has durably committed bytes beyond the guarantees it exposes.
 | Kotlin | **AGP-integrated Kotlin (no standalone Kotlin plugin)** |
 | Android Gradle Plugin (AGP) | **9.6.0-rc01** |
 | Gradle | **9.9.4** |
-| NDK | **28.2.13676358 (r28)** |
-| CMake | **3.22.1** |
+| NDK | *30.0.16248370* (r30)** |
+| CMake | **4.5.2** |
 | ABIs | **arm64-v8a, armeabi-v7a** |
 
 ## Licenses

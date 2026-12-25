@@ -11,7 +11,7 @@ android {
         }
     }
 
-    ndkVersion = "28.2.13676358"
+    ndkVersion = "30.0.16248370"
 
     defaultConfig {
         minSdk = 24
@@ -37,7 +37,7 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
+            version = "4.5.2"
         }
     }
 }

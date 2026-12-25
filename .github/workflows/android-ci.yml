@@ -23,6 +23,11 @@ jobs:
     name: Build and lint
     runs-on: ubuntu-latest
 
+    env:
+      NDK_VERSION: '30.0.16248370'
+      CMAKE_VERSION: '4.5.2'
+      CMAKE_SHA256: '0a00a79ae6bf9f829d9b88a9b1a770db7a5d6fc188cc18cdec698916ec9c257a'
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -40,6 +45,25 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
+
+      - name: Install NDK and CMake
+        run: |
+          set -eo pipefail
+
+          # "yes" exits with SIGPIPE, so ignore its status under pipefail
+          { yes || true; } | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+
+          archive="cmake-$CMAKE_VERSION-linux-x86_64.tar.gz"
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/Kitware/CMake/releases/download/v$CMAKE_VERSION/$archive"
+          echo "$CMAKE_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+
+          cmake_dir="$RUNNER_TEMP/cmake-$CMAKE_VERSION-linux-x86_64"
+          "$cmake_dir/bin/cmake" --version
+          echo "cmake.dir=$cmake_dir" >> local.properties
+
+          command -v ninja || { sudo apt-get update && sudo apt-get install -y ninja-build; }
 
       - name: Assemble Android library
         env:

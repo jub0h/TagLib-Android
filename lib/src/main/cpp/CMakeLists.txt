@@ -34,8 +34,7 @@ set(WITH_ZLIB ON CACHE BOOL "" FORCE)
 FetchContent_Declare(
         taglib
         GIT_REPOSITORY https://github.com/taglib/taglib.git
-        GIT_TAG v2.3.2
-        GIT_SHALLOW TRUE
+        GIT_TAG deadc2990767dfbda0701e0ab35fdeea653db08f
         GIT_PROGRESS TRUE
 )
 
