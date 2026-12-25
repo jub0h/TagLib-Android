@@ -187,6 +187,16 @@ final class NativeBridge {
     static native void nativeRemoveMp4Item(long handle, String key)
             throws NativeTagLibException;
 
+    static native NativeMp4ChapterList nativeGetMp4Chapters(long handle, int system)
+            throws NativeTagLibException;
+
+    static native void nativeSetMp4Chapters(
+            long handle, int system, String[] titles, long[] startTimesMillis
+    ) throws NativeTagLibException;
+
+    static native void nativeRemoveMp4Chapters(long handle, int system)
+            throws NativeTagLibException;
+
     static native void nativeSetId3v1GenreNumber(long handle, int genreNumber)
             throws NativeTagLibException;
 

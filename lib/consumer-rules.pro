@@ -59,3 +59,7 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeMp4CoverArt {
     *;
 }
+
+-keep class io.github.jub0h.taglib.android.internal.NativeMp4ChapterList {
+    *;
+}

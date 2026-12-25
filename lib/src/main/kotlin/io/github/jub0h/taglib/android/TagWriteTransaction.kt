@@ -96,6 +96,30 @@ class TagWriteTransaction internal constructor() {
         ) { it.removeProperties(type, snapshot).asOutcome() }
     }
 
+    /** Creates or replaces one MP4 chapter representation in the transaction's Working Copy. */
+    fun setMp4Chapters(system: Mp4ChapterSystem, chapters: List<Mp4Chapter>) {
+        val snapshot = chapters.toList()
+        add(
+            "setMp4Chapters($system)",
+            { NativeSessionAdapter.validateMp4ChaptersInput(system, snapshot, it) }
+        ) {
+            if (it.setMp4Chapters(system, snapshot)) TagWriteTransactionOutcome()
+            else TagWriteTransactionOutcome(
+                TagWriteOperationStatus.NOT_APPLIED,
+                "TagLib declined the MP4 chapter update."
+            )
+        }
+    }
+
+    /** Removes one MP4 chapter representation in the transaction's Working Copy. */
+    fun removeMp4Chapters(system: Mp4ChapterSystem) = add("removeMp4Chapters($system)") {
+        if (it.removeMp4Chapters(system)) TagWriteTransactionOutcome()
+        else TagWriteTransactionOutcome(
+            TagWriteOperationStatus.NOT_APPLIED,
+            "TagLib declined the MP4 chapter removal."
+        )
+    }
+
     /** Creates or replaces one MP4 item in the transaction's Working Copy. */
     fun setMp4Item(item: Mp4Item) {
         add(

@@ -2621,6 +2621,9 @@ The ID3v1 adapter is available through TagLib accessors for MPEG, FLAC, APE, MPC
 - `bool write(TagLib::File *file);`
 - `bool remove(TagLib::File *file);`
 
+
+**Binding decision:** `MP4::File::neroChapters()`, `setNeroChapters()`, `qtChapters()`, and `setQtChapters()` are exposed through `TagSession.mp4Chapters()`, `setMp4Chapters()`, and `removeMp4Chapters()`. The Kotlin API selects Nero or QuickTime explicitly; it does not merge the two stores. Chapter duration is derived because `MP4::Chapter` stores only title and start time.
+
 ### `mod/modfilebase.h`
 
 **`FileBase` — `WRAPPER`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
@@ -3326,7 +3329,7 @@ payload validation result.
 - `nativePublishContentUri`
 - `nativeClose`
 
-The bridge currently transports session open/close, audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. It does not declare typed JNI operations for ID3v2 frames, APE items, ASF attributes, FLAC metadata blocks, MP4 atoms/items/chapters, RIFF chunks, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
+The bridge currently transports session open/close, audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. Typed JNI operations are also present for ID3v2 frames, MP4 items, MP4 Nero/QuickTime chapters, and selected FLAC metadata operations. It does not declare typed JNI operations for APE items, ASF attributes, MP4 atom traversal, RIFF chunks, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
 
 ### 6.3 Existing upstream symbols used by the native bridge
 
@@ -3350,7 +3353,7 @@ The bridge currently transports session open/close, audio properties, format inf
 | APE items / ASF attributes | Public typed item/attribute APIs and source implementations | Not exposed as typed Kotlin API |
 | FLAC blocks / pictures | Public typed metadata-block and picture APIs | Generic artwork read/write through normalized PICTURE properties; no full typed metadata-block API |
 | Ogg/Xiph comments | Public Xiph comment APIs | Common properties; no complete typed comment API |
-| MP4 items, atoms, cover art, chapters | Public typed APIs and source implementations | Typed MP4 item snapshots/mutations and dedicated ordered `covr` cover-art reads/mutations; atom traversal, chapters, and structured STEM remain unexposed |
+| MP4 items, atoms, cover art, chapters | Public typed APIs and source implementations | Typed MP4 item snapshots/mutations, dedicated ordered `covr` cover-art reads/mutations, and independent Nero/QuickTime chapter snapshots/mutations; atom traversal and structured STEM remain unexposed |
 | RIFF/WAV/AIFF structures | Public file/tag/properties APIs and RIFF support | Generic WAV/AIFF parser and common properties; no full chunk API |
 | DSF | Public file/properties API and source implementation | Parser admitted; common properties only |
 | DSDIFF | Public file/properties/DIIN tag API and source implementation | Not admitted |

@@ -126,6 +126,18 @@ struct NativeMp4CoverArtRecord {
     std::vector<uint8_t> data;
 };
 
+struct NativeMp4ChapterRecord {
+    std::string title;
+    int64_t startTimeMillis = 0;
+    int64_t durationMillis = -1;
+};
+
+struct NativeMp4ChapterListRecord {
+    jint system = 0;
+    jint state = 0;
+    std::vector<NativeMp4ChapterRecord> chapters;
+};
+
 struct NativeMp4ItemRecord {
     std::string key;
     int typeCode = 0;

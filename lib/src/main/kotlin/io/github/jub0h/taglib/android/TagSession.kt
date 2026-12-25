@@ -237,6 +237,36 @@ class TagSession internal constructor(
     }
 
     /**
+     * Reads one MP4 chapter representation without merging it with the other
+     * representation. Chapter durations are derived from the next start time
+     * or the movie duration and are not stored as independent fields.
+     */
+    @Throws(TagLibException::class)
+    fun mp4Chapters(system: Mp4ChapterSystem): Mp4ChapterList = withNativeSession { handle ->
+        NativeSessionAdapter.mp4Chapters(handle, system, resourceLimits)
+    }
+
+    /**
+     * Creates or replaces one MP4 chapter representation in the Working Copy.
+     * Passing an empty list removes only the selected representation. Chapter
+     * durations are derived metadata and are ignored by this write operation.
+     */
+    @Throws(TagLibException::class)
+    fun setMp4Chapters(system: Mp4ChapterSystem, chapters: List<Mp4Chapter>): Boolean {
+        val snapshot = chapters.toList()
+        NativeSessionAdapter.validateMp4ChaptersInput(system, snapshot, resourceLimits)
+        return withNativeSession { handle ->
+            NativeSessionAdapter.setMp4Chapters(handle, system, snapshot, resourceLimits)
+        }
+    }
+
+    /** Removes only the selected MP4 chapter representation from the Working Copy. */
+    @Throws(TagLibException::class)
+    fun removeMp4Chapters(system: Mp4ChapterSystem): Boolean = withNativeSession { handle ->
+        NativeSessionAdapter.removeMp4Chapters(handle, system)
+    }
+
+    /**
      * Returns detached snapshots from TagLib's MP4 item map in key order.
      * This includes the standalone `stem` item when present. TagLib normalizes
      * the `gnre` atom to its canonical `©gen` key. Opaque values preserve

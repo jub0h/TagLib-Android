@@ -109,7 +109,7 @@ contract, so write operations are not advertised on read-only sessions.
 
 ## Boundaries
 
-- Phase 4.11.3 remains responsible for Nero and QuickTime chapter APIs.
+- Phase 4.11.3 now provides the Nero and QuickTime chapter APIs.
 - Phase 4.11.4 remains responsible for general MP4 atom-tree inspection,
   editing, and custom atoms outside `ilst`.
 - Phase 4.11.5 remains responsible for MP4 technical properties and structured

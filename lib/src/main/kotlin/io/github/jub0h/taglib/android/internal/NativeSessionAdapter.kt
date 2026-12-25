@@ -37,6 +37,10 @@ import io.github.jub0h.taglib.android.OpenOptions
 import io.github.jub0h.taglib.android.PictureType
 import io.github.jub0h.taglib.android.ResourceLimits
 import io.github.jub0h.taglib.android.TagWriteResult
+import io.github.jub0h.taglib.android.Mp4Chapter
+import io.github.jub0h.taglib.android.Mp4ChapterList
+import io.github.jub0h.taglib.android.Mp4ChapterListState
+import io.github.jub0h.taglib.android.Mp4ChapterSystem
 import java.util.Collections
 import java.util.LinkedHashMap
 import java.util.LinkedHashSet
@@ -473,6 +477,130 @@ internal object NativeSessionAdapter {
                 frameData = native.frameData
             )
         })
+    }
+
+    fun mp4Chapters(
+        handle: Long,
+        system: Mp4ChapterSystem,
+        limits: ResourceLimits
+    ): Mp4ChapterList = translate {
+        val native = NativeBridge.nativeGetMp4Chapters(handle, system.ordinal)
+        require(native.titles.size == native.startTimesMillis.size
+            && native.titles.size == native.durationMillis.size) {
+            "The native MP4 chapter snapshot contains mismatched arrays."
+        }
+        require(native.titles.size <= limits.maxTextFields) {
+            "The native MP4 chapter snapshot exceeds maxTextFields."
+        }
+        val state = Mp4ChapterListState.entries.getOrNull(native.state)
+            ?: throw IllegalStateException("The native MP4 chapter state is unknown.")
+        require(state == Mp4ChapterListState.PRESENT || native.titles.isEmpty()) {
+            "Absent or malformed MP4 chapter states must not contain entries."
+        }
+        var totalTitleBytes = 0L
+        var previousStart = -1L
+        val chapters = native.titles.indices.map { index ->
+            val title = native.titles[index]
+            val titleBytes = title.toByteArray(Charsets.UTF_8).size.toLong()
+            require('\u0000' !in title && titleBytes <= limits.maxTextFieldBytes.toLong()) {
+                "The native MP4 chapter title exceeds maxTextFieldBytes or contains NUL."
+            }
+            require(titleBytes <= limits.maxMetadataBytes
+                && totalTitleBytes <= limits.maxMetadataBytes - titleBytes) {
+                "The native MP4 chapter snapshot exceeds maxMetadataBytes."
+            }
+            totalTitleBytes += titleBytes
+            val startTime = native.startTimesMillis[index]
+            require(startTime >= 0L && startTime > previousStart) {
+                "The native MP4 chapter snapshot contains unordered start times."
+            }
+            val duration = native.durationMillis[index]
+            require(duration >= -1L) {
+                "The native MP4 chapter snapshot contains an invalid derived duration."
+            }
+            previousStart = startTime
+            Mp4Chapter(
+                title = title,
+                startTimeMillis = startTime,
+                durationMillis = duration.takeIf { it >= 0L }
+            )
+        }
+        Mp4ChapterList(system, state, Collections.unmodifiableList(chapters))
+    }
+
+    fun setMp4Chapters(
+        handle: Long,
+        system: Mp4ChapterSystem,
+        chapters: List<Mp4Chapter>,
+        limits: ResourceLimits
+    ): Boolean {
+        validateMp4ChaptersInput(system, chapters, limits)
+        val titles = Array(chapters.size) { chapters[it].title }
+        val starts = LongArray(chapters.size) { chapters[it].startTimeMillis }
+        translate { NativeBridge.nativeSetMp4Chapters(handle, system.ordinal, titles, starts) }
+        true
+    }
+
+    fun removeMp4Chapters(handle: Long, system: Mp4ChapterSystem): Boolean {
+        translate { NativeBridge.nativeRemoveMp4Chapters(handle, system.ordinal) }
+        return true
+    }
+
+    internal fun validateMp4ChaptersInput(
+        system: Mp4ChapterSystem,
+        chapters: List<Mp4Chapter>,
+        limits: ResourceLimits
+    ) {
+        require(chapters.size <= limits.maxTextFields) {
+            "MP4 chapter count exceeds maxTextFields."
+        }
+        if (system == Mp4ChapterSystem.NERO) {
+            require(chapters.size <= 255) { "Nero chapter lists cannot contain more than 255 chapters." }
+        }
+        var previousStart = -1L
+        var totalBytes = 0L
+        chapters.forEach { chapter ->
+            require('\u0000' !in chapter.title) { "MP4 chapter titles must not contain NUL." }
+            var charIndex = 0
+            while (charIndex < chapter.title.length) {
+                when {
+                    chapter.title[charIndex].isHighSurrogate() -> {
+                        require(charIndex + 1 < chapter.title.length
+                            && chapter.title[charIndex + 1].isLowSurrogate()) {
+                            "MP4 chapter title contains malformed Unicode."
+                        }
+                        charIndex += 2
+                    }
+                    chapter.title[charIndex].isLowSurrogate() ->
+                        throw IllegalArgumentException("MP4 chapter title contains malformed Unicode.")
+                    else -> charIndex++
+                }
+            }
+            val byteCount = chapter.title.toByteArray(Charsets.UTF_8).size.toLong()
+            val formatLimit = if (system == Mp4ChapterSystem.NERO) 255L else 65535L
+            require(byteCount <= formatLimit && byteCount <= limits.maxTextFieldBytes.toLong()) {
+                "MP4 chapter title exceeds the selected chapter system or maxTextFieldBytes limit."
+            }
+            require(chapter.startTimeMillis >= 0L && chapter.startTimeMillis > previousStart) {
+                "MP4 chapter start times must be non-negative and strictly increasing."
+            }
+            if (system == Mp4ChapterSystem.NERO) {
+                require(chapter.startTimeMillis <= Long.MAX_VALUE / 10_000L) {
+                    "Nero chapter start time exceeds the supported timestamp range."
+                }
+            } else {
+                require(chapter.startTimeMillis <= 0xFFFF_FFFFL) {
+                    "QuickTime chapter start time exceeds its 32-bit millisecond time scale."
+                }
+            }
+            val overhead = if (system == Mp4ChapterSystem.NERO) 9L else 14L
+            val addition = byteCount + overhead
+            require(addition <= limits.maxMetadataBytes && totalBytes <= limits.maxMetadataBytes - addition) {
+                "MP4 chapter data exceeds maxMetadataBytes."
+            }
+            totalBytes += addition
+            previousStart = chapter.startTimeMillis
+        }
     }
 
     fun mp4Items(handle: Long): List<Mp4Item> = translate {

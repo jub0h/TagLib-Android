@@ -2,6 +2,7 @@
 
 #include <jni.h>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -223,6 +224,16 @@ public:
 
     void removeMp4Item(const std::string &key);
 
+    NativeMp4ChapterListRecord mp4Chapters(jint system);
+
+    void setMp4Chapters(
+            jint system,
+            const std::vector<std::string> &titles,
+            const std::vector<int64_t> &startTimesMillis
+    );
+
+    void removeMp4Chapters(jint system);
+
     std::vector<NativeId3v2FrameRecord> id3v2Frames();
 
     void addId3v2Frame(const TagLib::ByteVector &data);
@@ -326,6 +337,8 @@ private:
     bool contentPublished_;
     struct stat contentPublicationStatus_;
     bool writeFailed_;
+    std::array<bool, 2> hasStagedMp4Chapters_{{false, false}};
+    std::array<NativeMp4ChapterListRecord, 2> stagedMp4Chapters_{};
     bool closed_;
     mutable bool oggPageCacheValid_ = false;
     mutable std::vector<NativeOggPageRecord> oggPageCache_;

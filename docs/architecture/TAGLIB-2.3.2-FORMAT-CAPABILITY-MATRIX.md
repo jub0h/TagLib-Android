@@ -84,17 +84,18 @@ The current public Kotlin surface exposes:
 - ID3v1 and ID3v2 details, ordered frame snapshots, generic frame mutation, and explicit ID3v2 versioned saving.
 - Typed MP4 item snapshots, ItemFactory handler lookup, create/replace/remove, and raw opaque payload transport.
 - Ordered MP4 `covr` cover-art snapshots, complete replacement, append, indexed replacement/removal, and explicit removal using the native `MP4::CoverArt::Format` values.
+- Independent Nero and QuickTime chapter snapshots, selected-system replacement/removal, and derived chapter durations.
 - Save and publication operations through the session API.
 
-Typed operations for APE items, ASF attributes, FLAC metadata blocks, MP4 atom traversal/chapters, RIFF chunks, DSDIFF chunks, Matroska tags/chapters/attachments, and tracker patterns/instruments/samples remain outside the current binding.
+Typed operations for APE items, ASF attributes, FLAC metadata blocks, MP4 atom traversal, RIFF chunks, DSDIFF chunks, Matroska tags/chapters/attachments, and tracker patterns/instruments/samples remain outside the current binding.
 
 The binding transports two independently calculated capability sets:
 
-- `formatCapabilities()` reports operations supported by an admitted format through the current public API. It includes common reads, multi-value property transport, common writes where supported, normalized artwork reads, embedded-picture operations for formats with verified mutation adapters, and the MP4-specific item operations for MP4.
-- `sessionCapabilities()` reports operations enabled by the opened session. MP4 item and embedded-picture reads are available in either read-only or writable sessions; item mutations and embedded-picture writes are included only when the session has a writable tag and Working Copy.
+- `formatCapabilities()` reports operations supported by an admitted format through the current public API. It includes common reads, multi-value property transport, common writes where supported, normalized artwork reads, embedded-picture operations for formats with verified mutation adapters, and MP4-specific item and chapter operations for MP4.
+- `sessionCapabilities()` reports operations enabled by the opened session. MP4 item, chapter, and embedded-picture reads are available in either read-only or writable sessions; item/chapter mutations and embedded-picture writes are included only when the session has a writable tag and Working Copy.
 - Kotlin exposes `capabilities` as the intersection of those sets, so a writable-session condition cannot make another format advertise MP4 operations and a format-level write capability cannot appear on a read-only session.
 
-The dedicated MP4 item API is advertised through `MP4_ITEMS_READ`, `MP4_ITEMS_CREATE`, `MP4_ITEMS_WRITE`, and `MP4_ITEMS_REMOVE`. The specialized `covr` cover-art API is implemented through the typed item transport and existing embedded-picture capabilities. Atom traversal, chapters, attachments, and advanced STEM interpretation remain future work.
+The dedicated MP4 item API is advertised through `MP4_ITEMS_READ`, `MP4_ITEMS_CREATE`, `MP4_ITEMS_WRITE`, and `MP4_ITEMS_REMOVE`. The specialized `covr` cover-art API is implemented through the typed item transport and existing embedded-picture capabilities. MP4 chapters use `CHAPTERS_READ`, `CHAPTERS_WRITE`, `CHAPTERS_CREATE`, and `CHAPTERS_REMOVE`; mutation identifiers are present only for writable sessions. Atom traversal, attachments, and advanced STEM interpretation remain future work.
 
 ### 3.3 Common save and preservation behavior
 
@@ -202,9 +203,9 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.6 MP4
 
 - **TagLib:** `MP4::File`, `MP4::Tag`, item/value types, atoms, cover art, stems, Nero chapters, and QuickTime chapters are implemented in the upstream source.
-- **Binding:** parser admission uses the project `Mp4ItemFactory`; common properties, common audio snapshot, generic artwork read/write, typed `MP4::Tag::itemMap()` snapshots, handler lookup, item create/replace/remove, dedicated ordered `covr` cover-art reads and mutations, and save are connected. The item map includes the standalone `stem` entry when present. `MP4::Item` values are transported as typed Kotlin models for booleans, signed integers, integer pairs, unsigned bytes/integers, 64-bit integers, string lists, binary lists, cover-art lists, raw STEM bytes, and opaque unknown payloads. `Mp4CoverArt` exposes the native format enum, image bytes, and a conventional MIME type derived from recognized enum values; MIME is not separately stored by `MP4::CoverArt` and is null for `Unknown`.
+- **Binding:** parser admission uses the project `Mp4ItemFactory`; common properties, common audio snapshot, generic artwork read/write, typed `MP4::Tag::itemMap()` snapshots, handler lookup, item create/replace/remove, dedicated ordered `covr` cover-art reads and mutations, independent Nero and QuickTime chapter snapshots/replacement/removal, and save are connected. Chapter systems are selected explicitly and are never merged or assigned an implicit precedence. `Mp4Chapter.durationMillis` is derived from the next start time or the movie duration when reliable; it is not stored independently and is ignored on writes. The item map includes the standalone `stem` entry when present. `MP4::Item` values are transported as typed Kotlin models for booleans, signed integers, integer pairs, unsigned bytes/integers, 64-bit integers, string lists, binary lists, cover-art lists, raw STEM bytes, and opaque unknown payloads. `Mp4CoverArt` exposes the native format enum, image bytes, and a conventional MIME type derived from recognized enum values; MIME is not separately stored by `MP4::CoverArt` and is null for `Unknown`.
 - **Unknown-item behavior:** unrecognized four-character `ilst` keys and items that TagLib cannot parse are stored as opaque raw item payloads and rendered back through the custom factory. Malformed free-form items, and parsed free-form names that cannot be represented by TagLib’s three-part colon-delimited key convention, receive a synthetic opaque key based on their atom offset while retaining their original atom payload. TagLib normalizes the `gnre` atom to its canonical `©gen` item-map key; the wrapper preserves that behavior so the generic `GENRE` property remains available. TagLib's `ItemMap` is keyed by item name, so duplicate occurrences with the same key are collapsed and cannot be guaranteed to survive as duplicates. Opaque preservation applies to `ilst` items only; other custom atoms outside `ilst` require the atom API planned for 4.11.4.
-- **Not exposed:** direct atom traversal/editing, Nero/QuickTime chapter read/write, and structured STEM interpretation. The dedicated cover-art API does not add metadata absent from `MP4::CoverArt`: description, picture category, and dimensions are not stored in `covr`.
+- **Not exposed:** direct atom traversal/editing and structured STEM interpretation. Nero chapters are bounded to 255 entries and 255 UTF-8 bytes per title; QuickTime titles are bounded by the 16-bit sample text length, and QuickTime writes require a readable audio track and movie duration. Malformed chapter storage is reported separately from absent storage, and mutation fails closed when the relevant atom/track or offset tables cannot be located safely. The dedicated cover-art API does not add metadata absent from `MP4::CoverArt`: description, picture category, and dimensions are not stored in `covr`.
 
 ### 6.7 APE
 
@@ -319,7 +320,7 @@ The following TagLib API families are present in the 2.3.2 source but do not hav
 - APE item structures and ASF attribute structures.
 - FLAC metadata blocks, typed picture mutation, BEXT and iXML access.
 - Ogg page/packet structures and complete Xiph comment operations.
-- MP4 atom APIs, Nero/QuickTime chapters, and structured STEM access.
+- MP4 atom APIs and structured STEM access.
 - RIFF chunk traversal and WAV BEXT/iXML operations.
 - DSDIFF DIIN and chunk structures.
 - Matroska tags, chapters, attachments, and EBML elements.
@@ -343,7 +344,7 @@ The binding can report unsupported property identifiers and remove selected entr
 | Extend and refine the capability registry as typed operations are added | 4.18.1 |
 | Add typed format-specific JNI/Kotlin operations and detached DTOs | 4.6.4 and format phases 4.9–4.17 |
 | Add artwork write and format-specific artwork adapters | 4.8 |
-| Add typed chapter and attachment operations | 4.11.3, 4.15.2, 4.16.3–4.16.4 |
+| Add typed chapter and attachment operations for Matroska and DSDIFF | 4.15.2, 4.16.3–4.16.4 |
 | Add regression fixtures for every admitted format and every operation | 4.19 |
 
 ## 9. Evidence and audit references
