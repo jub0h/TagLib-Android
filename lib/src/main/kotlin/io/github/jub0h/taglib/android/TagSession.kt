@@ -315,6 +315,16 @@ class TagSession internal constructor(
     val apeTagInfo: ApeTagInfo?
         get() = withNativeSession(NativeSessionAdapter::apeTagInfo)
 
+    /** Returns original APE and ID3v1 tag presence for Monkey's Audio files, or null for other formats. */
+    @get:Throws(TagLibException::class)
+    val apeFileInfo: ApeFileInfo?
+        get() = withNativeSession(NativeSessionAdapter::apeFileInfo)
+
+    /** Returns Monkey's Audio-specific technical properties, or null for other formats. */
+    @get:Throws(TagLibException::class)
+    val apeAudioProperties: ApeAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::apeAudioProperties)
+
     /** Creates or replaces one APE item in the Working Copy. */
     @Throws(TagLibException::class)
     fun setApeItem(item: ApeItem) {

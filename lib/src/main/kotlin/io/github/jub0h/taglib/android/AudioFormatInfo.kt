@@ -97,7 +97,11 @@ enum class AudioCapability {
     RAW_METADATA_WRITE,
     RAW_METADATA_REMOVE,
     RAW_METADATA_PRESERVATION,
-    MP4_ATOMS_READ
+    MP4_ATOMS_READ,
+
+    // Monkey's Audio parser-specific source tag and technical-property snapshots.
+    APE_FILE_INFO_READ,
+    APE_AUDIO_PROPERTIES_READ
 }
 
 /**

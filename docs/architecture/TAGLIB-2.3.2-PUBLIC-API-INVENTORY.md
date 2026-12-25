@@ -1,7 +1,7 @@
 # TagLib 2.3.2 Public API Inventory
 
 > Phase 4.6.1 — source-level inventory and Android exposure decisions.
-> The upstream API inventory was originally audited against TagLib 2.3.2. The current binding coverage is updated through the TagLib-Android baseline at commit `06ba2b1` (phase 4.11.5 implementation baseline), with TagLib pinned to upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f`.
+> The upstream API inventory was originally audited against TagLib 2.3.2. This revision starts from TagLib-Android baseline `0520ed6` (phase 4.12.1 completed) and records binding coverage through phase 4.12.2, with TagLib pinned to upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f`.
 
 ## 1. Purpose and audit boundary
 
@@ -808,7 +808,7 @@ The following sections enumerate the public class/struct declarations and public
 
 ### `mpeg/mpegfile.h`
 
-**`File` — `WRAPPER`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
+**`File` — `WRAPPER`.** Phase 4.12.2 exposes source APE/ID3v1 presence and the detached `Properties` values for Monkey's Audio sessions; common properties, selective tag creation/removal, and save continue through existing session operations. Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
 
 - `File(FileName file, bool readProperties = true, Properties::ReadStyle readStyle = Properties::Average, ID3v2::FrameFactory *frameFactory = nullptr);`
 - `TAGLIB_DEPRECATED File(FileName file, ID3v2::FrameFactory *frameFactory, bool readProperties = true, Properties::ReadStyle readStyle = Properties::Average);`
@@ -841,7 +841,7 @@ The following sections enumerate the public class/struct declarations and public
 
 ### `mpeg/mpegproperties.h`
 
-**`Properties` — `WRAPPER`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
+**`Properties` — `WRAPPER`.** Phase 4.12.2 exposes all seven measurements through `ApeAudioProperties`, normalizes invalid negative signed measurements to zero, and widens `sampleFrames()` from unsigned 32-bit to Kotlin `Long`. Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
 
 - `Properties(File *file, ReadStyle style = Average);`
 - `~Properties() override;`
@@ -3300,9 +3300,9 @@ For each symbol, the evidence should be read in this order: (1) public declarati
 
 ### 6.1 Current public Kotlin surface
 
-The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` and `ArtworkFormatDetails` models, plus common picture mutation methods), the ID3v1-specific `Id3v1TagInfo` and `Id3v1Genres` models/utilities, `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets (including per-artwork MIME and description ceilings), exceptions and `PublishMode`. It provides a generic metadata contract, completed ID3v1 and ID3v2 operations, and typed APE/MP4 item surfaces; it does not expose typed objects for every TagLib format class.
+The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` and `ArtworkFormatDetails` models, plus common picture mutation methods), ID3v1-specific `Id3v1TagInfo` and `Id3v1Genres`, Monkey's Audio `ApeFileInfo` and `ApeAudioProperties`, `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets (including per-artwork MIME and description ceilings), exceptions and `PublishMode`. It provides a generic metadata contract, completed ID3v1 and ID3v2 operations, typed APE/MP4 item surfaces, and Monkey's Audio file/property snapshots; it does not expose typed objects for every TagLib format class.
 
-Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `ArtworkFormatDetails.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `ApeItem.kt`, `ApeItemValue.kt`, `ApeTagInfo.kt`, `Id3v1TagInfo.kt`, `Id3v1Genres.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
+Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `ArtworkFormatDetails.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `ApeItem.kt`, `ApeItemValue.kt`, `ApeTagInfo.kt`, `ApeFileInfo.kt`, `ApeAudioProperties.kt`, `Id3v1TagInfo.kt`, `Id3v1Genres.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
 
 `TagSession.artworkFormatDetails()` returns the immutable `ArtworkFormatDetails`
 for the active native storage representation, including represented metadata
@@ -3327,6 +3327,8 @@ payload validation result.
 - `nativeGetApeItems`
 - `nativeGetApeItem`
 - `nativeGetApeTagInfo`
+- `nativeGetApeFileInfo`
+- `nativeGetApeAudioProperties`
 - `nativeSetApeItem`
 - `nativeRemoveApeItem`
 - `nativeGetIoMetrics`
@@ -3345,7 +3347,7 @@ payload validation result.
 - `nativePublishContentUri`
 - `nativeClose`
 
-The bridge currently transports session open/close, common and format-specific audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, APE item and footer operations, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. Typed JNI operations are also present for ID3v2 frames, MP4 items, MP4 Nero/QuickTime chapters, bounded MP4 atom snapshots and leaf-payload reads (`nativeGetMp4Atoms`, `nativeGetMp4AtomPayload`), MP4-specific audio properties (`nativeGetMp4AudioProperties`), live MP4 tag presence (`nativeHasMp4Tag`), and selected FLAC metadata operations. APE item/footer DTO transport is available for MPEG, APE, MPC, and WavPack. Typed JNI operations remain unavailable for ASF attributes, RIFF chunks, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
+The bridge currently transports session open/close, common and format-specific audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, APE item/footer and Monkey's Audio file/property operations, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. Typed JNI operations are also present for ID3v2 frames, MP4 items, MP4 Nero/QuickTime chapters, bounded MP4 atom snapshots and leaf-payload reads (`nativeGetMp4Atoms`, `nativeGetMp4AtomPayload`), MP4-specific audio properties (`nativeGetMp4AudioProperties`), live MP4 tag presence (`nativeHasMp4Tag`), and selected FLAC metadata operations. APE item/footer DTO transport is available for MPEG, APE, MPC, and WavPack. Typed JNI operations remain unavailable for ASF attributes, RIFF chunks, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
 
 ### 6.3 Existing upstream symbols used by the native bridge
 
@@ -3353,6 +3355,7 @@ The bridge currently transports session open/close, common and format-specific a
 - `TagLib::AudioProperties` common duration/bitrate/sample-rate/channel interface.
 - `TagLib::PropertyMap`, `String`, `StringList`, `Variant`, `ByteVector` and `List<VariantMap>` for detached common metadata and normalized complex properties.
 - `APE::Tag::itemListMap()`, `setItem()`, `removeItem()`, `footer()`, `checkKey()`, and `APE::Item` typed accessors for values, raw non-text data, item types, and read-only flags.
+- `APE::File::hasAPETag()`, `hasID3v1Tag()`, `APETag()`, `ID3v1Tag()`, `setProperties()`, `strip()`, `save()`, and `APE::Properties` measurements for Monkey's Audio-only format-specific snapshots.
 - `ID3v1::Tag::genreNumber()`, `setGenreNumber()`, `track()`, `genreList()`, and the default Latin-1 representation for the typed ID3v1 details and raw genre operations.
 - Concrete `File` parser classes for the 16 admitted formats in Section 5.1.
 - Selected `dynamic_cast` checks for MPEG, FLAC, APE, WAV, AIFF, DSF, TrueAudio, WavPack and MPC in format/capability reporting.

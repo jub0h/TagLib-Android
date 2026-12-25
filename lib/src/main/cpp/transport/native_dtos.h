@@ -132,6 +132,21 @@ struct NativeMp4AudioPropertiesRecord {
     std::string codecId;
 };
 
+struct NativeApeFileInfoRecord {
+    bool hasApeTag = false;
+    bool hasID3v1Tag = false;
+};
+
+struct NativeApeAudioPropertiesRecord {
+    jint version = 0;
+    jint bitsPerSample = 0;
+    jlong sampleFrames = 0;
+    jlong durationMillis = 0;
+    jint bitrateKbps = 0;
+    jint sampleRateHz = 0;
+    jint channels = 0;
+};
+
 struct NativeMp4CoverArtRecord {
     int format = 0;
     std::vector<uint8_t> data;

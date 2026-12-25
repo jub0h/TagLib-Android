@@ -82,3 +82,12 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeApeTagInfo {
     *;
 }
+
+# Preserve the Monkey's Audio file-info and technical-properties DTOs accessed by JNI.
+-keep class io.github.jub0h.taglib.android.internal.NativeApeFileInfo {
+    *;
+}
+
+-keep class io.github.jub0h.taglib.android.internal.NativeApeAudioProperties {
+    *;
+}

@@ -87,6 +87,7 @@ add_library(
         operations/write_operations.cpp
         operations/publish_operations.cpp
         operations/ape_item_operations.cpp
+        operations/ape_file_operations.cpp
         operations/mp4_item_operations.cpp
         operations/mp4_chapter_operations.cpp
         operations/mp4_atom_operations.cpp
@@ -115,6 +116,7 @@ add_library(
         jni/publish_jni.cpp
         jni/flac_picture_jni.cpp
         jni/ape_items_jni.cpp
+        jni/ape_file_jni.cpp
         jni/mp4_items_jni.cpp
         jni/mp4_chapters_jni.cpp
         jni/mp4_atoms_jni.cpp

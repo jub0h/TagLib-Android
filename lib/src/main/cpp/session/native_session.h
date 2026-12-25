@@ -105,6 +105,10 @@ public:
 
     bool mp4AudioProperties(NativeMp4AudioPropertiesRecord *result);
 
+    bool apeFileInfo(NativeApeFileInfoRecord *result);
+
+    bool apeAudioProperties(NativeApeAudioPropertiesRecord *result);
+
     bool hasMp4Tag();
 
     void validateMp4TagStrip();

@@ -19,6 +19,8 @@ import io.github.jub0h.taglib.android.MpegVbrHeader
 import io.github.jub0h.taglib.android.XiphCommentInfo
 import io.github.jub0h.taglib.android.AudioTagType
 import io.github.jub0h.taglib.android.Id3v1Genres
+import io.github.jub0h.taglib.android.ApeAudioProperties
+import io.github.jub0h.taglib.android.ApeFileInfo
 import io.github.jub0h.taglib.android.ApeItem
 import io.github.jub0h.taglib.android.ApeItemValue
 import io.github.jub0h.taglib.android.ApeTagInfo
@@ -156,6 +158,29 @@ internal object NativeSessionAdapter {
 
     fun hasMp4Tag(handle: Long): Boolean = translate {
         NativeBridge.nativeHasMp4Tag(handle)
+    }
+
+    fun apeFileInfo(handle: Long): ApeFileInfo? = translate {
+        NativeBridge.nativeGetApeFileInfo(handle)?.let { native ->
+            ApeFileInfo(
+                hasApeTag = native.hasApeTag,
+                hasID3v1Tag = native.hasID3v1Tag
+            )
+        }
+    }
+
+    fun apeAudioProperties(handle: Long): ApeAudioProperties? = translate {
+        NativeBridge.nativeGetApeAudioProperties(handle)?.let { native ->
+            ApeAudioProperties(
+                version = native.version,
+                bitsPerSample = native.bitsPerSample,
+                sampleFrames = native.sampleFrames,
+                durationMillis = native.durationMillis,
+                bitrateKbps = native.bitrateKbps,
+                sampleRateHz = native.sampleRateHz,
+                channels = native.channels
+            )
+        }
     }
 
     fun decodeFlacPicture(payload: ByteArray): FlacMetadataBlock.Picture = translate {

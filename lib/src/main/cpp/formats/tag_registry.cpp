@@ -39,6 +39,10 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
             if (supportsApeItems(format_)) {
                 result.emplace_back("APE_ITEMS_READ");
             }
+            if (format_ == Format::APE) {
+                result.emplace_back("APE_FILE_INFO_READ");
+                result.emplace_back("APE_AUDIO_PROPERTIES_READ");
+            }
             if (format_ == Format::MP4) {
                 result.emplace_back("MP4_ITEMS_READ");
                 result.emplace_back("CHAPTERS_READ");
@@ -107,6 +111,10 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
     };
     if (supportsApeItems(format_)) {
         result.emplace_back("APE_ITEMS_READ");
+    }
+    if (format_ == Format::APE) {
+        result.emplace_back("APE_FILE_INFO_READ");
+        result.emplace_back("APE_AUDIO_PROPERTIES_READ");
     }
     if (format_ == Format::MP4) {
         result.emplace_back("MP4_ITEMS_READ");
