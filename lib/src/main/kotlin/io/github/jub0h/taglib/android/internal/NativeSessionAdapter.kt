@@ -538,7 +538,7 @@ internal object NativeSessionAdapter {
         val titles = Array(chapters.size) { chapters[it].title }
         val starts = LongArray(chapters.size) { chapters[it].startTimeMillis }
         translate { NativeBridge.nativeSetMp4Chapters(handle, system.ordinal, titles, starts) }
-        true
+        return true
     }
 
     fun removeMp4Chapters(handle: Long, system: Mp4ChapterSystem): Boolean {
