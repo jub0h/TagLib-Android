@@ -31,6 +31,7 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
             if (format_ == Format::MP4) {
                 result.emplace_back("MP4_ITEMS_READ");
                 result.emplace_back("CHAPTERS_READ");
+                result.emplace_back("MP4_ATOMS_READ");
             }
             break;
     }
@@ -89,6 +90,7 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
     if (format_ == Format::MP4) {
         result.emplace_back("MP4_ITEMS_READ");
         result.emplace_back("CHAPTERS_READ");
+        result.emplace_back("MP4_ATOMS_READ");
     }
     if (hasWritableTagSession()) {
         result.emplace_back("COMMON_TAG_WRITE");

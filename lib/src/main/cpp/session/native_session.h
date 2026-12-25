@@ -133,7 +133,7 @@ public:
 
     bool isWriteFailed() const;
 
-    void ensureWritable(const char *operation) const;
+    void ensureWritable(const char *operation, bool invalidateAtomSnapshot = true) const;
 
     uint64_t maxMetadataBytes() const;
     uint64_t maxTextFieldBytes() const;
@@ -234,6 +234,10 @@ public:
 
     void removeMp4Chapters(jint system);
 
+    std::vector<NativeMp4AtomRecord> mp4Atoms();
+
+    std::vector<uint8_t> mp4AtomPayload(uint64_t snapshotGeneration, jint snapshotIndex);
+
     std::vector<NativeId3v2FrameRecord> id3v2Frames();
 
     void addId3v2Frame(const TagLib::ByteVector &data);
@@ -307,6 +311,8 @@ private:
 
     static uint64_t saturatedMetricSum(uint64_t left, uint64_t right);
 
+    void invalidateMp4AtomSnapshot() const;
+
     std::mutex mutex_;
     // The parser borrows the stream; the source descriptor remains separate
     // and read-only for source identity checks.
@@ -339,6 +345,10 @@ private:
     bool writeFailed_;
     std::array<bool, 2> hasStagedMp4Chapters_{{false, false}};
     std::array<NativeMp4ChapterListRecord, 2> stagedMp4Chapters_{};
+    mutable uint64_t mp4AtomSnapshotGeneration_ = 1U;
+    mutable bool mp4AtomSnapshotValid_ = false;
+    mutable bool mp4AtomChangesPending_ = false;
+    mutable std::vector<NativeMp4AtomRecord> mp4AtomSnapshot_;
     bool closed_;
     mutable bool oggPageCacheValid_ = false;
     mutable std::vector<NativeOggPageRecord> oggPageCache_;

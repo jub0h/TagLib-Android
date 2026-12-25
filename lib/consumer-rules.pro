@@ -63,3 +63,8 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeMp4ChapterList {
     *;
 }
+
+# Preserve the JNI MP4 atom snapshot DTO constructor and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeMp4Atom {
+    *;
+}

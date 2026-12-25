@@ -35,6 +35,7 @@ class TagSession internal constructor(
 ) : Closeable, AudioTag {
 
     private val lock = Any()
+    private val mp4AtomSnapshotOwner = Any()
     private val resourceLimits = options.resourceLimits
     private var closed = false
     private val nativeHandle: Long
@@ -264,6 +265,26 @@ class TagSession internal constructor(
     @Throws(TagLibException::class)
     fun removeMp4Chapters(system: Mp4ChapterSystem): Boolean = withNativeSession { handle ->
         NativeSessionAdapter.removeMp4Chapters(handle, system)
+    }
+
+    /**
+     * Returns a bounded, detached preorder snapshot of the MP4 atom hierarchy.
+     * Paths are snapshot-relative and become stale after a Working Copy
+     * mutation. Atom payload bytes are read separately through [mp4AtomPayload].
+     */
+    @Throws(TagLibException::class)
+    fun mp4Atoms(): List<Mp4Atom> = withNativeSession { handle ->
+        NativeSessionAdapter.mp4Atoms(handle, resourceLimits, mp4AtomSnapshotOwner)
+    }
+
+    /**
+     * Reads the payload of a non-container MP4 atom from the latest atom
+     * snapshot. Containers and `mdat` are rejected, and the payload is bounded
+     * by maxMetadataBytes. The returned byte array is detached from the source.
+     */
+    @Throws(TagLibException::class)
+    fun mp4AtomPayload(atom: Mp4Atom): ByteArray = withNativeSession { handle ->
+        NativeSessionAdapter.mp4AtomPayload(handle, atom, resourceLimits, mp4AtomSnapshotOwner)
     }
 
     /**

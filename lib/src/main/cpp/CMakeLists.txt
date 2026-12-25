@@ -88,9 +88,11 @@ add_library(
         operations/publish_operations.cpp
         operations/mp4_item_operations.cpp
         operations/mp4_chapter_operations.cpp
+        operations/mp4_atom_operations.cpp
         formats/mp4/mp4_item_factory.cpp
         formats/mp4/mp4_items.cpp
         formats/mp4/mp4_chapters.cpp
+        formats/mp4/mp4_atoms.cpp
         formats/id3/id3v1.cpp
         formats/id3/id3v2_tag.cpp
         formats/id3/id3v2_frames.cpp
@@ -111,6 +113,7 @@ add_library(
         jni/flac_picture_jni.cpp
         jni/mp4_items_jni.cpp
         jni/mp4_chapters_jni.cpp
+        jni/mp4_atoms_jni.cpp
 )
 
 # TagLib headers include sibling headers by short names (for example

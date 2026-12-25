@@ -9,7 +9,7 @@ This phase exposes the two chapter representations supported by the pinned TagLi
 
 The representations are independent. Every read, replacement, and removal selects `Mp4ChapterSystem.NERO` or `Mp4ChapterSystem.QUICKTIME`. The wrapper never merges both lists or silently chooses one as authoritative.
 
-General MP4 atom-tree inspection/editing remains phase 4.11.4. Advanced MP4 technical properties and structured STEM interpretation remain phase 4.11.5.
+Bounded, read-only MP4 atom-tree inspection is provided by phase 4.11.4; arbitrary atom editing is not part of that phase. Advanced MP4 technical properties and structured STEM interpretation remain phase 4.11.5.
 
 ## Public model and operations
 
@@ -109,4 +109,4 @@ MP4 advertises `CHAPTERS_READ` at the format and session levels. Writable MP4 se
 - Chapter duration is derived and cannot be set independently.
 - QuickTime writes cannot be performed when the movie duration or audio track is unavailable or outside the supported TagLib representation.
 - Malformed QuickTime structures can only be replaced/removed when the relevant track/reference and offset tables can be safely located.
-- The phase does not expose raw MP4 atoms, arbitrary track creation, edit lists, chapter-track sample editing, attachments, or structured STEM values.
+- This phase does not expose atom snapshots, arbitrary track creation, edit lists, chapter-track sample editing, attachments, or structured STEM values. Phase 4.11.4 later adds bounded read-only atom inspection, not generic atom mutation.

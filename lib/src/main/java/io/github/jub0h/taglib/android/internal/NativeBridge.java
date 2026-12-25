@@ -187,6 +187,13 @@ final class NativeBridge {
     static native void nativeRemoveMp4Item(long handle, String key)
             throws NativeTagLibException;
 
+    static native NativeMp4Atom[] nativeGetMp4Atoms(long handle)
+            throws NativeTagLibException;
+
+    static native byte[] nativeGetMp4AtomPayload(
+            long handle, long snapshotGeneration, int snapshotIndex
+    ) throws NativeTagLibException;
+
     static native NativeMp4ChapterList nativeGetMp4Chapters(long handle, int system)
             throws NativeTagLibException;
 

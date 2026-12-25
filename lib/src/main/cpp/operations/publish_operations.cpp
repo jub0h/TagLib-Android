@@ -8,7 +8,7 @@ jint NativeSession::publishLocal(
         const std::string &temporaryName,
         const std::shared_ptr<std::mutex> &resourceMutex
 ) {
-    ensureWritable("publish");
+    ensureWritable("publish", false);
     if (!saved_) {
         throw NativeFailure(kInvalidArgument, "publish",
                 "The working copy must be saved and validated before publication.");
@@ -204,7 +204,7 @@ jint NativeSession::publishLocal(
 }
 
 jint NativeSession::publishContentUri(int destinationDescriptor) {
-    ensureWritable("publishContentUri");
+    ensureWritable("publishContentUri", false);
     if (!saved_) {
         throw NativeFailure(kInvalidArgument, "publishContentUri",
                 "The working copy must be saved and validated before publication.");

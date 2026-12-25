@@ -81,7 +81,8 @@ continues to mean removal.
 
 The `MP4::ItemMap` still stores one entry per key. Repeated `covr` atoms with
 the same key cannot be guaranteed to survive TagLib parsing and saving. Other
-custom atoms outside `ilst` remain part of phase 4.11.4.
+custom atoms outside `ilst` can be inspected through phase 4.11.4, but that
+phase does not add generic custom-atom mutation.
 
 ## Resource limits
 
@@ -110,7 +111,8 @@ contract, so write operations are not advertised on read-only sessions.
 ## Boundaries
 
 - Phase 4.11.3 now provides the Nero and QuickTime chapter APIs.
-- Phase 4.11.4 remains responsible for general MP4 atom-tree inspection,
-  editing, and custom atoms outside `ilst`.
+- Phase 4.11.4 provides bounded, read-only MP4 atom-tree inspection and
+  selected leaf-payload reads. It does not provide generic atom editing or
+  custom-atom mutation outside the specialized APIs.
 - Phase 4.11.5 remains responsible for MP4 technical properties and structured
   STEM interpretation.

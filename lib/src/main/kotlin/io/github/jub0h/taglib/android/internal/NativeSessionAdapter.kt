@@ -22,6 +22,7 @@ import io.github.jub0h.taglib.android.Id3v1Genres
 import io.github.jub0h.taglib.android.Id3v2TagInfo
 import io.github.jub0h.taglib.android.Id3v2FrameInfo
 import io.github.jub0h.taglib.android.Id3v2WriteVersion
+import io.github.jub0h.taglib.android.Mp4Atom
 import io.github.jub0h.taglib.android.Mp4Item
 import io.github.jub0h.taglib.android.Mp4ItemValue
 import io.github.jub0h.taglib.android.Mp4ItemHandler
@@ -601,6 +602,83 @@ internal object NativeSessionAdapter {
             totalBytes += addition
             previousStart = chapter.startTimeMillis
         }
+    }
+
+    fun mp4Atoms(
+        handle: Long,
+        limits: ResourceLimits,
+        snapshotOwner: Any
+    ): List<Mp4Atom> = translate {
+        val nativeAtoms = NativeBridge.nativeGetMp4Atoms(handle)
+        val maximumCount = minOf(
+            limits.maxTextFields,
+            limits.containerLimits.maxTotalContainerItems
+        )
+        require(nativeAtoms.size <= maximumCount) {
+            "The native MP4 atom snapshot exceeds the configured atom-count budget."
+        }
+        val atoms = nativeAtoms.mapIndexed { index, native ->
+            val path = native.path.toList()
+            require(native.snapshotGeneration > 0L && native.snapshotIndex == index) {
+                "The native MP4 atom snapshot contains an invalid reference token."
+            }
+            require(path.isNotEmpty() && path.all { it >= 0 }) {
+                "The native MP4 atom snapshot contains an invalid hierarchy path."
+            }
+            require(native.depth == path.size - 1
+                && native.depth <= limits.containerLimits.maxContainerDepth) {
+                "The native MP4 atom snapshot contains an invalid depth."
+            }
+            require(native.offsetBytes >= 0L && native.sizeBytes >= native.headerSizeBytes.toLong()
+                && native.sizeBytes <= Long.MAX_VALUE - native.offsetBytes
+                && native.headerSizeBytes >= 8
+                && native.payloadSizeBytes == native.sizeBytes - native.headerSizeBytes) {
+                "The native MP4 atom snapshot contains invalid sizes or offsets."
+            }
+            Mp4Atom(
+                path = path,
+                type = native.type,
+                offsetBytes = native.offsetBytes,
+                sizeBytes = native.sizeBytes,
+                headerSizeBytes = native.headerSizeBytes,
+                payloadSizeBytes = native.payloadSizeBytes,
+                depth = native.depth,
+                isContainer = native.container,
+                usesExtendedSize = native.extendedSize,
+                userTypeHex = native.userTypeHex,
+                snapshotGeneration = native.snapshotGeneration,
+                snapshotIndex = native.snapshotIndex,
+                snapshotOwner = snapshotOwner
+            )
+        }
+        Collections.unmodifiableList(atoms)
+    }
+
+    fun mp4AtomPayload(
+        handle: Long,
+        atom: Mp4Atom,
+        limits: ResourceLimits,
+        snapshotOwner: Any
+    ): ByteArray = translate {
+        require(atom.snapshotOwner === snapshotOwner) {
+            "The MP4 atom belongs to a different TagSession."
+        }
+        require(!atom.isContainer && atom.type != "mdat") {
+            "MP4 container atoms and mdat do not expose payload reads."
+        }
+        require(atom.payloadSizeBytes <= limits.maxMetadataBytes
+            && atom.payloadSizeBytes <= Int.MAX_VALUE.toLong()) {
+            "The MP4 atom payload exceeds maxMetadataBytes or the byte-array limit."
+        }
+        val payload = NativeBridge.nativeGetMp4AtomPayload(
+            handle,
+            atom.snapshotGeneration,
+            atom.snapshotIndex
+        )
+        require(payload.size.toLong() == atom.payloadSizeBytes) {
+            "The native MP4 atom payload size does not match its snapshot."
+        }
+        payload.clone()
     }
 
     fun mp4Items(handle: Long): List<Mp4Item> = translate {

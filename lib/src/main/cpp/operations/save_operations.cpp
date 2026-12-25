@@ -279,6 +279,9 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
         stream_ = std::move(validationStream);
         file_ = std::move(validationFile);
         saved_ = true;
+        mp4AtomChangesPending_ = false;
+        mp4AtomSnapshotValid_ = false;
+        mp4AtomSnapshot_.clear();
     } catch (...) {
         writeFailed_ = true;
         throw;

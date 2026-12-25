@@ -138,6 +138,21 @@ struct NativeMp4ChapterListRecord {
     std::vector<NativeMp4ChapterRecord> chapters;
 };
 
+struct NativeMp4AtomRecord {
+    uint64_t snapshotGeneration = 0U;
+    jint snapshotIndex = -1;
+    std::vector<jint> path;
+    std::string type;
+    uint64_t offsetBytes = 0U;
+    uint64_t sizeBytes = 0U;
+    jint headerSizeBytes = 0;
+    uint64_t payloadSizeBytes = 0U;
+    jint depth = 0;
+    bool isContainer = false;
+    bool usesExtendedSize = false;
+    std::string userTypeHex;
+};
+
 struct NativeMp4ItemRecord {
     std::string key;
     int typeCode = 0;

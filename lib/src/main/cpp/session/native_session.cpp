@@ -215,7 +215,7 @@ bool NativeSession::isWriteFailed() const {
 }
 
 
-void NativeSession::ensureWritable(const char *operation) const {
+void NativeSession::ensureWritable(const char *operation, bool invalidateAtomSnapshot) const {
     ensureOpen(operation);
     oggPageCacheValid_ = false;
     oggPageCache_.clear();
@@ -240,6 +240,21 @@ void NativeSession::ensureWritable(const char *operation) const {
                 operation,
                 "The Shorten format does not support metadata mutation in TagLib 2.3.2."
         );
+    }
+    if (invalidateAtomSnapshot && format_ == Format::MP4) {
+        invalidateMp4AtomSnapshot();
+    }
+}
+
+
+void NativeSession::invalidateMp4AtomSnapshot() const {
+    mp4AtomSnapshotValid_ = false;
+    mp4AtomChangesPending_ = true;
+    mp4AtomSnapshot_.clear();
+    if (mp4AtomSnapshotGeneration_ == std::numeric_limits<uint64_t>::max()) {
+        mp4AtomSnapshotGeneration_ = 1U;
+    } else {
+        ++mp4AtomSnapshotGeneration_;
     }
 }
 
