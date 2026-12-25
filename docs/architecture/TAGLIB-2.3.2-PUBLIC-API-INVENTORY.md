@@ -1,7 +1,7 @@
 # TagLib 2.3.2 Public API Inventory
 
 > Phase 4.6.1 — source-level inventory and Android exposure decisions.
-> Audited against the TagLib `v2.3.2` source archive and the TagLib-Android repository snapshot at commit `8584026` (phase 4.5.7-C).
+> The upstream API inventory was originally audited against TagLib 2.3.2. The current binding coverage is updated through the TagLib-Android baseline at commit `1cd8b9b` (phase 4.11.2 implementation baseline), with TagLib pinned to upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f`.
 
 ## 1. Purpose and audit boundary
 
@@ -3345,12 +3345,12 @@ The bridge currently transports session open/close, audio properties, format inf
 |---|---|---|
 | Common properties and multi-value maps | Implemented through `Tag`, `File` and `PropertyMap` | Generic read/write/remove-unsupported wrapper implemented |
 | Common audio properties | Implemented through `AudioProperties` and per-format `Properties` | Detached common snapshot implemented (duration, bitrate, sample rate, channels) |
-| Artwork | Multiple typed implementations plus normalized complex-property interface | Detached snapshots, format-level native representation details, and format-specific mutation dispatch for ID3v2 APIC plus the verified FLAC/Xiph/ASF/MP4 handlers; metadata limitations are reported by `ArtworkFormatDetails` |
+| Artwork | Multiple typed implementations plus normalized complex-property interface | Detached common snapshots, format-level representation details, and format-specific mutation dispatch for ID3v2 APIC plus verified FLAC/Xiph/ASF/MP4 handlers; MP4 additionally exposes `Mp4CoverArt` with native format and byte-preserving `covr` operations |
 | ID3v1 and ID3v2 | Public tag/frame APIs and source implementations | ID3v1 version/details, Latin-1-safe field writes, raw genre byte, canonical genre table, and selective strip are exposed for six admitted parser families; ID3v2 typed frame API remains unexposed |
 | APE items / ASF attributes | Public typed item/attribute APIs and source implementations | Not exposed as typed Kotlin API |
 | FLAC blocks / pictures | Public typed metadata-block and picture APIs | Generic artwork read/write through normalized PICTURE properties; no full typed metadata-block API |
 | Ogg/Xiph comments | Public Xiph comment APIs | Common properties; no complete typed comment API |
-| MP4 items, atoms, cover art, chapters | Public typed APIs and source implementations | Generic properties/artwork only; no typed items/atoms/chapters |
+| MP4 items, atoms, cover art, chapters | Public typed APIs and source implementations | Typed MP4 item snapshots/mutations and dedicated ordered `covr` cover-art reads/mutations; atom traversal, chapters, and structured STEM remain unexposed |
 | RIFF/WAV/AIFF structures | Public file/tag/properties APIs and RIFF support | Generic WAV/AIFF parser and common properties; no full chunk API |
 | DSF | Public file/properties API and source implementation | Parser admitted; common properties only |
 | DSDIFF | Public file/properties/DIIN tag API and source implementation | Not admitted |

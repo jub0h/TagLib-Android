@@ -60,7 +60,7 @@ data class ArtworkFormatDetails(
             AudioFormat.MP4 -> ArtworkFormatDetails(
                 ArtworkStorageFormat.MP4_COVR, "MP4::CoverArt / covr",
                 false, false, false, false, true, true, null, true,
-                "MP4 cover art stores image format and bytes; description, picture type and dimensions are not represented."
+                "MP4 covr stores a native image-format enum and bytes; MIME is derived for recognized formats and absent for Unknown. Description, picture type and dimensions are not represented."
             )
             AudioFormat.APE -> ArtworkFormatDetails(
                 ArtworkStorageFormat.APE_COVER_ART, "APE::Tag cover-art items",

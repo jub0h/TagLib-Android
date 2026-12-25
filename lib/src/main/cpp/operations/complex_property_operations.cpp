@@ -80,10 +80,37 @@ bool NativeSession::setComplexProperties(
     if (key.upper() == "PICTURE") {
         validateArtworkRecords(values, "setComplexProperties", true);
     }
+    TagLib::MP4::Tag *mp4Tag = nullptr;
+    if (format_ == Format::MP4 && key.upper() == "PICTURE") {
+        auto *mp4File = dynamic_cast<TagLib::MP4::File *>(file_.get());
+        mp4Tag = mp4File == nullptr ? nullptr : mp4File->tag();
+        if (mp4Tag == nullptr) {
+            throw NativeFailure(kInvalidFile, "setComplexProperties",
+                    "The MP4 parser did not expose an MP4 tag.");
+        }
+        const TagLib::MP4::ItemMap &items = mp4Tag->itemMap();
+        if (!values.isEmpty() && items.contains("covr")) {
+            const TagLib::MP4::Item existing = items.value("covr");
+            if (existing.type() != TagLib::MP4::Item::Type::CoverArtList
+                    || Mp4ItemFactory::isOpaque(existing)) {
+                verifyStream("setComplexProperties");
+                return false;
+            }
+        }
+    }
     saved_ = false;
     try {
         bool applied = false;
-        if (format_ == Format::MPEG && key.upper() == "PICTURE") {
+        if (format_ == Format::MP4 && key.upper() == "PICTURE") {
+            if (values.isEmpty()) {
+                // An empty common artwork collection is an explicit removal,
+                // including when the existing covr item is preserved opaquely.
+                mp4Tag->removeItem("covr");
+                applied = true;
+            } else {
+                applied = mp4Tag->setComplexProperties(key, values);
+            }
+        } else if (format_ == Format::MPEG && key.upper() == "PICTURE") {
             // Create or update only ID3v2; preserve ID3v1 and APE tags.
             auto *mpegFile = dynamic_cast<TagLib::MPEG::File *>(file_.get());
             TagLib::ID3v2::Tag *id3v2 = mpegFile == nullptr

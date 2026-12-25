@@ -281,6 +281,141 @@ class TagSession internal constructor(
     }
 
     /**
+     * Returns detached MP4 cover-art records in their original `covr` order.
+     * The MIME type is derived from TagLib's native image-format enum and is
+     * null for unknown formats. An uninterpretable `covr` item remains
+     * available through [mp4Item] as an opaque item and is not coerced here.
+     */
+    @Throws(TagLibException::class)
+    fun mp4CoverArt(): List<Mp4CoverArt> = withNativeSession { handle ->
+        val state = readMp4CoverArtState(handle)
+        val coverArts = state.coverArts ?: throw IllegalStateException(
+            "The MP4 covr item is preserved but cannot be interpreted as a CoverArtList. " +
+                "Inspect mp4Item(\"covr\") for its opaque payload."
+        )
+        Collections.unmodifiableList(coverArts)
+    }
+
+    /**
+     * Replaces the complete MP4 `covr` collection. Passing an empty list
+     * explicitly removes the item. Returns false rather than overwriting an
+     * existing `covr` item that TagLib preserved without a typed CoverArtList.
+     */
+    @Throws(TagLibException::class)
+    fun setMp4CoverArt(coverArts: List<Mp4CoverArt>): Boolean {
+        NativeSessionAdapter.validateMp4CoverArtInput(coverArts, resourceLimits)
+        val snapshot = coverArts.map { Mp4CoverArt(it.format, it.copyData()) }
+        return withNativeSession { handle ->
+            if (snapshot.isEmpty()) {
+                // Explicit clearing must not require reading a potentially opaque or over-budget item.
+                NativeSessionAdapter.removeMp4Item(handle, "covr", resourceLimits)
+                true
+            } else {
+                val state = readMp4CoverArtState(handle)
+                storeMp4CoverArt(handle, state.item, snapshot)
+            }
+        }
+    }
+
+    /** Adds one image to the end of the MP4 `covr` collection. Returns false when the current item is opaque. */
+    @Throws(TagLibException::class)
+    fun addMp4CoverArt(coverArt: Mp4CoverArt): Boolean {
+        NativeSessionAdapter.validateMp4CoverArtInput(listOf(coverArt), resourceLimits)
+        val snapshot = Mp4CoverArt(coverArt.format, coverArt.copyData())
+        return withNativeSession { handle ->
+            val state = readMp4CoverArtState(handle)
+            val current = state.coverArts ?: return@withNativeSession false
+            storeMp4CoverArt(handle, state.item, current + snapshot)
+        }
+    }
+
+    /** Replaces one image at its current MP4 `covr` index. Returns false when the current item is opaque. */
+    @Throws(TagLibException::class)
+    fun replaceMp4CoverArt(index: Int, coverArt: Mp4CoverArt): Boolean {
+        require(index >= 0) { "MP4 cover-art index must not be negative." }
+        NativeSessionAdapter.validateMp4CoverArtInput(listOf(coverArt), resourceLimits)
+        val snapshot = Mp4CoverArt(coverArt.format, coverArt.copyData())
+        return withNativeSession { handle ->
+            val state = readMp4CoverArtState(handle)
+            val current = state.coverArts ?: return@withNativeSession false
+            require(index < current.size) { "No MP4 cover-art image exists at index $index." }
+            val updated = current.toMutableList()
+            updated[index] = snapshot
+            storeMp4CoverArt(handle, state.item, updated)
+        }
+    }
+
+    /** Removes one image at its current MP4 `covr` index. Returns false when the current item is opaque. */
+    @Throws(TagLibException::class)
+    fun removeMp4CoverArt(index: Int): Boolean {
+        require(index >= 0) { "MP4 cover-art index must not be negative." }
+        return withNativeSession { handle ->
+            val state = readMp4CoverArtState(handle)
+            val current = state.coverArts ?: return@withNativeSession false
+            require(index < current.size) { "No MP4 cover-art image exists at index $index." }
+            val updated = current.toMutableList()
+            updated.removeAt(index)
+            storeMp4CoverArt(handle, state.item, updated)
+        }
+    }
+
+    /** Explicitly removes the complete MP4 `covr` item, including opaque data. */
+    @Throws(TagLibException::class)
+    fun removeAllMp4CoverArt(): Boolean = withNativeSession { handle ->
+        // Removal is explicit and does not need to deserialize the existing item.
+        NativeSessionAdapter.removeMp4Item(handle, "covr", resourceLimits)
+        true
+    }
+
+    private fun readMp4CoverArtState(handle: Long): Mp4CoverArtState {
+        val item = NativeSessionAdapter.mp4Item(handle, "covr", resourceLimits)
+        val coverArts = when (val value = item?.value) {
+            null -> emptyList()
+            is Mp4ItemValue.CoverArtListValue -> value.values.map { cover ->
+                Mp4CoverArt(cover.format, cover.copyData())
+            }
+            else -> null
+        }
+        return Mp4CoverArtState(item, coverArts)
+    }
+
+    private fun storeMp4CoverArt(
+        handle: Long,
+        currentItem: Mp4Item?,
+        coverArts: List<Mp4CoverArt>
+    ): Boolean {
+        if (coverArts.isEmpty()) {
+            if (currentItem != null) {
+                NativeSessionAdapter.removeMp4Item(handle, "covr", resourceLimits)
+            }
+            return true
+        }
+        if (currentItem != null && currentItem.value !is Mp4ItemValue.CoverArtListValue) {
+            return false
+        }
+        NativeSessionAdapter.validateMp4CoverArtInput(coverArts, resourceLimits)
+        val atomDataType = currentItem?.atomDataType ?: 255
+        NativeSessionAdapter.setMp4Item(
+            handle,
+            Mp4Item(
+                key = "covr",
+                value = Mp4ItemValue.CoverArtListValue(coverArts.map { cover ->
+                    Mp4CoverArtValue(cover.format, cover.copyData())
+                }),
+                atomDataType = atomDataType,
+                handler = Mp4ItemHandler.COVER_ART
+            ),
+            resourceLimits
+        )
+        return true
+    }
+
+    private data class Mp4CoverArtState(
+        val item: Mp4Item?,
+        val coverArts: List<Mp4CoverArt>?
+    )
+
+    /**
      * Returns the current ID3v1 tag details, or null when this format/session
      * does not currently contain an ID3v1 tag. ID3v1.1 is identified using
      * TagLib's parser rule: the reserved comment byte is zero and track is non-zero.

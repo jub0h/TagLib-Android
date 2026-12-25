@@ -79,21 +79,22 @@ The current public Kotlin surface exposes:
 - Explicit removal of selected unsupported-data identifiers through `removeUnsupportedProperties()`.
 - The convenience properties title, artist, album, comment, genre, year, and track.
 - A detached common audio-property snapshot: duration, bitrate, sample rate, and channels.
-- Read-only detached artwork metadata and bytes.
+- Detached artwork metadata and bytes, plus common artwork mutation operations where the active format has a verified adapter.
 - Format information, a MIME type, granular capability sets, and detected tag-family identifiers.
 - ID3v1 and ID3v2 details, ordered frame snapshots, generic frame mutation, and explicit ID3v2 versioned saving.
 - Typed MP4 item snapshots, ItemFactory handler lookup, create/replace/remove, and raw opaque payload transport.
+- Ordered MP4 `covr` cover-art snapshots, complete replacement, append, indexed replacement/removal, and explicit removal using the native `MP4::CoverArt::Format` values.
 - Save and publication operations through the session API.
 
 Typed operations for APE items, ASF attributes, FLAC metadata blocks, MP4 atom traversal/chapters, RIFF chunks, DSDIFF chunks, Matroska tags/chapters/attachments, and tracker patterns/instruments/samples remain outside the current binding.
 
 The binding transports two independently calculated capability sets:
 
-- `formatCapabilities()` reports operations supported by an admitted format through the current public API. It includes common reads, multi-value property transport, common writes where supported, normalized artwork reads, and the MP4-specific item operations for MP4.
-- `sessionCapabilities()` reports operations enabled by the opened session. MP4 item reads are available in either read-only or writable sessions; create/write/remove are included only when the session has a writable tag and Working Copy.
+- `formatCapabilities()` reports operations supported by an admitted format through the current public API. It includes common reads, multi-value property transport, common writes where supported, normalized artwork reads, embedded-picture operations for formats with verified mutation adapters, and the MP4-specific item operations for MP4.
+- `sessionCapabilities()` reports operations enabled by the opened session. MP4 item and embedded-picture reads are available in either read-only or writable sessions; item mutations and embedded-picture writes are included only when the session has a writable tag and Working Copy.
 - Kotlin exposes `capabilities` as the intersection of those sets, so a writable-session condition cannot make another format advertise MP4 operations and a format-level write capability cannot appear on a read-only session.
 
-The dedicated MP4 item API is advertised through `MP4_ITEMS_READ`, `MP4_ITEMS_CREATE`, `MP4_ITEMS_WRITE`, and `MP4_ITEMS_REMOVE`. The specialized artwork adapter, atom traversal, chapters, attachments, and advanced STEM interpretation remain future work.
+The dedicated MP4 item API is advertised through `MP4_ITEMS_READ`, `MP4_ITEMS_CREATE`, `MP4_ITEMS_WRITE`, and `MP4_ITEMS_REMOVE`. The specialized `covr` cover-art API is implemented through the typed item transport and existing embedded-picture capabilities. Atom traversal, chapters, attachments, and advanced STEM interpretation remain future work.
 
 ### 3.3 Common save and preservation behavior
 
@@ -201,9 +202,9 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.6 MP4
 
 - **TagLib:** `MP4::File`, `MP4::Tag`, item/value types, atoms, cover art, stems, Nero chapters, and QuickTime chapters are implemented in the upstream source.
-- **Binding:** parser admission uses the project `Mp4ItemFactory`; common properties, common audio snapshot, generic artwork read, typed `MP4::Tag::itemMap()` snapshots, handler lookup, item create/replace/remove, and save are connected. The item map includes the standalone `stem` entry when present. `MP4::Item` values are transported as typed Kotlin models for booleans, signed integers, integer pairs, unsigned bytes/integers, 64-bit integers, string lists, binary lists, cover-art lists, raw STEM bytes, and opaque unknown payloads.
+- **Binding:** parser admission uses the project `Mp4ItemFactory`; common properties, common audio snapshot, generic artwork read/write, typed `MP4::Tag::itemMap()` snapshots, handler lookup, item create/replace/remove, dedicated ordered `covr` cover-art reads and mutations, and save are connected. The item map includes the standalone `stem` entry when present. `MP4::Item` values are transported as typed Kotlin models for booleans, signed integers, integer pairs, unsigned bytes/integers, 64-bit integers, string lists, binary lists, cover-art lists, raw STEM bytes, and opaque unknown payloads. `Mp4CoverArt` exposes the native format enum, image bytes, and a conventional MIME type derived from recognized enum values; MIME is not separately stored by `MP4::CoverArt` and is null for `Unknown`.
 - **Unknown-item behavior:** unrecognized four-character `ilst` keys and items that TagLib cannot parse are stored as opaque raw item payloads and rendered back through the custom factory. Malformed free-form items, and parsed free-form names that cannot be represented by TagLib’s three-part colon-delimited key convention, receive a synthetic opaque key based on their atom offset while retaining their original atom payload. TagLib normalizes the `gnre` atom to its canonical `©gen` item-map key; the wrapper preserves that behavior so the generic `GENRE` property remains available. TagLib's `ItemMap` is keyed by item name, so duplicate occurrences with the same key are collapsed and cannot be guaranteed to survive as duplicates. Opaque preservation applies to `ilst` items only; other custom atoms outside `ilst` require the atom API planned for 4.11.4.
-- **Not exposed:** direct atom traversal/editing, Nero/QuickTime chapter read/write, dedicated cover-art adapter APIs, and structured STEM interpretation. Cover art is currently accessible through the generic `CoverArtListValue` item representation; the specialist artwork API is 4.11.2.
+- **Not exposed:** direct atom traversal/editing, Nero/QuickTime chapter read/write, and structured STEM interpretation. The dedicated cover-art API does not add metadata absent from `MP4::CoverArt`: description, picture category, and dimensions are not stored in `covr`.
 
 ### 6.7 APE
 
@@ -318,7 +319,7 @@ The following TagLib API families are present in the 2.3.2 source but do not hav
 - APE item structures and ASF attribute structures.
 - FLAC metadata blocks, typed picture mutation, BEXT and iXML access.
 - Ogg page/packet structures and complete Xiph comment operations.
-- MP4 item/atom APIs, typed cover-art writes, Nero/QuickTime chapters, and stem structures.
+- MP4 atom APIs, Nero/QuickTime chapters, and structured STEM access.
 - RIFF chunk traversal and WAV BEXT/iXML operations.
 - DSDIFF DIIN and chunk structures.
 - Matroska tags, chapters, attachments, and EBML elements.
@@ -373,8 +374,8 @@ The audit uses the supplied TagLib 2.3.2 source archive. Relevant upstream imple
 
 ## 10. Verification status and limitations
 
-- The repository snapshot used for this audit is the clean `main` snapshot at commit `6ce2226` (4.6.1 inventory delivery).
-- The TagLib source inspected is the supplied `v2.3.2` archive, matching the CMake `GIT_TAG v2.3.2` pin.
+- The current repository baseline used for this implementation update is the clean `main` snapshot at commit `1cd8b9b` (phase 4.11.2 implementation baseline).
+- The TagLib source inspected is the supplied archive at upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f`, matching the exact CMake dependency pin.
 - The audit compares upstream declarations/implementations, CMake format gates, native parser dispatch, JNI declarations, and public Kotlin models.
 - No Android build, native test suite, media fixture suite, fuzzing campaign, or device test was run for this documentation-only phase.
 - Runtime acceptance, preservation of arbitrary unknown metadata, and malformed-file behavior remain to be validated by the format-specific implementation and 4.19 test phases.

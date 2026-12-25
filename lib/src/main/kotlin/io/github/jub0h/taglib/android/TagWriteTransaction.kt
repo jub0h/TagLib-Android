@@ -118,6 +118,53 @@ class TagWriteTransaction internal constructor() {
         }
     }
 
+    /** Replaces the complete MP4 `covr` collection; an empty list removes it. */
+    fun setMp4CoverArt(coverArts: List<Mp4CoverArt>) {
+        val snapshot = copyMp4CoverArt(coverArts)
+        add(
+            "setMp4CoverArt",
+            { NativeSessionAdapter.validateMp4CoverArtInput(snapshot, it) }
+        ) {
+            if (it.setMp4CoverArt(snapshot)) TagWriteTransactionOutcome() else notAppliedMp4CoverArt()
+        }
+    }
+
+    /** Appends one MP4 cover-art image. */
+    fun addMp4CoverArt(coverArt: Mp4CoverArt) {
+        val snapshot = coverArt
+        add(
+            "addMp4CoverArt",
+            { NativeSessionAdapter.validateMp4CoverArtInput(listOf(snapshot), it) }
+        ) {
+            if (it.addMp4CoverArt(snapshot)) TagWriteTransactionOutcome() else notAppliedMp4CoverArt()
+        }
+    }
+
+    /** Replaces one MP4 cover-art image at its current index. */
+    fun replaceMp4CoverArt(index: Int, coverArt: Mp4CoverArt) {
+        require(index >= 0) { "MP4 cover-art index must not be negative." }
+        val snapshot = coverArt
+        add(
+            "replaceMp4CoverArt($index)",
+            { NativeSessionAdapter.validateMp4CoverArtInput(listOf(snapshot), it) }
+        ) {
+            if (it.replaceMp4CoverArt(index, snapshot)) TagWriteTransactionOutcome() else notAppliedMp4CoverArt()
+        }
+    }
+
+    /** Removes one MP4 cover-art image at its current index. */
+    fun removeMp4CoverArt(index: Int) {
+        require(index >= 0) { "MP4 cover-art index must not be negative." }
+        add("removeMp4CoverArt($index)") {
+            if (it.removeMp4CoverArt(index)) TagWriteTransactionOutcome() else notAppliedMp4CoverArt()
+        }
+    }
+
+    /** Explicitly removes the complete MP4 `covr` item, including opaque data. */
+    fun removeAllMp4CoverArt() = add("removeAllMp4CoverArt") {
+        if (it.removeAllMp4CoverArt()) TagWriteTransactionOutcome() else notAppliedMp4CoverArt()
+    }
+
     /** Replaces the raw ID3v1 genre byte without canonical-name conversion. */
     fun setId3v1GenreNumber(genreNumber: Int) {
         require(genreNumber in 0..255) {
@@ -233,6 +280,14 @@ class TagWriteTransaction internal constructor() {
     ) {
         operations += TagWriteTransactionOperation(name, preflight, execute)
     }
+
+    private fun copyMp4CoverArt(source: List<Mp4CoverArt>): List<Mp4CoverArt> =
+        source.toList()
+
+    private fun notAppliedMp4CoverArt() = TagWriteTransactionOutcome(
+        TagWriteOperationStatus.NOT_APPLIED,
+        "The MP4 covr item is opaque and was not overwritten."
+    )
 
     private fun copyProperties(source: Map<String, List<String>>): Map<String, List<String>> =
         LinkedHashMap<String, List<String>>(source.size).apply {

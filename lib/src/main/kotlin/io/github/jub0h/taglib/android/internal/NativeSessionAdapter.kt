@@ -26,6 +26,7 @@ import io.github.jub0h.taglib.android.Mp4Item
 import io.github.jub0h.taglib.android.Mp4ItemValue
 import io.github.jub0h.taglib.android.Mp4ItemHandler
 import io.github.jub0h.taglib.android.Mp4CoverArtValue
+import io.github.jub0h.taglib.android.Mp4CoverArt
 import io.github.jub0h.taglib.android.Mp4CoverArtFormat
 import io.github.jub0h.taglib.android.ArtworkInfo
 import io.github.jub0h.taglib.android.ArtworkInput
@@ -518,6 +519,39 @@ internal object NativeSessionAdapter {
             require(key != "----" && key.length == 4 && key.all { it.code <= 0xFF }) {
                 "MP4 item keys must be four Latin-1 bytes or a valid free-form key."
             }
+        }
+    }
+
+    internal fun validateMp4CoverArtInput(
+        coverArts: List<Mp4CoverArt>,
+        limits: ResourceLimits
+    ) {
+        if (coverArts.isEmpty()) return
+        val keyBytes = "covr".toByteArray(Charsets.UTF_8).size.toLong()
+        require(keyBytes <= limits.maxTextFieldBytes.toLong()) {
+            "MP4 item key exceeds maxTextFieldBytes."
+        }
+        require(coverArts.size <= limits.maxArtworkCount) {
+            "MP4 cover-art count exceeds maxArtworkCount."
+        }
+        require(coverArts.size.toLong() + 1L <= limits.maxTextFields.toLong()) {
+            "MP4 cover-art entries exceed maxTextFields."
+        }
+        var metadataBytes = keyBytes
+        var totalArtworkBytes = 0L
+        coverArts.forEach { cover ->
+            val size = cover.sizeBytes
+            require(size > 0L && size <= limits.maxArtworkBytes) {
+                "Each MP4 cover-art payload must be non-empty and fit maxArtworkBytes."
+            }
+            require(totalArtworkBytes <= limits.maxTotalArtworkBytes - size) {
+                "MP4 cover art exceeds maxTotalArtworkBytes."
+            }
+            totalArtworkBytes += size
+            require(metadataBytes <= limits.maxMetadataBytes - size) {
+                "MP4 cover-art data exceeds maxMetadataBytes."
+            }
+            metadataBytes += size
         }
     }
 

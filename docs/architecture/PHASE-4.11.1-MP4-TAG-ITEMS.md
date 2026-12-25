@@ -153,9 +153,10 @@ those two layers.
 
 ## Boundaries to later phases
 
-- **4.11.2 — Cover Art:** dedicated MP4 cover-art APIs and integration with the
-  common artwork model. This phase only transports `CoverArtList` as an item
-  value.
+- **4.11.2 — Cover Art:** completed by the dedicated `Mp4CoverArt` API, which
+  specializes the existing `CoverArtList` transport with native-format access,
+  ordered collection mutations, and interoperability with common artwork. The
+  specialized API reuses this phase's typed JNI item transport.
 - **4.11.3 — Chapters:** Nero and QuickTime chapter APIs.
 - **4.11.4 — Atoms:** general atom-tree enumeration, editing and preservation
   outside `ilst`.
