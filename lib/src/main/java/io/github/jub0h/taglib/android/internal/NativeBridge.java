@@ -199,6 +199,28 @@ final class NativeBridge {
     static native void nativeRemoveApeItem(long handle, String key)
             throws NativeTagLibException;
 
+    static native NativeAsfAttribute[] nativeGetAsfAttributes(long handle)
+            throws NativeTagLibException;
+
+    static native NativeAsfAttribute[] nativeGetAsfAttributesForName(long handle, String name)
+            throws NativeTagLibException;
+
+    static native boolean nativeHasAsfAttribute(long handle, String name)
+            throws NativeTagLibException;
+
+    static native void nativeSetAsfAttribute(long handle, NativeAsfAttribute attribute)
+            throws NativeTagLibException;
+
+    static native void nativeSetAsfAttributes(
+            long handle, String name, NativeAsfAttribute[] attributes
+    ) throws NativeTagLibException;
+
+    static native void nativeAddAsfAttribute(long handle, NativeAsfAttribute attribute)
+            throws NativeTagLibException;
+
+    static native void nativeRemoveAsfAttribute(long handle, String name)
+            throws NativeTagLibException;
+
     static native NativeMp4Item[] nativeGetMp4Items(long handle)
             throws NativeTagLibException;
 

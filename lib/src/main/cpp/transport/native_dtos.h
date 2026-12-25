@@ -187,6 +187,21 @@ struct NativeApeItemRecord {
     bool readOnly = false;
 };
 
+struct NativeAsfAttributeRecord {
+    std::string name;
+    // 0=text, 1=binary, 2=boolean, 3=dword, 4=qword, 5=word, 6=guid, 7=picture.
+    int valueKind = 0;
+    int language = 0;
+    int stream = 0;
+    std::string textValue;
+    std::vector<uint8_t> data;
+    uint64_t numericValue = 0U;
+    bool booleanValue = false;
+    std::string pictureType;
+    std::string mimeType;
+    std::string description;
+};
+
 struct NativeApeTagInfoRecord {
     bool presentInSource = false;
     jint footerVersion = -1;

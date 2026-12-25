@@ -155,6 +155,8 @@ public:
     uint64_t maxArtworkBytes() const;
     uint64_t maxArtworkCount() const;
     uint64_t maxTotalArtworkBytes() const;
+    uint64_t maxArtworkMimeBytes() const;
+    uint64_t maxArtworkDescriptionBytes() const;
     unsigned int maxContainerDepth() const;
     unsigned int maxContainerItemsPerLevel() const;
     unsigned int maxTotalContainerItems() const;
@@ -235,6 +237,23 @@ public:
     void setApeItem(const NativeApeItemRecord &item);
 
     void removeApeItem(const std::string &key);
+
+    std::vector<NativeAsfAttributeRecord> asfAttributes();
+
+    std::vector<NativeAsfAttributeRecord> asfAttributes(const std::string &name);
+
+    bool hasAsfAttribute(const std::string &name);
+
+    void setAsfAttribute(const std::string &name, const NativeAsfAttributeRecord &attribute);
+
+    void setAsfAttributes(
+            const std::string &name,
+            const std::vector<NativeAsfAttributeRecord> &attributes
+    );
+
+    void addAsfAttribute(const NativeAsfAttributeRecord &attribute);
+
+    void removeAsfAttribute(const std::string &name);
 
     bool apeTagInfo(NativeApeTagInfoRecord *result);
 

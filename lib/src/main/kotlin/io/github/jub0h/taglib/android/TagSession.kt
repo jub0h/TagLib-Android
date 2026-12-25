@@ -310,6 +310,61 @@ class TagSession internal constructor(
         NativeSessionAdapter.apeItem(handle, key, resourceLimits)
     }
 
+    /** Returns detached ASF attributes in TagLib map-key and per-key value order. */
+    @Throws(TagLibException::class)
+    fun asfAttributes(): List<AsfAttribute> = withNativeSession { handle ->
+        NativeSessionAdapter.asfAttributes(handle, resourceLimits)
+    }
+
+    /** Returns all values for one exact ASF attribute name, or an empty list. */
+    @Throws(TagLibException::class)
+    fun asfAttributes(name: String): List<AsfAttribute> = withNativeSession { handle ->
+        NativeSessionAdapter.asfAttributes(handle, name, resourceLimits)
+    }
+
+    /** Returns whether the exact ASF attribute name is present. */
+    @Throws(TagLibException::class)
+    fun hasAsfAttribute(name: String): Boolean = withNativeSession { handle ->
+        NativeSessionAdapter.hasAsfAttribute(handle, name, resourceLimits)
+    }
+
+    /** Replaces every value for [attribute.name] with this one attribute value. */
+    @Throws(TagLibException::class)
+    fun setAsfAttribute(attribute: AsfAttribute) {
+        NativeSessionAdapter.validateAsfAttributeInput(attribute, resourceLimits)
+        withNativeSession { handle ->
+            NativeSessionAdapter.setAsfAttribute(handle, attribute, resourceLimits)
+        }
+    }
+
+    /** Replaces the complete multivalue collection for [name]. */
+    @Throws(TagLibException::class)
+    fun setAsfAttributes(name: String, attributes: List<AsfAttribute>) {
+        val snapshot = attributes.toList()
+        NativeSessionAdapter.validateAsfAttributesInput(name, snapshot, resourceLimits)
+        withNativeSession { handle ->
+            NativeSessionAdapter.setAsfAttributes(handle, name, snapshot, resourceLimits)
+        }
+    }
+
+    /** Appends one value without replacing the existing ASF attribute values. */
+    @Throws(TagLibException::class)
+    fun addAsfAttribute(attribute: AsfAttribute) {
+        NativeSessionAdapter.validateAsfAttributeInput(attribute, resourceLimits)
+        withNativeSession { handle ->
+            NativeSessionAdapter.addAsfAttribute(handle, attribute, resourceLimits)
+        }
+    }
+
+    /** Removes every value for the exact ASF attribute [name]. */
+    @Throws(TagLibException::class)
+    fun removeAsfAttribute(name: String) {
+        NativeSessionAdapter.validateAsfAttributeNameInput(name, resourceLimits)
+        withNativeSession { handle ->
+            NativeSessionAdapter.removeAsfAttribute(handle, name, resourceLimits)
+        }
+    }
+
     /** Returns APE source/footer information, or null for formats without APE_V2. */
     @get:Throws(TagLibException::class)
     val apeTagInfo: ApeTagInfo?

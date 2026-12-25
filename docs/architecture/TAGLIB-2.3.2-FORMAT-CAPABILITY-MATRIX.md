@@ -90,7 +90,7 @@ The current public Kotlin surface exposes:
 - Guarded MP4 metadata removal using TagLib `MP4::File::strip(MP4)`, including its standalone STEM removal behavior.
 - Save and publication operations through the session API.
 
-Typed operations for ASF attributes, FLAC metadata blocks, RIFF chunks, DSDIFF chunks, Matroska tags/chapters/attachments, and tracker patterns/instruments/samples remain outside the current binding. MP4 atom hierarchy inspection is now available through a dedicated bounded read-only scanner; generic atom mutation remains unavailable.
+Typed operations for FLAC metadata blocks, RIFF chunks, DSDIFF chunks, Matroska tags/chapters/attachments, and tracker patterns/instruments/samples remain outside the current binding. ASF typed attributes/pictures and MP4 atom hierarchy inspection are available through detached bounded APIs; generic MP4 atom mutation remains unavailable.
 
 The binding transports two independently calculated capability sets:
 
@@ -151,7 +151,7 @@ This table answers a different question: what is reachable through the current A
 | Ogg FLAC | I | I | I | P | N | P | N | P | N | N | N | P | P | P |
 | MP4 | I | I | I | P | I | P | I | P | N | A | N | I | P | P |
 | APE | I | I | I | I | I | P | I | P | N | N | N | I | P | P |
-| ASF | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
+| ASF | I | I | I | P | I | P | I | I | N | N | N | I | P | P |
 | WAV | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
 | AIFF | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
 | DSF | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
@@ -222,8 +222,9 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.8 ASF
 
 - **TagLib:** ASF exposes typed attributes, tag operations, audio properties, and picture structures.
-- **Binding:** parser admission, common properties, audio snapshot, generic artwork extraction, and save are connected. Tag-family reporting currently checks only whether the generic tag is non-empty before reporting `ASF_TAG`.
-- **Not exposed:** typed attribute enumeration/mutation, attribute data types, picture write, and ASF object-level structures.
+- **Binding:** parser admission, common properties, audio snapshot, typed enumeration/lookup and mutation for the seven TagLib-recognized ASF attribute kinds, language/stream selectors, parsed `WM/Picture` values, generic artwork extraction/mutation, and save are connected. Tag-family reporting still checks whether the generic tag is non-empty before reporting `ASF_TAG`.
+- **Preservation boundary:** ordinary binary values and malformed `WM/Picture` payloads are exposed as detached bytes when TagLib retains them. TagLib 2.3.2 discards attributes with unrecognized type codes during parsing, so the binding cannot preserve or report those entries. TagLib save also redistributes attributes among ASF metadata sections according to its own type/size/language/stream rules; original physical placement is not promised.
+- **Not exposed:** lower-level ASF object/descriptor structures and unknown attribute type codes discarded upstream. Advanced ASF audio properties remain scoped to phase 4.12.4.
 
 ### 6.9 WAV
 
@@ -323,7 +324,7 @@ For the 16 admitted formats, the current binding provides the common `TagLib::Fi
 The following TagLib API families are present in the 2.3.2 source but do not have typed JNI/Kotlin operations in the current repository:
 
 - ID3v1/ID3v2 typed frames, frame factories, chapter frames, and table-of-contents frames.
-- ASF attribute structures; typed APE item structures are now exposed through the phase 4.12.1 API.
+- ASF lower-level structures and any attribute type codes discarded by TagLib's parser; typed ASF attributes/pictures and typed APE items are now exposed through phases 4.12.3 and 4.12.1 respectively.
 - FLAC metadata blocks, typed picture mutation, BEXT and iXML access.
 - Ogg page/packet structures and complete Xiph comment operations.
 - Generic MP4 atom mutation and structured STEM interpretation (bounded read-only atom inspection, opaque STEM bytes, and MP4-specific audio properties are implemented in phases 4.11.1–4.11.5).

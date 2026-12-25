@@ -2345,7 +2345,7 @@ The ID3v1 adapter is available through TagLib accessors for MPEG, FLAC, APE, MPC
 - `String parse(ASF::File &file, int kind = 0);`
 - `int dataSize() const;`
 
-**`enum AttributeTypes` — `EXPOSE`.** Values: `UnicodeType = 0`, `BytesType = 1`, `BoolType = 2`, `DWordType = 3`, `QWordType = 4`, `WordType = 5`, `GuidType = 6`. Map through Kotlin enums/value models; preserve unknown numeric/string values where forward compatibility requires it.
+**`enum AttributeTypes` — `EXPOSE`.** Values: `UnicodeType = 0`, `BytesType = 1`, `BoolType = 2`, `DWordType = 3`, `QWordType = 4`, `WordType = 5`, `GuidType = 6`. The wrapper maps these recognized values to sealed Kotlin value types. TagLib 2.3.2 discards an ASF attribute when its parsed type code is not one of these values; an unknown type code therefore cannot be retained by this wrapper.
 
 ### `asf/asfpicture.h`
 
@@ -3331,6 +3331,13 @@ payload validation result.
 - `nativeGetApeAudioProperties`
 - `nativeSetApeItem`
 - `nativeRemoveApeItem`
+- `nativeGetAsfAttributes`
+- `nativeGetAsfAttributesForName`
+- `nativeHasAsfAttribute`
+- `nativeSetAsfAttribute`
+- `nativeSetAsfAttributes`
+- `nativeAddAsfAttribute`
+- `nativeRemoveAsfAttribute`
 - `nativeGetIoMetrics`
 - `nativeGetArtworkInfo`
 - `nativeGetArtwork`
@@ -3347,7 +3354,7 @@ payload validation result.
 - `nativePublishContentUri`
 - `nativeClose`
 
-The bridge currently transports session open/close, common and format-specific audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, APE item/footer and Monkey's Audio file/property operations, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. Typed JNI operations are also present for ID3v2 frames, MP4 items, MP4 Nero/QuickTime chapters, bounded MP4 atom snapshots and leaf-payload reads (`nativeGetMp4Atoms`, `nativeGetMp4AtomPayload`), MP4-specific audio properties (`nativeGetMp4AudioProperties`), live MP4 tag presence (`nativeHasMp4Tag`), and selected FLAC metadata operations. APE item/footer DTO transport is available for MPEG, APE, MPC, and WavPack. Typed JNI operations remain unavailable for ASF attributes, RIFF chunks, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
+The bridge currently transports session open/close, common and format-specific audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, APE item/footer and Monkey's Audio file/property operations, typed ASF attribute reads/mutations, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. Typed JNI operations are also present for ID3v2 frames, MP4 items, MP4 Nero/QuickTime chapters, bounded MP4 atom snapshots and leaf-payload reads (`nativeGetMp4Atoms`, `nativeGetMp4AtomPayload`), MP4-specific audio properties (`nativeGetMp4AudioProperties`), live MP4 tag presence (`nativeHasMp4Tag`), and selected FLAC metadata operations. APE item/footer DTO transport is available for MPEG, APE, MPC, and WavPack. Typed JNI operations remain unavailable for RIFF chunks, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
 
 ### 6.3 Existing upstream symbols used by the native bridge
 
@@ -3356,6 +3363,7 @@ The bridge currently transports session open/close, common and format-specific a
 - `TagLib::PropertyMap`, `String`, `StringList`, `Variant`, `ByteVector` and `List<VariantMap>` for detached common metadata and normalized complex properties.
 - `APE::Tag::itemListMap()`, `setItem()`, `removeItem()`, `footer()`, `checkKey()`, and `APE::Item` typed accessors for values, raw non-text data, item types, and read-only flags.
 - `APE::File::hasAPETag()`, `hasID3v1Tag()`, `APETag()`, `ID3v1Tag()`, `setProperties()`, `strip()`, `save()`, and `APE::Properties` measurements for Monkey's Audio-only format-specific snapshots.
+- `ASF::Tag::attributeListMap()`, `contains()`, `attribute()`, `setAttribute()`, `addAttribute()`, `removeItem()`, and `complexProperties("PICTURE")`, together with the typed `ASF::Attribute` accessors and `ASF::Picture` conversion API.
 - `ID3v1::Tag::genreNumber()`, `setGenreNumber()`, `track()`, `genreList()`, and the default Latin-1 representation for the typed ID3v1 details and raw genre operations.
 - Concrete `File` parser classes for the 16 admitted formats in Section 5.1.
 - Selected `dynamic_cast` checks for MPEG, FLAC, APE, WAV, AIFF, DSF, TrueAudio, WavPack and MPC in format/capability reporting.
@@ -3371,7 +3379,7 @@ The bridge currently transports session open/close, common and format-specific a
 | Artwork | Multiple typed implementations plus normalized complex-property interface | Detached common snapshots, format-level representation details, and format-specific mutation dispatch for ID3v2 APIC plus verified FLAC/Xiph/ASF/MP4 handlers; MP4 additionally exposes `Mp4CoverArt` with native format and byte-preserving `covr` operations |
 | ID3v1 and ID3v2 | Public tag/frame APIs and source implementations | ID3v1 version/details, Latin-1-safe field writes, raw genre byte, canonical genre table, and selective strip are exposed for six admitted parser families; ID3v2 typed frame API remains unexposed |
 | APE items | Public typed item APIs and source implementations | Typed text/binary/locator/reserved snapshots, lookup, read-only-aware mutation, footer information, and bounded JNI transport for MPEG, APE, MPC, and WavPack |
-| ASF attributes | Public typed attribute APIs and source implementations | Not exposed as typed Kotlin API |
+| ASF attributes | Public typed attribute APIs and source implementations | Typed snapshots, exact-name lookup, multivalue replacement/append/removal, seven recognized attribute kinds, language/stream selectors, and parsed picture values exposed through Kotlin/JNI; unknown type codes remain an upstream parser limitation |
 | FLAC blocks / pictures | Public typed metadata-block and picture APIs | Generic artwork read/write through normalized PICTURE properties; no full typed metadata-block API |
 | Ogg/Xiph comments | Public Xiph comment APIs | Common properties; no complete typed comment API |
 | MP4 items, atoms, cover art, chapters, properties and STEM | Public typed APIs and source implementations | Typed MP4 item snapshots/mutations, raw opaque STEM bytes, dedicated ordered `covr` cover-art reads/mutations, independent Nero/QuickTime chapter snapshots/mutations, bounded read-only atom hierarchy/payload inspection, MP4-specific audio properties, live `hasMP4Tag()`, and guarded MP4 metadata stripping; generic atom mutation and structured STEM interpretation remain unexposed |

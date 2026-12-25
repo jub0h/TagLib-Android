@@ -24,6 +24,8 @@ import io.github.jub0h.taglib.android.ApeFileInfo
 import io.github.jub0h.taglib.android.ApeItem
 import io.github.jub0h.taglib.android.ApeItemValue
 import io.github.jub0h.taglib.android.ApeTagInfo
+import io.github.jub0h.taglib.android.AsfAttribute
+import io.github.jub0h.taglib.android.AsfAttributeValue
 import io.github.jub0h.taglib.android.Id3v2TagInfo
 import io.github.jub0h.taglib.android.Id3v2FrameInfo
 import io.github.jub0h.taglib.android.Id3v2WriteVersion
@@ -62,6 +64,14 @@ internal object NativeSessionAdapter {
     private val IMAGE_MIME_TYPE = Regex(
         "^image/[A-Za-z0-9!#$%&'*+.^_`|~-]+$",
         RegexOption.IGNORE_CASE
+    )
+
+    private val ASF_PICTURE_TYPES = setOf(
+        "Other", "File Icon", "Other File Icon", "Front Cover", "Back Cover",
+        "Leaflet Page", "Media", "Lead Artist", "Artist", "Conductor", "Band",
+        "Composer", "Lyricist", "Recording Location", "During Recording",
+        "During Performance", "Movie Screen Capture", "Coloured Fish", "Illustration",
+        "Band Logo", "Publisher Logo"
     )
 
     fun lockFile(fileDescriptor: Int, nonBlocking: Boolean) {
@@ -569,6 +579,260 @@ internal object NativeSessionAdapter {
     fun removeApeItem(handle: Long, key: String, limits: ResourceLimits) {
         validateApeKeyInput(key, limits)
         translate { NativeBridge.nativeRemoveApeItem(handle, key) }
+    }
+
+    fun asfAttributes(handle: Long, limits: ResourceLimits): List<AsfAttribute> = translate {
+        val attributes = NativeBridge.nativeGetAsfAttributes(handle).map(::fromNativeAsfAttribute)
+        validateAsfSnapshot(attributes, limits)
+        Collections.unmodifiableList(attributes)
+    }
+
+    fun asfAttributes(handle: Long, name: String, limits: ResourceLimits): List<AsfAttribute> {
+        validateAsfAttributeNameInput(name, limits)
+        return translate {
+            val attributes = NativeBridge.nativeGetAsfAttributesForName(handle, name)
+                .map(::fromNativeAsfAttribute)
+            validateAsfSnapshot(attributes, limits)
+            Collections.unmodifiableList(attributes)
+        }
+    }
+
+    fun hasAsfAttribute(handle: Long, name: String, limits: ResourceLimits): Boolean {
+        validateAsfAttributeNameInput(name, limits)
+        return translate { NativeBridge.nativeHasAsfAttribute(handle, name) }
+    }
+
+    fun setAsfAttribute(handle: Long, attribute: AsfAttribute, limits: ResourceLimits) {
+        validateAsfAttributeInput(attribute, limits)
+        translate { NativeBridge.nativeSetAsfAttribute(handle, toNativeAsfAttribute(attribute)) }
+    }
+
+    fun setAsfAttributes(
+        handle: Long, name: String, attributes: List<AsfAttribute>, limits: ResourceLimits
+    ) {
+        validateAsfAttributesInput(name, attributes, limits)
+        val snapshot = attributes.map(::toNativeAsfAttribute).toTypedArray()
+        translate { NativeBridge.nativeSetAsfAttributes(handle, name, snapshot) }
+    }
+
+    fun addAsfAttribute(handle: Long, attribute: AsfAttribute, limits: ResourceLimits) {
+        validateAsfAttributeInput(attribute, limits)
+        translate { NativeBridge.nativeAddAsfAttribute(handle, toNativeAsfAttribute(attribute)) }
+    }
+
+    fun removeAsfAttribute(handle: Long, name: String, limits: ResourceLimits) {
+        validateAsfAttributeNameInput(name, limits)
+        translate { NativeBridge.nativeRemoveAsfAttribute(handle, name) }
+    }
+
+    internal fun validateAsfAttributeNameInput(name: String, limits: ResourceLimits) {
+        validateAsfText(name, "An ASF attribute name", limits, allowEmpty = false)
+    }
+
+    internal fun validateAsfAttributeInput(attribute: AsfAttribute, limits: ResourceLimits) {
+        validateAsfAttributesInput(attribute.name, listOf(attribute), limits)
+    }
+
+    internal fun validateAsfAttributesInput(
+        name: String, attributes: List<AsfAttribute>, limits: ResourceLimits
+    ) {
+        validateAsfAttributeNameInput(name, limits)
+        require(attributes.isNotEmpty()) {
+            "ASF attribute collections must not be empty; use removeAsfAttribute instead."
+        }
+        require(attributes.size <= limits.maxTextFields) {
+            "ASF attribute values exceed maxTextFields."
+        }
+        require(attributes.all { it.name == name }) {
+            "Every ASF attribute in a collection must use the requested attribute name."
+        }
+        validateAsfSnapshot(attributes, limits, forWrite = true)
+    }
+
+    private fun validateAsfSnapshot(
+        attributes: List<AsfAttribute>,
+        limits: ResourceLimits,
+        forWrite: Boolean = false
+    ) {
+        val names = LinkedHashSet<String>()
+        var metadataBytes = 0L
+        var textFields = 0L
+        var pictureCount = 0L
+        var totalPictureBytes = 0L
+
+        fun addMetadata(bytes: Long) {
+            require(bytes >= 0L && bytes <= limits.maxMetadataBytes - metadataBytes) {
+                "ASF attributes exceed maxMetadataBytes."
+            }
+            metadataBytes += bytes
+        }
+
+        attributes.forEach { attribute ->
+            validateAsfAttributeNameInput(attribute.name, limits)
+            require(attribute.language in 0..0xFFFF && attribute.stream in 0..0xFFFF) {
+                "ASF language and stream selectors must be within 0..65535."
+            }
+            if (names.add(attribute.name)) {
+                addMetadata(attribute.name.toByteArray(Charsets.UTF_8).size.toLong())
+            }
+            textFields++
+            require(textFields <= limits.maxTextFields.toLong()) {
+                "ASF attribute values exceed maxTextFields."
+            }
+            when (val value = attribute.value) {
+                is AsfAttributeValue.Text -> {
+                    validateAsfText(value.value, "An ASF text value", limits)
+                    addMetadata(value.value.toByteArray(Charsets.UTF_8).size.toLong())
+                }
+                is AsfAttributeValue.Binary -> {
+                    val size = value.copyData().size.toLong()
+                    addMetadata(size)
+                }
+                is AsfAttributeValue.BooleanValue -> addMetadata(4L)
+                is AsfAttributeValue.Word -> addMetadata(2L)
+                is AsfAttributeValue.DWord -> addMetadata(4L)
+                is AsfAttributeValue.QWord -> addMetadata(8L)
+                is AsfAttributeValue.Guid -> addMetadata(value.copyData().size.toLong())
+                is AsfAttributeValue.Picture -> {
+                    validateAsfText(value.mimeType, "An ASF picture MIME type", limits)
+                    validateAsfText(value.description, "An ASF picture description", limits)
+                    validateAsfText(value.pictureType, "An ASF picture type", limits)
+                    val mimeBytes = value.mimeType.toByteArray(Charsets.UTF_8).size
+                    val descriptionBytes = value.description.toByteArray(Charsets.UTF_8).size
+                    require(mimeBytes <= limits.maxArtworkMimeBytes) {
+                        "An ASF picture MIME type exceeds maxArtworkMimeBytes."
+                    }
+                    require(descriptionBytes <= limits.maxArtworkDescriptionBytes) {
+                        "An ASF picture description exceeds maxArtworkDescriptionBytes."
+                    }
+                    if (forWrite) {
+                        require(IMAGE_MIME_TYPE.matches(value.mimeType)) {
+                            "ASF picture MIME types must use image/<subtype>."
+                        }
+                        require(value.pictureType in ASF_PICTURE_TYPES) {
+                            "ASF picture types must use a canonical picture type supported by TagLib."
+                        }
+                    }
+                    val dataSize = value.copyData().size.toLong()
+                    require(!forWrite || dataSize > 0L) {
+                        "ASF picture data must not be empty."
+                    }
+                    require(dataSize <= limits.maxArtworkBytes) {
+                        "An ASF picture exceeds maxArtworkBytes."
+                    }
+                    pictureCount++
+                    require(pictureCount <= limits.maxArtworkCount.toLong()) {
+                        "ASF pictures exceed maxArtworkCount."
+                    }
+                    require(dataSize <= limits.maxTotalArtworkBytes - totalPictureBytes) {
+                        "ASF pictures exceed maxTotalArtworkBytes."
+                    }
+                    totalPictureBytes += dataSize
+                    addMetadata(mimeBytes.toLong())
+                    addMetadata(descriptionBytes.toLong())
+                    addMetadata(value.pictureType.toByteArray(Charsets.UTF_8).size.toLong())
+                    addMetadata(dataSize)
+                }
+            }
+        }
+        require(names.size <= limits.containerLimits.maxContainerItemsPerLevel
+            && names.size <= limits.containerLimits.maxTotalContainerItems) {
+            "ASF attribute keys exceed the configured container limits."
+        }
+    }
+
+    private fun validateAsfText(
+        value: String,
+        description: String,
+        limits: ResourceLimits,
+        allowEmpty: Boolean = true
+    ) {
+        require(allowEmpty || value.isNotEmpty()) { "$description must not be empty." }
+        require('\u0000' !in value) { "$description must not contain NUL characters." }
+        var index = 0
+        while (index < value.length) {
+            when {
+                value[index].isHighSurrogate() -> {
+                    require(index + 1 < value.length && value[index + 1].isLowSurrogate()) {
+                        "$description contains malformed Unicode."
+                    }
+                    index += 2
+                }
+                value[index].isLowSurrogate() ->
+                    throw IllegalArgumentException("$description contains malformed Unicode.")
+                else -> index++
+            }
+        }
+        val bytes = value.toByteArray(Charsets.UTF_8).size
+        require(bytes <= limits.maxTextFieldBytes) { "$description exceeds maxTextFieldBytes." }
+    }
+
+    private fun toNativeAsfAttribute(attribute: AsfAttribute): NativeAsfAttribute {
+        var textValue = ""
+        var data = byteArrayOf()
+        var numericValue = 0L
+        var booleanValue = false
+        var pictureType = ""
+        var mimeType = ""
+        var description = ""
+        val kind = when (val value = attribute.value) {
+            is AsfAttributeValue.Text -> {
+                textValue = value.value
+                0
+            }
+            is AsfAttributeValue.Binary -> {
+                data = value.copyData()
+                1
+            }
+            is AsfAttributeValue.BooleanValue -> {
+                booleanValue = value.value
+                2
+            }
+            is AsfAttributeValue.DWord -> {
+                numericValue = value.value
+                3
+            }
+            is AsfAttributeValue.QWord -> {
+                numericValue = value.value
+                4
+            }
+            is AsfAttributeValue.Word -> {
+                numericValue = value.value.toLong()
+                5
+            }
+            is AsfAttributeValue.Guid -> {
+                data = value.copyData()
+                6
+            }
+            is AsfAttributeValue.Picture -> {
+                data = value.copyData()
+                pictureType = value.pictureType
+                mimeType = value.mimeType
+                description = value.description
+                7
+            }
+        }
+        return NativeAsfAttribute(
+            attribute.name, kind, attribute.language, attribute.stream, textValue, data,
+            numericValue, booleanValue, pictureType, mimeType, description
+        )
+    }
+
+    private fun fromNativeAsfAttribute(native: NativeAsfAttribute): AsfAttribute {
+        val value = when (native.valueKind) {
+            0 -> AsfAttributeValue.Text(native.textValue)
+            1 -> AsfAttributeValue.Binary(native.data)
+            2 -> AsfAttributeValue.BooleanValue(native.booleanValue)
+            3 -> AsfAttributeValue.DWord(native.numericValue)
+            4 -> AsfAttributeValue.QWord(native.numericValue)
+            5 -> AsfAttributeValue.Word(native.numericValue.toInt())
+            6 -> AsfAttributeValue.Guid(native.data)
+            7 -> AsfAttributeValue.Picture(
+                native.mimeType, native.description, native.pictureType, native.data
+            )
+            else -> throw IllegalStateException("TagLib returned an unsupported ASF attribute value kind.")
+        }
+        return AsfAttribute(native.name, value, native.language, native.stream)
     }
 
     internal fun validateApeKeyInput(key: String, limits: ResourceLimits) {

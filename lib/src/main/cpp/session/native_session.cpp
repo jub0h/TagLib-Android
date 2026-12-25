@@ -277,6 +277,10 @@ uint64_t NativeSession::maxArtworkCount() const { return maxArtworkCount_; }
 
 uint64_t NativeSession::maxTotalArtworkBytes() const { return maxTotalArtworkBytes_; }
 
+uint64_t NativeSession::maxArtworkMimeBytes() const { return maxArtworkMimeBytes_; }
+
+uint64_t NativeSession::maxArtworkDescriptionBytes() const { return maxArtworkDescriptionBytes_; }
+
 
 unsigned int NativeSession::maxContainerDepth() const { return containerBudget_.limits.maxContainerDepth; }
 

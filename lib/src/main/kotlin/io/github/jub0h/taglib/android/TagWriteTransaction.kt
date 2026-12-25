@@ -142,6 +142,51 @@ class TagWriteTransaction internal constructor() {
         }
     }
 
+    /** Replaces every value for one ASF attribute name with a single value. */
+    fun setAsfAttribute(attribute: AsfAttribute) {
+        add(
+            "setAsfAttribute(${attribute.name})",
+            { NativeSessionAdapter.validateAsfAttributeInput(attribute, it) }
+        ) {
+            it.setAsfAttribute(attribute)
+            TagWriteTransactionOutcome()
+        }
+    }
+
+    /** Replaces the complete multivalue collection for one ASF attribute name. */
+    fun setAsfAttributes(name: String, attributes: List<AsfAttribute>) {
+        val snapshot = attributes.toList()
+        add(
+            "setAsfAttributes($name)",
+            { NativeSessionAdapter.validateAsfAttributesInput(name, snapshot, it) }
+        ) {
+            it.setAsfAttributes(name, snapshot)
+            TagWriteTransactionOutcome()
+        }
+    }
+
+    /** Appends one value to the named ASF attribute collection. */
+    fun addAsfAttribute(attribute: AsfAttribute) {
+        add(
+            "addAsfAttribute(${attribute.name})",
+            { NativeSessionAdapter.validateAsfAttributeInput(attribute, it) }
+        ) {
+            it.addAsfAttribute(attribute)
+            TagWriteTransactionOutcome()
+        }
+    }
+
+    /** Removes the complete ASF attribute collection for [name]. */
+    fun removeAsfAttribute(name: String) {
+        add(
+            "removeAsfAttribute($name)",
+            { NativeSessionAdapter.validateAsfAttributeNameInput(name, it) }
+        ) {
+            it.removeAsfAttribute(name)
+            TagWriteTransactionOutcome()
+        }
+    }
+
     /** Creates or replaces one MP4 item in the transaction's Working Copy. */
     fun setMp4Item(item: Mp4Item) {
         add(
