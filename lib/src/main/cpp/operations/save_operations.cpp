@@ -153,6 +153,15 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
             throw NativeFailure(kSaveRejected, "save",
                     "TagLib rejected saving this format or metadata state.");
         }
+        if (format_ == Format::MP4 && mp4TagStripPending_) {
+            auto *mp4File = dynamic_cast<TagLib::MP4::File *>(file_.get());
+            if (mp4File == nullptr || !mp4File->strip(TagLib::MP4::File::MP4)
+                    || mp4File->hasMP4Tag() || !verifyMp4TagStripped()) {
+                throw NativeFailure(kWriteFailed, "save",
+                        "The pending MP4 metadata strip could not be re-applied and verified after TagLib save.");
+            }
+            verifyStream("save");
+        }
         constexpr uint64_t kId3v2MaximumBodySize = 0x0FFFFFFFULL;
         if (TagLib::ID3v2::Tag *savedId3v2Tag = id3v2TagIfPresent()) {
             const uint64_t renderedBodySize =

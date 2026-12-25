@@ -110,3 +110,6 @@ MP4 advertises `CHAPTERS_READ` at the format and session levels. Writable MP4 se
 - QuickTime writes cannot be performed when the movie duration or audio track is unavailable or outside the supported TagLib representation.
 - Malformed QuickTime structures can only be replaced/removed when the relevant track/reference and offset tables can be safely located.
 - This phase does not expose atom snapshots, arbitrary track creation, edit lists, chapter-track sample editing, attachments, or structured STEM values. Phase 4.11.4 later adds bounded read-only atom inspection, not generic atom mutation.
+## Phase 4.11.5 integration update
+
+The MP4 item-list strip operation targets `moov/udta/meta` and the standalone `moov/udta/stem` atom. Nero chapters (`chpl`) and QuickTime chapter tracks are separate structures and are not explicitly selected by TagLib's `MP4::File::strip(MP4)` implementation. Chapter APIs and their independent storage semantics are unchanged by phase 4.11.5.

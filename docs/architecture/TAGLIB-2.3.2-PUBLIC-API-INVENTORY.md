@@ -2626,6 +2626,15 @@ The ID3v1 adapter is available through TagLib accessors for MPEG, FLAC, APE, MPC
 
 **Binding decision:** `MP4::File::neroChapters()`, `setNeroChapters()`, `qtChapters()`, and `setQtChapters()` are exposed through `TagSession.mp4Chapters()`, `setMp4Chapters()`, and `removeMp4Chapters()`. The Kotlin API selects Nero or QuickTime explicitly; it does not merge the two stores. Chapter duration is derived because `MP4::Chapter` stores only title and start time.
 
+
+**`MP4::Properties` — `EXPOSE`.** The MP4 binding maps `bitsPerSample()`, `isEncrypted()`, `codec()`, and `codecId()` together with inherited duration, bitrate, sample rate, and channels into the detached `Mp4AudioProperties` snapshot. Non-positive measurements become null in Kotlin. The codec enum maps the pinned TagLib values in declaration order; `codecId` is retained independently so an unknown classification does not discard the sample-description FourCC.
+
+**`MP4::File::hasMP4Tag()` — `EXPOSE`.** `TagSession.hasMp4Tag()` reports whether the current TagLib atom tree contains the exact `moov/udta/meta/ilst` path. It is a live structural check, not the source-time `hasTag(AudioTagType.MP4_ITEM_LIST)` snapshot and not a test for arbitrary STEM/chapter atoms.
+
+**`MP4::File::strip(MP4)` — `WRAPPER`.** `TagSession.stripTag(AudioTagType.MP4_ITEM_LIST)` uses TagLib's selective MP4 strip implementation. In TagLib 2.3.2 this clears the `ilst` item map and also removes the standalone `stem` atom. Before mutation the binding scans the target `moov/udta/meta` structure and rejects ambiguous paths or unrecognized direct `meta` children, because upstream removes the complete `meta` atom rather than only `ilst`. The pending strip is repeated and verified after `MP4::File::save()`, which otherwise recreates an empty `ilst`. Nero and QuickTime chapter structures are separate from this strip target.
+
+**`MP4::Stem` — `WRAPPER`.** `StemValue` transports the exact `Stem::data()` byte vector as an opaque value with metadata-byte and field-count limits. TagLib 2.3.2 provides no structured parser for its contents, so no channel/stem schema is inferred. A strip operation removes this standalone `stem` atom as part of TagLib's documented implementation behavior.
+
 ### `mod/modfilebase.h`
 
 **`FileBase` — `WRAPPER`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
@@ -3331,7 +3340,7 @@ payload validation result.
 - `nativePublishContentUri`
 - `nativeClose`
 
-The bridge currently transports session open/close, audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. Typed JNI operations are also present for ID3v2 frames, MP4 items, MP4 Nero/QuickTime chapters, bounded MP4 atom snapshots and leaf-payload reads (`nativeGetMp4Atoms`, `nativeGetMp4AtomPayload`), and selected FLAC metadata operations. It does not declare typed JNI operations for APE items, ASF attributes, RIFF chunks, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
+The bridge currently transports session open/close, common and format-specific audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. Typed JNI operations are also present for ID3v2 frames, MP4 items, MP4 Nero/QuickTime chapters, bounded MP4 atom snapshots and leaf-payload reads (`nativeGetMp4Atoms`, `nativeGetMp4AtomPayload`), MP4-specific audio properties (`nativeGetMp4AudioProperties`), live MP4 tag presence (`nativeHasMp4Tag`), and selected FLAC metadata operations. It does not declare typed JNI operations for APE items, ASF attributes, RIFF chunks, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
 
 ### 6.3 Existing upstream symbols used by the native bridge
 
@@ -3355,7 +3364,7 @@ The bridge currently transports session open/close, audio properties, format inf
 | APE items / ASF attributes | Public typed item/attribute APIs and source implementations | Not exposed as typed Kotlin API |
 | FLAC blocks / pictures | Public typed metadata-block and picture APIs | Generic artwork read/write through normalized PICTURE properties; no full typed metadata-block API |
 | Ogg/Xiph comments | Public Xiph comment APIs | Common properties; no complete typed comment API |
-| MP4 items, atoms, cover art, chapters | Public typed APIs and source implementations | Typed MP4 item snapshots/mutations, dedicated ordered `covr` cover-art reads/mutations, independent Nero/QuickTime chapter snapshots/mutations, and bounded read-only atom hierarchy/payload inspection; generic atom mutation and structured STEM remain unexposed |
+| MP4 items, atoms, cover art, chapters, properties and STEM | Public typed APIs and source implementations | Typed MP4 item snapshots/mutations, raw opaque STEM bytes, dedicated ordered `covr` cover-art reads/mutations, independent Nero/QuickTime chapter snapshots/mutations, bounded read-only atom hierarchy/payload inspection, MP4-specific audio properties, live `hasMP4Tag()`, and guarded MP4 metadata stripping; generic atom mutation and structured STEM interpretation remain unexposed |
 | RIFF/WAV/AIFF structures | Public file/tag/properties APIs and RIFF support | Generic WAV/AIFF parser and common properties; no full chunk API |
 | DSF | Public file/properties API and source implementation | Parser admitted; common properties only |
 | DSDIFF | Public file/properties/DIIN tag API and source implementation | Not admitted |

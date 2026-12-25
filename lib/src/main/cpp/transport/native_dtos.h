@@ -121,6 +121,17 @@ struct NativeId3v2Info {
     std::vector<std::string> frameIdsInOrder;
 };
 
+struct NativeMp4AudioPropertiesRecord {
+    jlong durationMillis = 0;
+    jint bitrateKbps = 0;
+    jint sampleRateHz = 0;
+    jint channels = 0;
+    jint bitsPerSample = 0;
+    bool isEncrypted = false;
+    jint codec = 0;
+    std::string codecId;
+};
+
 struct NativeMp4CoverArtRecord {
     int format = 0;
     std::vector<uint8_t> data;

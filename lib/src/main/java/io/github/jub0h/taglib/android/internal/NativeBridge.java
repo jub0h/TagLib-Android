@@ -172,6 +172,12 @@ final class NativeBridge {
     static native void nativeRemoveId3v2Frames(long handle, String frameId)
             throws NativeTagLibException;
 
+    static native NativeMp4AudioProperties nativeGetMp4AudioProperties(long handle)
+            throws NativeTagLibException;
+
+    static native boolean nativeHasMp4Tag(long handle)
+            throws NativeTagLibException;
+
     static native NativeMp4Item[] nativeGetMp4Items(long handle)
             throws NativeTagLibException;
 

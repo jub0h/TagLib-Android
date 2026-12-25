@@ -23,6 +23,8 @@ import io.github.jub0h.taglib.android.Id3v2TagInfo
 import io.github.jub0h.taglib.android.Id3v2FrameInfo
 import io.github.jub0h.taglib.android.Id3v2WriteVersion
 import io.github.jub0h.taglib.android.Mp4Atom
+import io.github.jub0h.taglib.android.Mp4AudioCodec
+import io.github.jub0h.taglib.android.Mp4AudioProperties
 import io.github.jub0h.taglib.android.Mp4Item
 import io.github.jub0h.taglib.android.Mp4ItemValue
 import io.github.jub0h.taglib.android.Mp4ItemHandler
@@ -130,6 +132,27 @@ internal object NativeSessionAdapter {
                 channels = native.channels.takeIf { it > 0 }
             )
         }
+    }
+
+    fun mp4AudioProperties(handle: Long): Mp4AudioProperties? = translate {
+        NativeBridge.nativeGetMp4AudioProperties(handle)?.let { native ->
+            val codec = Mp4AudioCodec.values().getOrNull(native.codec)
+                ?: throw IllegalStateException("TagLib returned an unknown MP4 codec enum value.")
+            Mp4AudioProperties(
+                durationMillis = native.durationMillis.takeIf { it > 0L },
+                bitrateKbps = native.bitrateKbps.takeIf { it > 0 },
+                sampleRateHz = native.sampleRateHz.takeIf { it > 0 },
+                channels = native.channels.takeIf { it > 0 },
+                bitsPerSample = native.bitsPerSample.takeIf { it > 0 },
+                isEncrypted = native.isEncrypted,
+                codec = codec,
+                codecId = native.codecId.takeIf { it.isNotEmpty() }
+            )
+        }
+    }
+
+    fun hasMp4Tag(handle: Long): Boolean = translate {
+        NativeBridge.nativeHasMp4Tag(handle)
     }
 
     fun decodeFlacPicture(payload: ByteArray): FlacMetadataBlock.Picture = translate {
@@ -769,6 +792,9 @@ internal object NativeSessionAdapter {
         }
         require(item.value !is Mp4ItemValue.StemValue || item.atomDataType == 255) {
             "STEM values use the default atom data type."
+        }
+        require(item.value !is Mp4ItemValue.StemValue || item.key == "stem") {
+            "STEM values must use the standalone stem item key."
         }
         var metadataBytes = item.key.toByteArray(Charsets.UTF_8).size.toLong()
         var textFields = 1

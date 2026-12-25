@@ -23,6 +23,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `docs/architecture/PHASE-4.11.2-MP4-COVER-ART.md` | Defines the specialized MP4 `covr` cover-art model and ordered read/write operations, native format/MIME mapping, common artwork interoperability, opaque-item safeguards, and artwork resource limits. |
 | `docs/architecture/PHASE-4.11.3-MP4-CHAPTERS.md` | Defines independent Nero and QuickTime chapter representations, detached read states, duration derivation, safe replacement/removal, time/title constraints, resource budgets, and capability reporting. |
 | `docs/architecture/PHASE-4.11.4-MP4-ATOMS.md` | Defines bounded read-only MP4 atom hierarchy snapshots, payload-read restrictions, snapshot ownership/invalidation, recognized container prefixes, stream budgets, and the no-generic-write boundary. |
+| `docs/architecture/PHASE-4.11.5-MP4-PROPERTIES-STEM.md` | Defines MP4-specific audio properties, the opaque-byte STEM contract, live `hasMP4Tag()` semantics, and structurally guarded `ilst`/STEM stripping across Working Copy saves. |
 
 ## Root Configuration
 
@@ -54,10 +55,10 @@ It must be updated whenever the project structure or file responsibilities chang
 | File | Responsibility |
 |---|---|
 | `lib/build.gradle.kts` | Configures the Android library module, SDK levels, Java/Kotlin targets, NDK version, supported ABIs, CMake integration, dependencies, and consumer R8 rules. |
-| `lib/consumer-rules.pro` | Preserves JNI bridge methods, native exception metadata, and transport DTO members accessed from C++, including the grouped resource-budget DTO and MP4 atom snapshot DTO. |
+| `lib/consumer-rules.pro` | Preserves JNI bridge methods, native exception metadata, and transport DTO members accessed from C++, including the grouped resource-budget DTO, MP4 atom snapshot DTO, and MP4 audio-properties DTO. |
 | `lib/src/main/assets/third_party/taglib-notice.txt` | Packages the TagLib 2.3.2 MPL-1.1 attribution and source-availability notice with the Android library. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLib.kt` | Provides the public entry point for opening local files, filesystem paths, and supported Android URIs with immutable open options; Context-backed File/path and content URI sessions expose their respective publication paths, and MediaStore batch write-permission requests are created without launching UI. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android source descriptor, opaque native handle, optional private working copy, and local or content URI publication target; serializes session operations, executes grouped metadata, artwork, MP4 item, and chapter mutations with one save and no publication, exposes ID3v1/ID3v2 details and frame operations, typed MP4 item, cover-art, chapter, and bounded atom-inspection operations, and implements FAST/VERIFIED content publication. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android source descriptor, opaque native handle, optional private working copy, and local or content URI publication target; serializes session operations, executes grouped metadata, artwork, MP4 item, and chapter mutations with one save and no publication, exposes ID3v1/ID3v2 details and frame operations, typed MP4 item, cover-art, chapter, bounded atom-inspection, MP4 audio-properties, live tag-presence, and guarded strip operations, and implements FAST/VERIFIED content publication. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Defines immutable open options, resource profiles, and the source, read, text, artwork payload/count/aggregate/MIME/description, container, compression, and scan policy groups. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ResourceBudgets.kt` | Defines validated immutable container, compression, and scan budget groups with absolute ceilings. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the public exception hierarchy for source, parser, resource-limit, source-change, permission-recovery, publication-integrity, reason-coded publication, and cleanup failures. |
@@ -76,6 +77,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4ItemValue.kt` | Defines detached typed MP4 item values, including scalar/list values, binary payloads, cover-art entries, raw STEM bytes, and opaque unknown item bytes with defensive ownership. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4Chapter.kt` | Defines the independent Nero/QuickTime chapter selector, detached chapter entry/list models, malformed/absent/present state, and derived duration field. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4Atom.kt` | Defines one immutable MP4 atom hierarchy entry with snapshot-relative path, byte offsets/sizes, container metadata, UUID user type, and private session/snapshot ownership tokens. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4AudioProperties.kt` | Defines the detached MP4 technical-properties snapshot and stable codec enum while retaining the raw codec FourCC. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Defines the common metadata read/write contract, including multi-value properties, explicit unsupported-data removal, and nullable convenience fields. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteResult.kt` | Defines the immutable result of common metadata mutation, including values TagLib could not apply. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransaction.kt` | Defines the ordered write-transaction DSL for grouping common, family-scoped, unsupported-data, complex-property, artwork, MP4 item/cover-art/chapter, tag-family, and raw ID3v1 genre mutations before one save. |
@@ -88,14 +90,14 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/WorkingCopyManager.kt` | Creates exclusive private working-copy files, validates directory and source identity, checks available storage and source-size budgets, copies and verifies content with a fixed buffer, synchronizes the copy, acquires its exclusive advisory lock, and opportunistically removes only verified orphan copies while holding the directory coordination lock. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/WorkingCopy.kt` | Owns a session working-copy descriptor and lock; safely removes only the original file identity it created and releases the descriptor on session close. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeExceptionMapper.kt` | Maps stable internal JNI error codes into the public Kotlin exception hierarchy, including read-only metadata and ID3v1 genre writes, save, storage, source-change, and publication failures. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter, validates common, ID3v1/ID3v2, artwork, MP4 item/cover-art/chapter inputs, converts detached MP4 item/chapter/atom DTOs, validates atom snapshot ownership and payload reads, transports metadata mutation, save/publication, and file-lock operations, and converts native snapshots/results—including separate format and session capability sets—into public Kotlin models. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter, validates common, ID3v1/ID3v2, artwork, MP4 item/cover-art/chapter inputs, converts detached MP4 item/chapter/atom/property DTOs, validates atom snapshot ownership and payload reads, transports metadata mutation, save/publication, and file-lock operations, and converts native snapshots/results—including separate format and session capability sets—into public Kotlin models. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/IoMetricsSnapshot.kt` | Defines the internal detached snapshot of stream, container, decompression, and artwork-transfer counters. |
 
 ## Internal Java JNI Contract
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares package-private native entry points, loads the JNI library on demand, and exposes backend version, file-lock and session operations, common metadata, ID3v1/ID3v2 operations, typed MP4 item, cover-art, chapter, and atom-inspection transport, save/publication, I/O metrics, and write-state operations. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares package-private native entry points, loads the JNI library on demand, and exposes backend version, file-lock and session operations, common metadata, ID3v1/ID3v2 operations, typed MP4 item, cover-art, chapter, atom-inspection, and MP4 audio-properties/tag-presence transport, save/publication, I/O metrics, and write-state operations. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeErrorCode.java` | Defines stable numeric error codes exchanged between JNI and the Kotlin adapter. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagLibException.java` | Carries structured native error information, including code, operation, message, optional POSIX errno, resource name, measured actual/maximum values, and whether a failed content publication may have modified its destination. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeResourceBudgets.java` | Transports the immutable container, compression, and scan limits to JNI as flat primitive fields. |
@@ -106,6 +108,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMp4CoverArt.java` | Carries one MP4 cover-art encoding and detached payload across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMp4ChapterList.java` | Carries chapter state, title array, start-time array, and derived-duration array across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMp4Atom.java` | Carries one atom snapshot entry, its hierarchy path, byte layout, and native snapshot token across JNI. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMp4AudioProperties.java` | Carries common and MP4-specific audio measurements, encryption state, codec enum value, and codec FourCC across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeFormatInfo.java` | Transports detected format, MIME type, independently reported format and session capability names, and present tag types from JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagSnapshot.java` | Transports common textual property keys, multivalue rows, and unsupported metadata as a detached snapshot. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeIoMetrics.java` | Transports measured per-session stream, container, decompression, and artwork-transfer counters. |
@@ -139,6 +142,8 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/cpp/operations/mp4_chapter_operations.cpp` | Implements MP4 chapter snapshots, per-system Working Copy overlays, staged mutations, and failure handling. |
 | `lib/src/main/cpp/jni/mp4_chapters_jni.cpp` | Implements bounded JNI chapter snapshot, replacement, and removal transport. |
 | `lib/src/main/cpp/formats/mp4/mp4_atoms.h` | Declares the bounded MP4 box scanner, scan limits, payload reader, and structural failure type. |
+| `lib/src/main/cpp/operations/mp4_properties_operations.cpp` | Exposes detached `MP4::Properties` snapshots and `hasMP4Tag()`, and validates MP4 atom structure before stripping the `meta`/`ilst` and standalone `stem` structures. |
+| `lib/src/main/cpp/jni/mp4_properties_jni.cpp` | Transports MP4-specific audio properties and live MP4 tag presence through detached JNI values. |
 | `lib/src/main/cpp/formats/mp4/mp4_atoms.cpp` | Scans ISO BMFF atom headers and recognized container hierarchy through `CheckedFdIOStream`, validates offsets/sizes/prefixes, and performs separately bounded leaf-payload reads. |
 | `lib/src/main/cpp/operations/mp4_atom_operations.cpp` | Implements read-only atom snapshots, session-generation tokens, Working Copy invalidation, and payload-read validation on `NativeSession`. |
 | `lib/src/main/cpp/jni/mp4_atoms_jni.cpp` | Transports atom hierarchy records and bounded leaf payloads through JNI. |
@@ -422,7 +427,7 @@ The specialized API reuses the phase 4.11.1 typed `CoverArtList` JNI transport. 
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMp4ChapterList.java` | Carries chapter state, title array, start-time array, and duration array through JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares chapter-system snapshot, replacement, and removal JNI operations. |
 | `lib/src/main/cpp/transport/native_dtos.h` | Defines detached native chapter/list and MP4 atom snapshot records without retaining TagLib objects. |
-| `lib/src/main/cpp/session/native_session.h` | Declares MP4 chapter operations, per-system staged snapshots, and generation-bound atom hierarchy snapshots for Working Copy reads. |
+| `lib/src/main/cpp/session/native_session.h` | Declares MP4 property/strip operations, pending-strip state, chapter operations and per-system staged snapshots, and generation-bound atom hierarchy snapshots for Working Copy reads. |
 | `lib/src/main/cpp/formats/mp4/mp4_chapters.h` | Declares bounded Nero/QuickTime parsing, staged mutation, safe removal, and duration derivation. |
 | `lib/src/main/cpp/formats/mp4/mp4_chapters.cpp` | Validates `chpl`, `tref/chap`, QuickTime sample tables, chunk-offset updates, write ranges, and chapter resource budgets. |
 | `lib/src/main/cpp/operations/mp4_chapter_operations.cpp` | Connects chapter parsing/staging to the native session and invalidates the write state after partial mutation failure. |
@@ -432,6 +437,23 @@ The specialized API reuses the phase 4.11.1 typed `CoverArtList` JNI transport. 
 | `lib/consumer-rules.pro` | Preserves the native chapter DTO constructor and fields accessed by JNI. |
 | `docs/architecture/PHASE-4.11.3-MP4-CHAPTERS.md` | Records chapter model semantics, system-specific limits, safe removal rules, budgets, and phase boundaries. |
 | `docs/architecture/PHASE-4.11.4-MP4-ATOMS.md` | Records the read-only atom snapshot contract, supported container parsing, payload restrictions, snapshot identity, and structural/resource failure behavior. |
+
+## MP4 Properties and STEM (Phase 4.11.5)
+
+| File | Responsibility |
+|---|---|
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4AudioProperties.kt` | Exposes MP4-specific technical properties, the codec classification, and the raw codec FourCC. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes `mp4AudioProperties`, live `hasMp4Tag()`, and the existing guarded `stripTag(MP4_ITEM_LIST)` operation. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts the MP4 audio-properties JNI DTO into nullable detached Kotlin measurements and exposes the live tag-presence query. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMp4AudioProperties.java` | Carries the MP4 audio-properties snapshot across JNI. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares MP4 properties and `hasMP4Tag()` JNI operations. |
+| `lib/src/main/cpp/operations/mp4_properties_operations.cpp` | Reads `MP4::Properties` and performs bounded atom-tree preflight/postcondition checks for the TagLib MP4 strip operation. |
+| `lib/src/main/cpp/jni/mp4_properties_jni.cpp` | Creates the detached MP4 properties DTO and returns live tag-presence state. |
+| `lib/src/main/cpp/session/native_session.h` | Declares MP4 properties/presence operations and the persistent pending-strip state. |
+| `lib/src/main/cpp/operations/save_operations.cpp` | Reapplies and verifies a pending MP4 strip after `MP4::File::save()` recreates the empty `ilst` atom. |
+| `lib/src/main/cpp/formats/tag_registry.cpp` | Advertises MP4 advanced-property reads and format-specific metadata removal only where the relevant session supports them. |
+| `lib/consumer-rules.pro` | Preserves the JNI MP4 audio-properties DTO constructor and fields. |
+| `docs/architecture/PHASE-4.11.5-MP4-PROPERTIES-STEM.md` | Documents the MP4 properties, opaque STEM transport, tag-presence semantics, guarded strip behavior, and full 4.11.x coverage. |
 
 ## Generic ComplexProperty API (Phase 4.7.2)
 

@@ -71,3 +71,6 @@ The implementation is split across `formats/mp4/mp4_atoms.*`, `operations/mp4_at
 ## Validation boundary
 
 Static host C++ syntax checks, Java DTO descriptor inspection, and patch application checks are performed for this phase. Android compilation and device/runtime behavior remain subject to the project's GitHub Actions and user-side validation. No Android build result is implied by this document.
+## Phase 4.11.5 integration update
+
+MP4 atom snapshots are used as a bounded structural preflight for the TagLib selective strip operation. The strip invalidates existing atom snapshots. After a successful save and parser reopen, a fresh snapshot can be enumerated. The preflight rejects ambiguous `moov`/`udta`/`meta` paths and any unrecognized direct child of the target `meta`, because TagLib removes that complete container while stripping `ilst`.

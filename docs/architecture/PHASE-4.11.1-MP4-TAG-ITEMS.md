@@ -162,3 +162,6 @@ those two layers.
   outside `ilst`.
 - **4.11.5 — Properties and advanced structures:** MP4 technical properties,
   structured STEM access, and remaining advanced APIs.
+## Phase 4.11.5 integration update
+
+The `StemValue` entry is the opaque byte transport for TagLib `MP4::Stem::data()`; it is not a structured manifest model. Writes require the standalone `stem` key and retain the existing metadata-byte and field-count limits. TagLib 2.3.2's `MP4::File::strip(MP4)` clears the item map and removes both the `ilst` metadata container and the standalone `stem` atom. The binding preflights the complete target `meta` container before allowing that operation and reapplies the strip after save.

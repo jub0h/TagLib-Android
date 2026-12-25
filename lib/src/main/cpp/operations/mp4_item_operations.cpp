@@ -402,6 +402,7 @@ void NativeSession::setMp4Item(const NativeMp4ItemRecord &item) {
     saved_ = false;
     try {
         tag->setItem(key, value);
+        markMp4TagModified();
         verifyStream("setMp4Item");
     } catch (...) {
         writeFailed_ = true;

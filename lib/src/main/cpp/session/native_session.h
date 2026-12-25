@@ -103,6 +103,16 @@ public:
 
     bool speexAudioProperties(NativeSpeexAudioProperties *result);
 
+    bool mp4AudioProperties(NativeMp4AudioPropertiesRecord *result);
+
+    bool hasMp4Tag();
+
+    void validateMp4TagStrip();
+
+    bool verifyMp4TagStripped();
+
+    void markMp4TagModified();
+
     bool oggFlacAudioProperties(NativeFlacAudioProperties *result);
 
     bool flacIXMLData(std::string *result);
@@ -343,6 +353,7 @@ private:
     bool contentPublished_;
     struct stat contentPublicationStatus_;
     bool writeFailed_;
+    bool mp4TagStripPending_ = false;
     std::array<bool, 2> hasStagedMp4Chapters_{{false, false}};
     std::array<NativeMp4ChapterListRecord, 2> stagedMp4Chapters_{};
     mutable uint64_t mp4AtomSnapshotGeneration_ = 1U;

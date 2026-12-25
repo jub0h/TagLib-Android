@@ -188,6 +188,10 @@ TagLib::PropertyMap NativeSession::mutateTagProperties(
     saved_ = false;
     try {
         TagLib::PropertyMap unhandled = tag->setProperties(updated);
+        if (format_ == Format::MP4 && typeName == "MP4_ITEM_LIST"
+                && mode != 3 && !tag->properties().isEmpty()) {
+            markMp4TagModified();
+        }
         if (preserveId3v1Genre) {
             id3v1Tag->setGenreNumber(originalId3v1Genre);
         }
@@ -301,6 +305,10 @@ bool NativeSession::setTagComplexProperties(
     saved_ = false;
     try {
         const bool applied = tag->setComplexProperties(key, values);
+        if (applied && !values.isEmpty() && format_ == Format::MP4
+                && typeName == "MP4_ITEM_LIST") {
+            markMp4TagModified();
+        }
         verifyStream("setTagComplexProperties");
         return applied;
     } catch (...) {

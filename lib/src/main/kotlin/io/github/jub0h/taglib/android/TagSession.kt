@@ -88,6 +88,11 @@ class TagSession internal constructor(
     val audioProperties: AudioProperties
         get() = withNativeSession(NativeSessionAdapter::audioProperties)
 
+    /** Returns MP4-specific technical properties, or null for non-MP4 sessions. */
+    @get:Throws(TagLibException::class)
+    val mp4AudioProperties: Mp4AudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::mp4AudioProperties)
+
     /** Returns MPEG-specific properties, or null for non-MPEG sessions. */
     @get:Throws(TagLibException::class)
     val mpegProperties: MpegAudioProperties?
@@ -216,6 +221,10 @@ class TagSession internal constructor(
         NativeSessionAdapter.hasTag(handle, type)
     }
 
+    /** Returns whether the current MP4 atom tree contains `moov/udta/meta/ilst`. */
+    @Throws(TagLibException::class)
+    fun hasMp4Tag(): Boolean = withNativeSession(NativeSessionAdapter::hasMp4Tag)
+
     /**
      * Creates the in-memory tag object for [type] when the format exposes it.
      * Empty tags are not guaranteed to be serialized until metadata is added
@@ -229,8 +238,10 @@ class TagSession internal constructor(
     /**
      * Removes only [type] when the concrete TagLib file implementation
      * exposes a selective strip operation for that family. On native FLAC,
-     * stripping XiphComment also clears its embedded picture collection, as
-     * required by TagLib 2.3.2's FLAC::File implementation.
+     * stripping XiphComment also clears its embedded picture collection. For
+     * MP4_ITEM_LIST, TagLib 2.3.2 removes both `ilst` metadata and the standalone
+     * `stem` atom; the operation rejects `meta` containers with unrecognized
+     * direct children because TagLib removes that complete container.
      */
     @Throws(TagLibException::class)
     fun stripTag(type: AudioTagType) {

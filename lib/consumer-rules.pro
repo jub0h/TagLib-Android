@@ -68,3 +68,8 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeMp4Atom {
     *;
 }
+
+# Preserve the JNI MP4-specific audio-properties DTO constructor and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeMp4AudioProperties {
+    *;
+}

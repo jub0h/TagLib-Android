@@ -32,6 +32,8 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
                 result.emplace_back("MP4_ITEMS_READ");
                 result.emplace_back("CHAPTERS_READ");
                 result.emplace_back("MP4_ATOMS_READ");
+                result.emplace_back("ADVANCED_PROPERTIES_READ");
+                result.emplace_back("FORMAT_SPECIFIC_METADATA_REMOVE");
             }
             break;
     }
@@ -91,6 +93,7 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
         result.emplace_back("MP4_ITEMS_READ");
         result.emplace_back("CHAPTERS_READ");
         result.emplace_back("MP4_ATOMS_READ");
+        result.emplace_back("ADVANCED_PROPERTIES_READ");
     }
     if (hasWritableTagSession()) {
         result.emplace_back("COMMON_TAG_WRITE");
@@ -101,6 +104,7 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
             result.emplace_back("CHAPTERS_WRITE");
             result.emplace_back("CHAPTERS_CREATE");
             result.emplace_back("CHAPTERS_REMOVE");
+            result.emplace_back("FORMAT_SPECIFIC_METADATA_REMOVE");
         }
         if (supportsArtworkMutation()) {
             result.emplace_back("EMBEDDED_PICTURES_WRITE");
@@ -325,6 +329,9 @@ void NativeSession::createTag(const std::string &typeName) {
     }
     try {
         (void) tagForType(typeName, true, "createTag");
+        if (format_ == Format::MP4 && typeName == "MP4_ITEM_LIST") {
+            markMp4TagModified();
+        }
         saved_ = false;
         verifyStream("createTag");
     } catch (...) {
@@ -335,7 +342,8 @@ void NativeSession::createTag(const std::string &typeName) {
 
 
 void NativeSession::stripTag(const std::string &typeName) {
-    ensureWritable("stripTag");
+    const bool strippingMp4ItemList = format_ == Format::MP4 && typeName == "MP4_ITEM_LIST";
+    ensureWritable("stripTag", !strippingMp4ItemList);
     taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
     taglib_android::ScopedContainerBudget containerScope(containerBudget_);
     verifyBudgetState("stripTag");
@@ -343,6 +351,10 @@ void NativeSession::stripTag(const std::string &typeName) {
     if (std::find(strippable.begin(), strippable.end(), typeName) == strippable.end()) {
         throw NativeFailure(kInvalidArgument, "stripTag",
                 "TagLib 2.3.2 does not expose a verified selective strip operation for this tag family.");
+    }
+    if (strippingMp4ItemList) {
+        validateMp4TagStrip();
+        invalidateMp4AtomSnapshot();
     }
     saved_ = false;
     try {
@@ -409,6 +421,10 @@ void NativeSession::stripTag(const std::string &typeName) {
                 if (file == nullptr || !file->strip(TagLib::MP4::File::MP4)) {
                     throw std::runtime_error("MP4 strip failed");
                 }
+                if (file->hasMP4Tag() || !verifyMp4TagStripped()) {
+                    throw std::runtime_error("MP4 strip did not remove ilst and stem completely");
+                }
+                mp4TagStripPending_ = true;
                 break;
             }
             case Format::OGG_OPUS:

@@ -47,6 +47,7 @@ NativeSession::NativeSession(
           contentPublished_(false),
           contentPublicationStatus_{},
           writeFailed_(false),
+          mp4TagStripPending_(false),
           closed_(false) {
     sourcePresentTagTypes_ = detectPresentTagTypes();
 }

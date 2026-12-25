@@ -116,3 +116,6 @@ contract, so write operations are not advertised on read-only sessions.
   custom-atom mutation outside the specialized APIs.
 - Phase 4.11.5 remains responsible for MP4 technical properties and structured
   STEM interpretation.
+## Phase 4.11.5 integration update
+
+The `covr` item is part of the `ilst` metadata removed by `stripTag(MP4_ITEM_LIST)`. Before stripping, the binding validates the complete `moov/udta/meta` child set because TagLib 2.3.2 removes the whole `meta` atom rather than only `ilst`; unknown direct `meta` children cause the operation to fail closed.
