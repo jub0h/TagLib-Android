@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <sys/stat.h>
 #include <vector>
@@ -118,6 +119,16 @@ public:
     void setWavInfoField(const std::string &id, const std::string &value);
 
     void removeWavInfoField(const std::string &id);
+
+    bool wavBroadcastInfo(NativeWavBroadcastInfo *result);
+
+    bool wavBextData(TagLib::ByteVector *result);
+
+    void setWavBextData(const TagLib::ByteVector &value);
+
+    bool wavIXMLData(std::string *result);
+
+    void setWavIXMLData(const std::string &value);
 
     bool hasMp4Tag();
 
@@ -397,6 +408,8 @@ private:
     struct stat contentPublicationStatus_;
     bool writeFailed_;
     bool mp4TagStripPending_ = false;
+    std::optional<bool> wavBextPresentOverride_;
+    std::optional<bool> wavIXMLPresentOverride_;
     std::array<bool, 2> hasStagedMp4Chapters_{{false, false}};
     std::array<NativeMp4ChapterListRecord, 2> stagedMp4Chapters_{};
     mutable uint64_t mp4AtomSnapshotGeneration_ = 1U;

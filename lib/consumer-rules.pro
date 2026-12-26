@@ -106,3 +106,8 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeWavInfoField {
     *;
 }
+
+# Preserve the JNI WAV broadcast-metadata DTO constructor and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeWavBroadcastInfo {
+    *;
+}

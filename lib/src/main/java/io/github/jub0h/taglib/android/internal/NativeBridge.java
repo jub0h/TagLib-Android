@@ -196,6 +196,21 @@ final class NativeBridge {
     static native void nativeRemoveWavInfoField(long handle, String id)
             throws NativeTagLibException;
 
+    static native NativeWavBroadcastInfo nativeGetWavBroadcastInfo(long handle)
+            throws NativeTagLibException;
+
+    static native byte[] nativeGetWavBextData(long handle)
+            throws NativeTagLibException;
+
+    static native void nativeSetWavBextData(long handle, byte[] value)
+            throws NativeTagLibException;
+
+    static native String nativeGetWavIXMLData(long handle)
+            throws NativeTagLibException;
+
+    static native void nativeSetWavIXMLData(long handle, String value)
+            throws NativeTagLibException;
+
     static native boolean nativeHasMp4Tag(long handle)
             throws NativeTagLibException;
 

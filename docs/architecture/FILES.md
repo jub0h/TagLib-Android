@@ -504,6 +504,26 @@ TagLib patch and is not claimed by this phase.
 | `lib/consumer-rules.pro` | Preserves the RIFF INFO DTO constructor and fields accessed by JNI. |
 | `docs/architecture/PHASE-4.13.1-WAV-INFO.md` | Documents the typed field API, INFO/ID3v2 separation, TagLib normalization behavior, resource budgets, and preservation limits. |
 
+## WAV Broadcast and iXML API (Phase 4.13.2)
+
+| File | Responsibility |
+|---|---|
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/WavBroadcastInfo.kt` | Defines a detached snapshot of WAV BEXT and iXML chunk presence. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes BEXT as defensive raw bytes, iXML as TagLib-decoded UTF-8 text, and effective chunk presence including pending Working Copy mutations. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransaction.kt` | Adds ordered complete-payload BEXT/iXML replacements and removals with preflight resource validation. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates metadata/text/chunk ceilings and transports absent versus present-empty values without collapsing them. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeWavBroadcastInfo.java` | Carries immutable BEXT/iXML presence flags across JNI. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares WAV broadcast-metadata presence, payload reads, and complete-payload mutations. |
+| `lib/src/main/cpp/transport/native_dtos.h` | Defines the detached WAV broadcast-metadata presence record. |
+| `lib/src/main/cpp/session/native_session.h` | Declares session operations and pending-presence overrides used before a successful save. |
+| `lib/src/main/cpp/operations/wav_broadcast_operations.cpp` | Implements WAV-only BEXT/iXML payload access, validated mutation, and effective presence reporting. |
+| `lib/src/main/cpp/jni/wav_broadcast_jni.cpp` | Transports broadcast presence, BEXT bytes, and iXML UTF-8 text between native code and Java. |
+| `lib/src/main/cpp/operations/save_operations.cpp` | Validates existing BEXT/iXML payload sizes, rejects present-empty chunks that TagLib 2.3.2 would silently discard, and clears pending presence overrides only after successful save validation. |
+| `lib/src/main/cpp/formats/tag_registry.cpp` | Advertises WAV broadcast metadata reads for all WAV sessions and mutations only for writable sessions. |
+| `lib/src/main/cpp/CMakeLists.txt` | Adds the WAV broadcast operation and JNI translation units. |
+| `lib/consumer-rules.pro` | Preserves the WAV broadcast presence DTO constructor and fields accessed by JNI. |
+| `docs/architecture/PHASE-4.13.2-WAV-BROADCAST-METADATA.md` | Documents BEXT/iXML semantics, TagLib limitations, resource budgets, and save-time preservation guard. |
+
 ## MP4 Tag and Item API (Phase 4.11.1)
 
 | File | Responsibility |

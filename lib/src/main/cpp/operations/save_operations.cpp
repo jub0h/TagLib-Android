@@ -1,5 +1,9 @@
 #include "native_bridge_internal.h"
 
+#include <cstdint>
+#include <limits>
+#include <string>
+
 namespace taglib_android::internal {
 
 void NativeSession::saveAndVerify(jint requestedId3v2Version) {
@@ -30,6 +34,62 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
         }
 
         constexpr uint64_t kFlacMetadataBlockMaximum = 0x00FFFFFFULL;
+        if (auto *wav = dynamic_cast<TagLib::RIFF::WAV::File *>(file_.get())) {
+            // TagLib's WAV writer removes present-empty broadcast chunks on save.
+            // Reject unchanged instances rather than silently losing source data.
+            const bool hasBext = wavBextPresentOverride_.value_or(wav->hasBEXTData());
+            if (hasBext) {
+                const TagLib::ByteVector bext = wav->BEXTData();
+                const uint64_t bextSize = static_cast<uint64_t>(bext.size());
+                if (bext.isEmpty()) {
+                    throw NativeFailure(kSaveRejected, "save",
+                            "The present-empty WAV BEXT chunk cannot be preserved by TagLib 2.3.2; explicitly replace or remove it before saving.");
+                }
+                if (bextSize > maxMetadataBytes_) {
+                    throw NativeFailure(kResourceLimit, "save",
+                            "The WAV BEXT data exceeds maxMetadataBytes.", 0,
+                            "maxMetadataBytes", static_cast<jlong>(bextSize),
+                            static_cast<jlong>(maxMetadataBytes_));
+                }
+                if (bextSize > 0xFFFFFFFFULL
+                        || bextSize > static_cast<uint64_t>(std::numeric_limits<jsize>::max())) {
+                    throw NativeFailure(kResourceLimit, "save",
+                            "The WAV BEXT data exceeds the RIFF chunk-size or JNI array limit.");
+                }
+            }
+
+            const bool hasIXML = wavIXMLPresentOverride_.value_or(wav->hasiXMLData());
+            if (hasIXML) {
+                const std::string ixml = wav->iXMLData().to8Bit(true);
+                const uint64_t ixmlSize = static_cast<uint64_t>(ixml.size());
+                if (ixml.empty()) {
+                    throw NativeFailure(kSaveRejected, "save",
+                            "The present-empty WAV iXML chunk cannot be preserved by TagLib 2.3.2; explicitly replace or remove it before saving.");
+                }
+                if (ixmlSize > maxMetadataBytes_) {
+                    throw NativeFailure(kResourceLimit, "save",
+                            "The WAV iXML data exceeds maxMetadataBytes.", 0,
+                            "maxMetadataBytes", static_cast<jlong>(ixmlSize),
+                            static_cast<jlong>(maxMetadataBytes_));
+                }
+                if (ixmlSize > maxTextFieldBytes_) {
+                    throw NativeFailure(kResourceLimit, "save",
+                            "The WAV iXML data exceeds maxTextFieldBytes.", 0,
+                            "maxTextFieldBytes", static_cast<jlong>(ixmlSize),
+                            static_cast<jlong>(maxTextFieldBytes_));
+                }
+                if (ixmlSize > 0xFFFFFFFFULL
+                        || ixmlSize > static_cast<uint64_t>(std::numeric_limits<jsize>::max())) {
+                    throw NativeFailure(kResourceLimit, "save",
+                            "The WAV iXML data exceeds the RIFF chunk-size or JNI string limit.");
+                }
+                if (ixml.find('\0') != std::string::npos) {
+                    throw NativeFailure(kSaveRejected, "save",
+                            "The existing WAV iXML data contains an embedded NUL character.");
+                }
+            }
+        }
+
         if (auto *oggFlac = dynamic_cast<TagLib::Ogg::FLAC::File *>(file_.get())) {
             if (!oggFlac->hasXiphComment()) {
                 throw NativeFailure(kSaveRejected, "save",
@@ -288,6 +348,8 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
         stream_ = std::move(validationStream);
         file_ = std::move(validationFile);
         saved_ = true;
+        wavBextPresentOverride_.reset();
+        wavIXMLPresentOverride_.reset();
         mp4AtomChangesPending_ = false;
         mp4AtomSnapshotValid_ = false;
         mp4AtomSnapshot_.clear();

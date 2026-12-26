@@ -200,6 +200,11 @@ struct NativeWavInfoFieldRecord {
     std::string value;
 };
 
+struct NativeWavBroadcastInfo {
+    bool hasBextData = false;
+    bool hasIXMLData = false;
+};
+
 struct NativeAsfAttributeRecord {
     std::string name;
     // 0=text, 1=binary, 2=boolean, 3=dword, 4=qword, 5=word, 6=guid, 7=picture.

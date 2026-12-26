@@ -29,6 +29,7 @@ import io.github.jub0h.taglib.android.ApeTagInfo
 import io.github.jub0h.taglib.android.AsfAttribute
 import io.github.jub0h.taglib.android.AsfAttributeValue
 import io.github.jub0h.taglib.android.WavInfoField
+import io.github.jub0h.taglib.android.WavBroadcastInfo
 import io.github.jub0h.taglib.android.Id3v2TagInfo
 import io.github.jub0h.taglib.android.Id3v2FrameInfo
 import io.github.jub0h.taglib.android.Id3v2WriteVersion
@@ -669,6 +670,56 @@ internal object NativeSessionAdapter {
     fun removeWavInfoField(handle: Long, id: String, limits: ResourceLimits) {
         validateWavInfoFieldIdInput(id, limits)
         translate { NativeBridge.nativeRemoveWavInfoField(handle, id) }
+    }
+
+    fun wavBroadcastInfo(handle: Long): WavBroadcastInfo? = translate {
+        NativeBridge.nativeGetWavBroadcastInfo(handle)?.let { native ->
+            WavBroadcastInfo(native.hasBextData, native.hasIXMLData)
+        }
+    }
+
+    fun wavBextData(handle: Long, limits: ResourceLimits): ByteArray? = translate {
+        NativeBridge.nativeGetWavBextData(handle)?.also {
+            validateWavBextDataInput(it, limits)
+        }
+    }
+
+    fun setWavBextData(handle: Long, value: ByteArray?, limits: ResourceLimits) {
+        validateWavBextDataInput(value, limits)
+        translate { NativeBridge.nativeSetWavBextData(handle, value) }
+    }
+
+    fun wavIXMLData(handle: Long, limits: ResourceLimits): String? = translate {
+        NativeBridge.nativeGetWavIXMLData(handle)?.also {
+            validateWavIXMLDataInput(it, limits)
+        }
+    }
+
+    fun setWavIXMLData(handle: Long, value: String?, limits: ResourceLimits) {
+        validateWavIXMLDataInput(value, limits)
+        translate { NativeBridge.nativeSetWavIXMLData(handle, value) }
+    }
+
+    internal fun validateWavBextDataInput(data: ByteArray?, limits: ResourceLimits) {
+        if (data == null) return
+        require(data.size.toLong() <= limits.maxMetadataBytes) {
+            "WAV BEXT data exceeds maxMetadataBytes."
+        }
+        require(data.size.toLong() <= 0xFFFF_FFFFL) {
+            "WAV BEXT data exceeds the RIFF chunk-size limit."
+        }
+    }
+
+    internal fun validateWavIXMLDataInput(data: String?, limits: ResourceLimits) {
+        if (data == null) return
+        validateWavInfoText(data, "WAV iXML data", limits)
+        val bytes = data.toByteArray(Charsets.UTF_8).size.toLong()
+        require(bytes <= limits.maxMetadataBytes) {
+            "WAV iXML data exceeds maxMetadataBytes."
+        }
+        require(bytes <= 0xFFFF_FFFFL) {
+            "WAV iXML data exceeds the RIFF chunk-size limit."
+        }
     }
 
     internal fun validateWavInfoFieldIdInput(id: String, limits: ResourceLimits) {

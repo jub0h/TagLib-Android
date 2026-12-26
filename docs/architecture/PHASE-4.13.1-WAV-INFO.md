@@ -2,7 +2,7 @@
 
 ## Scope
 
-This phase exposes TagLib 2.3.2 `RIFF::Info::Tag` fields for WAV sessions. It does not introduce a RIFF parser or arbitrary chunk API. BEXT, iXML and general RIFF chunk traversal remain separate roadmap phases.
+This phase exposes TagLib 2.3.2 `RIFF::Info::Tag` fields for WAV sessions. It does not introduce a RIFF parser or arbitrary chunk API. BEXT/iXML payload operations are implemented in phase 4.13.2; general RIFF chunk traversal remains a separate roadmap phase.
 
 ## Public API
 
@@ -54,7 +54,7 @@ Aggregated native byte counts use checked additions. Native snapshots are valida
 
 ## Out of scope
 
-- WAV BEXT and iXML read/write APIs (phase 4.13.2).
+- Raw WAV BEXT and iXML payload operations are covered by phase 4.13.2; structured BEXT fields and XML node editing remain out of scope.
 - General RIFF chunk enumeration or mutation (phase 4.13.3).
 - AIFF-specific structures (phase 4.13.4).
 - Raw byte preservation or an alternative RIFF INFO string handler.

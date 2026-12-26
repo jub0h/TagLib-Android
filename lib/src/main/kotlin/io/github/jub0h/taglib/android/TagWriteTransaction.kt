@@ -209,6 +209,29 @@ class TagWriteTransaction internal constructor() {
         }
     }
 
+    /** Replaces or removes the raw WAV BEXT payload in transaction order. */
+    fun setWavBextData(data: ByteArray?) {
+        val snapshot = data?.copyOf()
+        add(
+            "setWavBextData",
+            { NativeSessionAdapter.validateWavBextDataInput(snapshot, it) }
+        ) {
+            it.wavBextData = snapshot?.copyOf()
+            TagWriteTransactionOutcome()
+        }
+    }
+
+    /** Replaces or removes the complete WAV iXML text payload in transaction order. */
+    fun setWavIXMLData(data: String?) {
+        add(
+            "setWavIXMLData",
+            { NativeSessionAdapter.validateWavIXMLDataInput(data, it) }
+        ) {
+            it.wavIXMLData = data
+            TagWriteTransactionOutcome()
+        }
+    }
+
     /** Creates or replaces one MP4 item in the transaction's Working Copy. */
     fun setMp4Item(item: Mp4Item) {
         add(

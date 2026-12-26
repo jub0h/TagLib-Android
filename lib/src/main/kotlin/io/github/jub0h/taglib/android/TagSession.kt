@@ -415,6 +415,48 @@ class TagSession internal constructor(
         }
     }
 
+    /** Returns BEXT/iXML chunk presence for WAV, or null for other formats. */
+    @get:Throws(TagLibException::class)
+    val wavBroadcastInfo: WavBroadcastInfo?
+        get() = withNativeSession(NativeSessionAdapter::wavBroadcastInfo)
+
+    /**
+     * Reads the raw WAV BEXT payload. Null means the chunk is absent; an empty
+     * array means a present-empty chunk. Assigning null or an empty array
+     * removes BEXT when the Working Copy is saved.
+     */
+    @get:Throws(TagLibException::class)
+    @set:Throws(TagLibException::class)
+    var wavBextData: ByteArray?
+        get() = withNativeSession { handle ->
+            NativeSessionAdapter.wavBextData(handle, resourceLimits)?.copyOf()
+        }
+        set(value) {
+            NativeSessionAdapter.validateWavBextDataInput(value, resourceLimits)
+            val snapshot = value?.copyOf()
+            withNativeSession { handle ->
+                NativeSessionAdapter.setWavBextData(handle, snapshot, resourceLimits)
+            }
+        }
+
+    /**
+     * Reads WAV iXML as TagLib-decoded UTF-8 text. Null means absent; an empty
+     * string means a present-empty chunk. Assigning null or empty removes iXML
+     * when the Working Copy is saved.
+     */
+    @get:Throws(TagLibException::class)
+    @set:Throws(TagLibException::class)
+    var wavIXMLData: String?
+        get() = withNativeSession { handle ->
+            NativeSessionAdapter.wavIXMLData(handle, resourceLimits)
+        }
+        set(value) {
+            NativeSessionAdapter.validateWavIXMLDataInput(value, resourceLimits)
+            withNativeSession { handle ->
+                NativeSessionAdapter.setWavIXMLData(handle, value, resourceLimits)
+            }
+        }
+
     /** Creates or replaces one APE item in the Working Copy. */
     @Throws(TagLibException::class)
     fun setApeItem(item: ApeItem) {
