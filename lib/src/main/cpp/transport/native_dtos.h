@@ -205,6 +205,15 @@ struct NativeWavBroadcastInfo {
     bool hasIXMLData = false;
 };
 
+struct NativeRiffChunkInfo {
+    uint32_t index = 0U;
+    std::string id;
+    uint64_t dataSize = 0U;
+    uint64_t offset = 0U;
+    uint32_t paddingSize = 0U;
+    bool known = false;
+};
+
 struct NativeAsfAttributeRecord {
     std::string name;
     // 0=text, 1=binary, 2=boolean, 3=dword, 4=qword, 5=word, 6=guid, 7=picture.

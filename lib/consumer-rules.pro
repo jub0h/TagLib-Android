@@ -111,3 +111,12 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeWavBroadcastInfo {
     *;
 }
+
+# Preserve the JNI RIFF chunk snapshot DTO constructors and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeRiffChunkInfo {
+    *;
+}
+
+-keep class io.github.jub0h.taglib.android.internal.NativeRiffChunkSnapshot {
+    *;
+}

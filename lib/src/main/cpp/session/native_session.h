@@ -130,6 +130,10 @@ public:
 
     void setWavIXMLData(const std::string &value);
 
+    bool riffChunkSnapshot(std::vector<NativeRiffChunkInfo> *result);
+
+    TagLib::ByteVector readRiffChunkData(int index);
+
     bool hasMp4Tag();
 
     void validateMp4TagStrip();

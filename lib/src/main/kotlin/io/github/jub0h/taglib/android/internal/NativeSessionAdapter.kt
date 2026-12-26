@@ -30,6 +30,8 @@ import io.github.jub0h.taglib.android.AsfAttribute
 import io.github.jub0h.taglib.android.AsfAttributeValue
 import io.github.jub0h.taglib.android.WavInfoField
 import io.github.jub0h.taglib.android.WavBroadcastInfo
+import io.github.jub0h.taglib.android.RiffChunkInfo
+import io.github.jub0h.taglib.android.RiffChunkSnapshot
 import io.github.jub0h.taglib.android.Id3v2TagInfo
 import io.github.jub0h.taglib.android.Id3v2FrameInfo
 import io.github.jub0h.taglib.android.Id3v2WriteVersion
@@ -670,6 +672,46 @@ internal object NativeSessionAdapter {
     fun removeWavInfoField(handle: Long, id: String, limits: ResourceLimits) {
         validateWavInfoFieldIdInput(id, limits)
         translate { NativeBridge.nativeRemoveWavInfoField(handle, id) }
+    }
+
+    fun riffChunkSnapshot(handle: Long, limits: ResourceLimits): RiffChunkSnapshot? = translate {
+        val native = NativeBridge.nativeGetRiffChunkSnapshot(handle) ?: return@translate null
+        val maximumCount = minOf(
+            limits.containerLimits.maxContainerItemsPerLevel,
+            limits.containerLimits.maxTotalContainerItems
+        )
+        require(native.totalChunkCount == native.chunks.size
+            && native.chunks.size <= maximumCount) {
+            "The native RIFF chunk snapshot exceeds the configured item budget or has an inconsistent count."
+        }
+        val chunks = native.chunks.mapIndexed { expectedIndex, chunk ->
+            require(chunk.index == expectedIndex && chunk.id.length == 4
+                && chunk.id.all { it.code in 32..127 }
+                && chunk.dataSize >= 0L && chunk.offset >= 0L
+                && chunk.dataSize <= Long.MAX_VALUE - chunk.offset
+                && chunk.paddingSize in 0..1) {
+                "The native RIFF chunk snapshot contains invalid identifiers, indexes, offsets, or sizes."
+            }
+            RiffChunkInfo(
+                index = chunk.index,
+                id = chunk.id,
+                dataSize = chunk.dataSize,
+                offset = chunk.offset,
+                paddingSize = chunk.paddingSize,
+                isKnown = chunk.known
+            )
+        }
+        RiffChunkSnapshot(chunks, native.totalChunkCount)
+    }
+
+    fun readRiffChunkData(handle: Long, index: Int, limits: ResourceLimits): ByteArray = translate {
+        require(index >= 0) { "The RIFF chunk index must not be negative." }
+        NativeBridge.nativeReadRiffChunkData(handle, index).also { bytes ->
+            require(bytes.size.toLong() <= limits.maxMetadataBytes
+                && bytes.size <= limits.maxSingleReadBytes) {
+                "The RIFF chunk payload exceeds the configured metadata or single-read budget."
+            }
+        }
     }
 
     fun wavBroadcastInfo(handle: Long): WavBroadcastInfo? = translate {

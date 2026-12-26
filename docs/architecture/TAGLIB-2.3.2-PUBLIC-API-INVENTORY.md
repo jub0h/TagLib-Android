@@ -1,7 +1,7 @@
 # TagLib 2.3.2 Public API Inventory
 
 > Phase 4.6.1 — source-level inventory and Android exposure decisions.
-> The upstream API inventory was originally audited against TagLib 2.3.2. This revision starts from the TagLib-Android 4.12.x implementation line and records binding coverage through phase 4.13.2, with TagLib pinned to upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f`.
+> The upstream API inventory was originally audited against TagLib 2.3.2. This revision starts from the TagLib-Android 4.12.x implementation line and records binding coverage through phase 4.13.3, with TagLib pinned to upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f`.
 
 ## 1. Purpose and audit boundary
 
@@ -3359,7 +3359,7 @@ payload validation result.
 - `nativePublishContentUri`
 - `nativeClose`
 
-The bridge currently transports session open/close, common and format-specific audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, APE item/footer and Monkey's Audio file/property operations, typed ASF attribute reads/mutations, typed WAV RIFF INFO and BEXT/iXML reads/mutations, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. Typed JNI operations are also present for ID3v2 frames, MP4 items, MP4 Nero/QuickTime chapters, bounded MP4 atom snapshots and leaf-payload reads (`nativeGetMp4Atoms`, `nativeGetMp4AtomPayload`), MP4-specific audio properties (`nativeGetMp4AudioProperties`), live MP4 tag presence (`nativeHasMp4Tag`), and selected FLAC metadata operations. APE item/footer DTO transport is available for MPEG, APE, MPC, and WavPack. Typed JNI operations are available for WAV RIFF INFO and BEXT/iXML metadata, but remain unavailable for general RIFF chunk traversal, DSDIFF chunks, Matroska structures, or tracker pattern/instrument/sample structures.
+The bridge currently transports session open/close, common and format-specific audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, APE item/footer and Monkey's Audio file/property operations, typed ASF attribute reads/mutations, typed WAV RIFF INFO and BEXT/iXML reads/mutations, bounded WAV RIFF chunk snapshots and indexed payload reads, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. Typed JNI operations are also present for ID3v2 frames, MP4 items, MP4 Nero/QuickTime chapters, bounded MP4 atom snapshots and leaf-payload reads (`nativeGetMp4Atoms`, `nativeGetMp4AtomPayload`), MP4-specific audio properties (`nativeGetMp4AudioProperties`), live MP4 tag presence (`nativeHasMp4Tag`), and selected FLAC metadata operations. APE item/footer DTO transport is available for MPEG, APE, MPC, and WavPack. Typed JNI operations are available for WAV RIFF INFO and BEXT/iXML metadata, and read-only RIFF chunk traversal is now available for WAV. AIFF traversal, DSDIFF chunks, Matroska structures, and tracker pattern/instrument/sample structures remain unavailable.
 
 ### 6.3 Existing upstream symbols used by the native bridge
 
@@ -3371,9 +3371,10 @@ The bridge currently transports session open/close, common and format-specific a
 - `ASF::File::audioProperties()` and `ASF::Properties` for ASF-specific bit depth, codec family/name/description, and encryption state, detached from the parser object.
 - `RIFF::WAV::File::InfoTag()` and `RIFF::Info::Tag::fieldListMap()`, `fieldText()`, `setFieldText()`, and `removeField()` for typed four-byte INFO fields independent of ID3v2.
 - `RIFF::WAV::File::BEXTData()`, `setBEXTData()`, `iXMLData()`, `setiXMLData()`, `hasBEXTData()`, and `hasiXMLData()` for raw BEXT bytes, TagLib-decoded iXML UTF-8 text, and chunk presence.
+- Protected `RIFF::File::chunkCount()`, `chunkName()`, `chunkOffset()`, `chunkDataSize64()`, `chunkPadding()`, and `chunkData()` are exposed through the project's WAV-only `InspectableWavFile` read adapter. `chunkOffset()` is the payload start. `chunkData()` changes the stream read position and is wrapped with position restoration; it returns a `ByteVector` and therefore cannot transport the complete payload of an oversized RF64/BW64 chunk.
 - `ASF::Tag::attributeListMap()`, `contains()`, `attribute()`, `setAttribute()`, `addAttribute()`, `removeItem()`, and `complexProperties("PICTURE")`, together with the typed `ASF::Attribute` accessors and `ASF::Picture` conversion API.
 - `ID3v1::Tag::genreNumber()`, `setGenreNumber()`, `track()`, `genreList()`, and the default Latin-1 representation for the typed ID3v1 details and raw genre operations.
-- Concrete `File` parser classes for the 16 admitted formats in Section 5.1.
+- Parser implementations for the 16 admitted format families in Section 5.1, including the project MP4 ItemFactory and WAV RIFF-inspection adapters.
 - Selected `dynamic_cast` checks for MPEG, FLAC, APE, WAV, AIFF, DSF, TrueAudio, WavPack and MPC in format/capability reporting.
 - FLAC-specific preservation preflight and metadata inspection, including Xiph comments, FLAC pictures, BEXT and iXML payloads.
 - Format-specific artwork adapters for ID3v2 APIC, FLAC picture blocks, Xiph comment pictures, ASF WM/Picture attributes, and MP4 covr cover art. MPEG artwork is explicitly scoped to ID3v2 so ID3v1 and APE tag families are not modified. Other formats continue to use normalized `PICTURE` complex properties where available.
@@ -3390,10 +3391,11 @@ The bridge currently transports session open/close, common and format-specific a
 | ASF attributes and technical properties | Public typed attribute/property APIs and source implementations | Typed snapshots, exact-name lookup, multivalue replacement/append/removal, seven recognized attribute kinds, language/stream selectors, parsed picture values, and ASF-specific audio properties (bit depth, codec classification/name/description, encryption) exposed through Kotlin/JNI; unknown attribute type codes remain an upstream parser limitation |
 | WAV RIFF INFO fields | Public `RIFF::Info::Tag` field-map and mutation APIs | Typed enumeration/exact-ID lookup/create/replace/removal with four-byte ASCII validation and metadata/container budgets; duplicate IDs collapse in TagLib's map and values use the default UTF-8 handler |
 | WAV BEXT/iXML metadata | Public `RIFF::WAV::File` raw BEXT/iXML accessors and presence flags | Raw BEXT bytes, complete iXML UTF-8 text, presence snapshots, and complete-payload replacement/removal with pending-state tracking and bounded JNI transport; no structured BEXT/XML parser |
+| WAV RIFF chunks | Protected `RIFF::File` chunk enumeration, offset, size, padding, identifier and payload readers | WAV-only subclass adapter exposes ordered detached top-level chunk metadata and bounded indexed payload reads. Generic `setChunkData()` / `removeChunk()` remain unavailable because they are protected and immediately rewrite the stream. |
 | FLAC blocks / pictures | Public typed metadata-block and picture APIs | Generic artwork read/write through normalized PICTURE properties; no full typed metadata-block API |
 | Ogg/Xiph comments | Public Xiph comment APIs | Common properties; no complete typed comment API |
 | MP4 items, atoms, cover art, chapters, properties and STEM | Public typed APIs and source implementations | Typed MP4 item snapshots/mutations, raw opaque STEM bytes, dedicated ordered `covr` cover-art reads/mutations, independent Nero/QuickTime chapter snapshots/mutations, bounded read-only atom hierarchy/payload inspection, MP4-specific audio properties, live `hasMP4Tag()`, and guarded MP4 metadata stripping; generic atom mutation and structured STEM interpretation remain unexposed |
-| RIFF/WAV/AIFF structures | Public file/tag/properties APIs and RIFF support | WAV parser plus typed INFO and BEXT/iXML payload access; generic RIFF chunk traversal/mutation remains unavailable; AIFF exposes common properties only |
+| RIFF/WAV/AIFF structures | Public file/tag/properties APIs and protected RIFF chunk readers | WAV parser plus typed INFO and BEXT/iXML payload access, ordered top-level RIFF chunk snapshots and bounded indexed payload reads; generic chunk mutation and AIFF chunk traversal remain unavailable |
 | DSF | Public file/properties API and source implementation | Parser admitted; common properties only |
 | DSDIFF | Public file/properties/DIIN tag API and source implementation | Not admitted |
 | MPC, TTA, WavPack, Shorten | Public parser/properties APIs and source implementations | MPC/TTA/WavPack expose the completed ID3v1 details and validated mutation where their accessors exist; Shorten writing remains unavailable upstream |
@@ -3440,7 +3442,7 @@ The bridge currently transports session open/close, common and format-specific a
 | FLAC, Ogg, Xiph, Vorbis, Opus, Speex and Ogg FLAC | 4.10 | Comments, blocks, pictures, stream variants and documented Ogg FLAC limitations |
 | MP4 items, atoms, cover art, chapters and stems | 4.11 | Typed metadata, atoms/items, chapter lists and safe mutation |
 | APE and ASF | 4.12 | APE items and ASF attributes/pictures |
-| RIFF, WAV, AIFF, INFO, BEXT and iXML | 4.13 | WAV INFO and raw BEXT/iXML payload APIs; generic RIFF chunk access and later AIFF surfaces remain scheduled |
+| RIFF, WAV, AIFF, INFO, BEXT and iXML | 4.13 | WAV INFO, raw BEXT/iXML payload APIs and read-only RIFF chunk inspection; generic chunk mutation and later AIFF surfaces remain unavailable/scheduled |
 | DSF, DSDIFF, MPC, TrueAudio, WavPack and Shorten | 4.14 | Format-specific tags/properties, bounded admission and write limitations |
 | DSDIFF DIIN and Tracker modules | 4.15 | DSDIFF-specific metadata and MOD/IT/S3M/XM typed structures |
 | Matroska and public Matroska structures | 4.16 | Bounded parser admission, tags, chapters, attachments, tracks and EBML-backed data |

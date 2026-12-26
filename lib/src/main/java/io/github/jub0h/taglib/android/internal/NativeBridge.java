@@ -211,6 +211,12 @@ final class NativeBridge {
     static native void nativeSetWavIXMLData(long handle, String value)
             throws NativeTagLibException;
 
+    static native NativeRiffChunkSnapshot nativeGetRiffChunkSnapshot(long handle)
+            throws NativeTagLibException;
+
+    static native byte[] nativeReadRiffChunkData(long handle, int index)
+            throws NativeTagLibException;
+
     static native boolean nativeHasMp4Tag(long handle)
             throws NativeTagLibException;
 

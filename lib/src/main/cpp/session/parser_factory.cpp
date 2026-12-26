@@ -1,5 +1,7 @@
 #include "native_bridge_internal.h"
 
+#include "formats/wav/inspectable_wav_file.h"
+
 namespace taglib_android::internal {
 
 FormatDescription describeFormat(Format format) {
@@ -66,7 +68,14 @@ std::unique_ptr<TagLib::File> createParser(
     }
     TRY_PARSER(Format::APE, TagLib::APE::File);
     TRY_PARSER(Format::ASF, TagLib::ASF::File);
-    TRY_PARSER(Format::WAV, TagLib::RIFF::WAV::File);
+    stream->seek(0, TagLib::IOStream::Beginning);
+    if (!stream->hasError() && TagLib::RIFF::WAV::File::isSupported(stream)) {
+        stream->seek(0, TagLib::IOStream::Beginning);
+        if (!stream->hasError()) {
+            *detectedFormat = Format::WAV;
+            return std::make_unique<InspectableWavFile>(stream);
+        }
+    }
     TRY_PARSER(Format::AIFF, TagLib::RIFF::AIFF::File);
     TRY_PARSER(Format::MPEG, TagLib::MPEG::File);
 

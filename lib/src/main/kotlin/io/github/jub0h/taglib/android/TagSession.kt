@@ -420,6 +420,26 @@ class TagSession internal constructor(
     val wavBroadcastInfo: WavBroadcastInfo?
         get() = withNativeSession(NativeSessionAdapter::wavBroadcastInfo)
 
+    /** Returns the detached top-level RIFF chunk layout for WAV, or null for other formats. */
+    @get:Throws(TagLibException::class)
+    val riffChunkSnapshot: RiffChunkSnapshot?
+        get() = withNativeSession { handle ->
+            NativeSessionAdapter.riffChunkSnapshot(handle, resourceLimits)
+        }
+
+    /**
+     * Reads the payload bytes of the current RIFF chunk at [index]. The index
+     * follows [riffChunkSnapshot] order and must be refreshed after Working
+     * Copy mutations or saves that can change the chunk layout.
+     */
+    @Throws(TagLibException::class)
+    fun readRiffChunkData(index: Int): ByteArray {
+        require(index >= 0) { "The RIFF chunk index must not be negative." }
+        return withNativeSession { handle ->
+            NativeSessionAdapter.readRiffChunkData(handle, index, resourceLimits)
+        }
+    }
+
     /**
      * Reads the raw WAV BEXT payload. Null means the chunk is absent; an empty
      * array means a present-empty chunk. Assigning null or an empty array
