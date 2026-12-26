@@ -188,6 +188,14 @@ struct NativeTtaAudioPropertiesRecord {
     jlong sampleFrames = -1;
 };
 
+struct NativeWavPackAudioPropertiesRecord {
+    jint version = -1;
+    jint bitsPerSample = -1;
+    bool isLossless = false;
+    bool isDsd = false;
+    jlong sampleFrames = -1;
+};
+
 struct NativeMp4CoverArtRecord {
     int format = 0;
     std::vector<uint8_t> data;

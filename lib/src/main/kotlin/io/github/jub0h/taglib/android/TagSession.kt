@@ -400,6 +400,11 @@ class TagSession internal constructor(
     val ttaAudioProperties: TtaAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::ttaAudioProperties)
 
+    /** Returns WavPack-specific technical properties, or null for other formats or an unparsed stream header. */
+    @get:Throws(TagLibException::class)
+    val wavPackAudioProperties: WavPackAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::wavPackAudioProperties)
+
     /** Returns ASF-specific technical audio properties, or null for other formats. */
     @get:Throws(TagLibException::class)
     val asfAudioProperties: AsfAudioProperties?

@@ -122,6 +122,11 @@
     *;
 }
 
+# Preserve the JNI WavPack technical-properties DTO constructor and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeWavPackAudioProperties {
+    *;
+}
+
 # Preserve the JNI RIFF INFO field DTO constructor and fields.
 -keep class io.github.jub0h.taglib.android.internal.NativeWavInfoField {
     *;

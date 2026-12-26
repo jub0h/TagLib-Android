@@ -26,6 +26,7 @@ import io.github.jub0h.taglib.android.AiffAudioProperties
 import io.github.jub0h.taglib.android.DsfAudioProperties
 import io.github.jub0h.taglib.android.MpcAudioProperties
 import io.github.jub0h.taglib.android.TtaAudioProperties
+import io.github.jub0h.taglib.android.WavPackAudioProperties
 import io.github.jub0h.taglib.android.ApeFileInfo
 import io.github.jub0h.taglib.android.ApeItem
 import io.github.jub0h.taglib.android.ApeItemValue
@@ -223,6 +224,18 @@ internal object NativeSessionAdapter {
                 ttaVersion = native.ttaVersion.takeIf { it > 0 },
                 bitsPerSample = native.bitsPerSample.takeIf { it > 0 },
                 sampleFrames = native.sampleFrames.takeIf { it >= 0L }
+            )
+        }
+    }
+
+    fun wavPackAudioProperties(handle: Long): WavPackAudioProperties? = translate {
+        NativeBridge.nativeGetWavPackAudioProperties(handle)?.let { native ->
+            WavPackAudioProperties(
+                version = native.version,
+                bitsPerSample = native.bitsPerSample.takeIf { it > 0 },
+                isLossless = native.isLossless,
+                isDsd = native.isDsd,
+                sampleFrames = native.sampleFrames
             )
         }
     }
