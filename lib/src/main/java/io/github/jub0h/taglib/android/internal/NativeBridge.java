@@ -187,6 +187,15 @@ final class NativeBridge {
     static native NativeAiffAudioProperties nativeGetAiffAudioProperties(long handle)
             throws NativeTagLibException;
 
+    static native NativeDsdiffAudioProperties nativeGetDsdiffAudioProperties(long handle)
+            throws NativeTagLibException;
+
+    static native NativeDsdiffChunkSnapshot nativeGetDsdiffChunkSnapshot(long handle)
+            throws NativeTagLibException;
+
+    static native byte[] nativeReadDsdiffChunkData(long handle, int index)
+            throws NativeTagLibException;
+
     static native NativeDsfAudioProperties nativeGetDsfAudioProperties(long handle)
             throws NativeTagLibException;
 

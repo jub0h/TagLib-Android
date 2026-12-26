@@ -15,7 +15,8 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
     }
     if (requestedId3v2Version != 0
             && format_ != Format::MPEG && format_ != Format::WAV
-            && format_ != Format::AIFF && format_ != Format::DSF) {
+            && format_ != Format::AIFF && format_ != Format::DSF
+            && format_ != Format::DSDIFF) {
         throw NativeFailure(kSaveRejected, "save",
                 "The detected format does not expose a version-selectable ID3v2 save operation in TagLib 2.3.2.");
     }
@@ -208,6 +209,14 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
                         saveAccepted = file != nullptr && file->save(version);
                         break;
                     }
+                    case Format::DSDIFF: {
+                        auto *file = dynamic_cast<TagLib::DSDIFF::File *>(file_.get());
+                        saveAccepted = file != nullptr && file->save(
+                                TagLib::DSDIFF::File::AllTags,
+                                TagLib::File::StripOthers,
+                                version);
+                        break;
+                    }
                     case Format::FLAC:
                     case Format::OGG_OPUS:
                     case Format::OGG_VORBIS:
@@ -220,7 +229,6 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
                     case Format::SHORTEN:
                     case Format::TRUEAUDIO:
                     case Format::WAVPACK:
-                    case Format::DSDIFF:
                     case Format::MOD:
                     case Format::IT:
                     case Format::S3M:

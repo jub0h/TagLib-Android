@@ -32,6 +32,7 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         case Format::MPC:
         case Format::OGG_SPEEX:
         case Format::SHORTEN:
+        case Format::DSDIFF:
         case Format::TRUEAUDIO:
         case Format::WAVPACK:
             result.emplace_back("COMMON_TAG_READ");
@@ -60,6 +61,10 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
             if (format_ == Format::DSF) {
                 result.emplace_back("DSF_AUDIO_PROPERTIES_READ");
             }
+            if (format_ == Format::DSDIFF) {
+                result.emplace_back("DSDIFF_AUDIO_PROPERTIES_READ");
+                result.emplace_back("CONTAINER_CHUNKS_READ");
+            }
             if (format_ == Format::MPC) {
                 result.emplace_back("MPC_AUDIO_PROPERTIES_READ");
             }
@@ -80,12 +85,11 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
                 result.emplace_back("FORMAT_SPECIFIC_METADATA_REMOVE");
             }
             break;
-        case Format::DSDIFF:
         case Format::MOD:
         case Format::IT:
         case Format::S3M:
         case Format::XM:
-            // Phase 4.15.1 admits parsers only; metadata capabilities are added later.
+            // Tracker metadata capabilities are added in their dedicated phases.
             break;
     }
 
@@ -107,6 +111,7 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         case Format::OGG_SPEEX:
         case Format::TRUEAUDIO:
         case Format::WAVPACK:
+        case Format::DSDIFF:
             result.emplace_back("COMMON_TAG_WRITE");
             result.emplace_back("EMBEDDED_PICTURES_READ");
             if (supportsApeItems(format_)) {
@@ -145,7 +150,6 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         case Format::SHORTEN:
             // TagLib's Shorten tag is a read-only stub without picture support.
             break;
-        case Format::DSDIFF:
         case Format::MOD:
         case Format::IT:
         case Format::S3M:
@@ -161,9 +165,8 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
     // These operations are available in an open session. The Kotlin model
     // intersects this set with formatCapabilities() before exposing them.
     std::vector<std::string> result;
-    if (format_ != Format::DSDIFF && format_ != Format::MOD
-            && format_ != Format::IT && format_ != Format::S3M
-            && format_ != Format::XM) {
+    if (format_ != Format::MOD && format_ != Format::IT
+            && format_ != Format::S3M && format_ != Format::XM) {
         result = {
                 "COMMON_TAG_READ",
                 "MULTI_VALUE_PROPERTIES",
@@ -193,6 +196,10 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
     }
     if (format_ == Format::DSF) {
         result.emplace_back("DSF_AUDIO_PROPERTIES_READ");
+    }
+    if (format_ == Format::DSDIFF) {
+        result.emplace_back("DSDIFF_AUDIO_PROPERTIES_READ");
+        result.emplace_back("CONTAINER_CHUNKS_READ");
     }
     if (format_ == Format::MPC) {
         result.emplace_back("MPC_AUDIO_PROPERTIES_READ");
@@ -261,6 +268,7 @@ bool NativeSession::supportsArtworkMutation() const {
         case Format::OGG_SPEEX:
         case Format::MP4:
         case Format::ASF:
+        case Format::DSDIFF: // The adapter scopes artwork to the embedded ID3v2 tag.
             return true;
         case Format::OGG_FLAC: // Its specialized save path is not enabled for artwork writes.
         case Format::APE: // TagLib's APE mapping collapses arbitrary picture collections to two items.
@@ -271,7 +279,6 @@ bool NativeSession::supportsArtworkMutation() const {
         case Format::SHORTEN:
         case Format::TRUEAUDIO:
         case Format::WAVPACK:
-        case Format::DSDIFF:
         case Format::MOD:
         case Format::IT:
         case Format::S3M:
@@ -305,7 +312,7 @@ std::vector<std::string> NativeSession::availableTagTypes() const {
         case Format::TRUEAUDIO: return {"ID3V1", "ID3V2"};
         case Format::WAVPACK: return {"ID3V1", "APE_V2"};
         case Format::SHORTEN: return {"SHORTEN_TAG"};
-        case Format::DSDIFF:
+        case Format::DSDIFF: return {"ID3V2", "DIIN"};
         case Format::MOD:
         case Format::IT:
         case Format::S3M:
@@ -327,13 +334,13 @@ std::vector<std::string> NativeSession::strippableTagTypes() const {
         case Format::MPC: return {"APE_V2", "ID3V1"};
         case Format::TRUEAUDIO: return {"ID3V1", "ID3V2"};
         case Format::WAVPACK: return {"ID3V1", "APE_V2"};
+        case Format::DSDIFF: return {"ID3V2", "DIIN"};
         case Format::OGG_OPUS:
         case Format::OGG_VORBIS:
         case Format::OGG_FLAC:
         case Format::OGG_SPEEX:
         case Format::ASF:
         case Format::SHORTEN:
-        case Format::DSDIFF:
         case Format::MOD:
         case Format::IT:
         case Format::S3M:
@@ -427,7 +434,23 @@ TagLib::Tag *NativeSession::tagForType(
         case Format::OGG_SPEEX:
             if (file_->tag() != nullptr) return file_->tag();
             break;
-        case Format::DSDIFF:
+        case Format::DSDIFF: {
+            auto *file = dynamic_cast<TagLib::DSDIFF::File *>(file_.get());
+            if (file == nullptr) break;
+            if (typeName == "ID3V2") {
+                TagLib::ID3v2::Tag *tag = file->ID3v2Tag(create);
+                if (tag != nullptr && (create || file->hasID3v2Tag()
+                        || dsdiffId3v2TagCreated_ || !tag->isEmpty())) return tag;
+                break;
+            }
+            if (typeName == "DIIN") {
+                TagLib::DSDIFF::DIIN::Tag *tag = file->DIINTag(create);
+                if (tag != nullptr && (create || file->hasDIINTag()
+                        || dsdiffDiinTagCreated_)) return tag;
+                break;
+            }
+            break;
+        }
         case Format::MOD:
         case Format::IT:
         case Format::S3M:
@@ -492,6 +515,12 @@ void NativeSession::createTag(const std::string &typeName) {
         (void) tagForType(typeName, true, "createTag");
         if (format_ == Format::DSF && typeName == "ID3V2") {
             dsfId3v2TagCreated_ = true;
+        }
+        if (format_ == Format::DSDIFF && typeName == "ID3V2") {
+            dsdiffId3v2TagCreated_ = true;
+        }
+        if (format_ == Format::DSDIFF && typeName == "DIIN") {
+            dsdiffDiinTagCreated_ = true;
         }
         if (format_ == Format::MP4 && typeName == "MP4_ITEM_LIST") {
             markMp4TagModified();
@@ -617,6 +646,22 @@ void NativeSession::stripTag(const std::string &typeName) {
                 dsfId3v2TagCreated_ = false;
                 break;
             }
+            case Format::DSDIFF: {
+                auto *file = dynamic_cast<TagLib::DSDIFF::File *>(file_.get());
+                if (file == nullptr) throw std::runtime_error("DSDIFF strip failed");
+                if (typeName == "ID3V2") {
+                    file->strip(TagLib::DSDIFF::File::ID3v2);
+                    dsdiffId3v2TagCreated_ = false;
+                    if (file->hasID3v2Tag()) throw std::runtime_error("DSDIFF ID3v2 strip was not reflected by TagLib");
+                } else if (typeName == "DIIN") {
+                    file->strip(TagLib::DSDIFF::File::DIIN);
+                    dsdiffDiinTagCreated_ = false;
+                    if (file->hasDIINTag()) throw std::runtime_error("DSDIFF DIIN strip was not reflected by TagLib");
+                } else {
+                    throw std::runtime_error("DSDIFF tag-family strip failed");
+                }
+                break;
+            }
             case Format::MP4: {
                 auto *file = dynamic_cast<TagLib::MP4::File *>(file_.get());
                 if (file == nullptr || !file->strip(TagLib::MP4::File::MP4)) {
@@ -634,7 +679,6 @@ void NativeSession::stripTag(const std::string &typeName) {
             case Format::OGG_SPEEX:
             case Format::ASF:
             case Format::SHORTEN:
-            case Format::DSDIFF:
             case Format::MOD:
             case Format::IT:
             case Format::S3M:
@@ -688,6 +732,9 @@ std::vector<std::string> NativeSession::detectPresentTagTypes() {
         if (wav->hasInfoTag()) result.emplace_back("RIFF_INFO");
     } else if (auto *aiff = dynamic_cast<TagLib::RIFF::AIFF::File *>(file_.get())) {
         if (aiff->hasID3v2Tag()) result.emplace_back("ID3V2");
+    } else if (auto *dsdiff = dynamic_cast<TagLib::DSDIFF::File *>(file_.get())) {
+        if (dsdiff->hasID3v2Tag()) result.emplace_back("ID3V2");
+        if (dsdiff->hasDIINTag()) result.emplace_back("DIIN");
     } else if (auto *dsf = dynamic_cast<TagLib::DSF::File *>(file_.get())) {
         if (dsf->tag() != nullptr && !dsf->tag()->isEmpty()) {
             result.emplace_back("ID3V2");

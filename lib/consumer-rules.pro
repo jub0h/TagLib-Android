@@ -132,6 +132,19 @@
     *;
 }
 
+# Preserve the JNI DSDIFF technical-properties and chunk-inspection DTOs.
+-keep class io.github.jub0h.taglib.android.internal.NativeDsdiffAudioProperties {
+    *;
+}
+
+-keep class io.github.jub0h.taglib.android.internal.NativeDsdiffChunkInfo {
+    *;
+}
+
+-keep class io.github.jub0h.taglib.android.internal.NativeDsdiffChunkSnapshot {
+    *;
+}
+
 # Preserve the JNI RIFF INFO field DTO constructor and fields.
 -keep class io.github.jub0h.taglib.android.internal.NativeWavInfoField {
     *;

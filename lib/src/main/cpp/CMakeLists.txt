@@ -91,6 +91,8 @@ add_library(
         operations/asf_attribute_operations.cpp
         operations/asf_properties_operations.cpp
         operations/aiff_properties_operations.cpp
+        operations/dsdiff_properties_operations.cpp
+        operations/dsdiff_chunk_operations.cpp
         operations/dsf_properties_operations.cpp
         operations/mpc_properties_operations.cpp
         operations/tta_properties_operations.cpp
@@ -133,6 +135,8 @@ add_library(
         jni/asf_attributes_jni.cpp
         jni/asf_properties_jni.cpp
         jni/aiff_properties_jni.cpp
+        jni/dsdiff_properties_jni.cpp
+        jni/dsdiff_chunk_jni.cpp
         jni/dsf_properties_jni.cpp
         jni/mpc_properties_jni.cpp
         jni/tta_properties_jni.cpp

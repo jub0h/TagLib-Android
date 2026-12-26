@@ -36,13 +36,23 @@ TagLib::List<TagLib::VariantMap> NativeSession::complexProperties(
             return values;
         }
     }
-    if (format_ == Format::MPEG && key.upper() == "PICTURE") {
+    if ((format_ == Format::MPEG || format_ == Format::DSDIFF)
+            && key.upper() == "PICTURE") {
         // MPEG artwork is deliberately scoped to ID3v2 APIC frames. Going
         // through TagUnion would merge families on read and fan writes out
         // to every underlying tag family.
-        auto *mpegFile = dynamic_cast<TagLib::MPEG::File *>(file_.get());
-        TagLib::ID3v2::Tag *id3v2 = mpegFile == nullptr
-                ? nullptr : mpegFile->ID3v2Tag(false);
+        TagLib::ID3v2::Tag *id3v2 = nullptr;
+        if (format_ == Format::MPEG) {
+            auto *mpegFile = dynamic_cast<TagLib::MPEG::File *>(file_.get());
+            id3v2 = mpegFile == nullptr ? nullptr : mpegFile->ID3v2Tag(false);
+        } else {
+            auto *dsdiffFile = dynamic_cast<TagLib::DSDIFF::File *>(file_.get());
+            id3v2 = dsdiffFile == nullptr ? nullptr : dsdiffFile->ID3v2Tag();
+            if (id3v2 != nullptr && !dsdiffFile->hasID3v2Tag()
+                    && !dsdiffId3v2TagCreated_ && id3v2->isEmpty()) {
+                id3v2 = nullptr;
+            }
+        }
         if (id3v2 != nullptr) {
             values = id3v2->complexProperties(key);
         }
@@ -111,13 +121,20 @@ bool NativeSession::setComplexProperties(
             } else {
                 applied = mp4Tag->setComplexProperties(key, values);
             }
-        } else if (format_ == Format::MPEG && key.upper() == "PICTURE") {
-            // Create or update only ID3v2; preserve ID3v1 and APE tags.
-            auto *mpegFile = dynamic_cast<TagLib::MPEG::File *>(file_.get());
-            TagLib::ID3v2::Tag *id3v2 = mpegFile == nullptr
-                    ? nullptr : mpegFile->ID3v2Tag(!values.isEmpty());
-            // Removing artwork from a file without ID3v2 is a successful
-            // no-op; do not create an otherwise empty ID3v2 tag.
+        } else if ((format_ == Format::MPEG || format_ == Format::DSDIFF)
+                && key.upper() == "PICTURE") {
+            // Scope picture mutation to ID3v2 and preserve every other tag family.
+            TagLib::ID3v2::Tag *id3v2 = nullptr;
+            if (format_ == Format::MPEG) {
+                auto *mpegFile = dynamic_cast<TagLib::MPEG::File *>(file_.get());
+                id3v2 = mpegFile == nullptr ? nullptr : mpegFile->ID3v2Tag(!values.isEmpty());
+            } else {
+                auto *dsdiffFile = dynamic_cast<TagLib::DSDIFF::File *>(file_.get());
+                id3v2 = dsdiffFile == nullptr ? nullptr : dsdiffFile->ID3v2Tag(!values.isEmpty());
+                if (id3v2 != nullptr && !values.isEmpty()) dsdiffId3v2TagCreated_ = true;
+            }
+            // Removing artwork without an existing ID3v2 tag is a successful
+            // no-op; do not create an otherwise empty tag.
             applied = id3v2 == nullptr
                     ? values.isEmpty()
                     : id3v2->setComplexProperties(key, values);
@@ -161,8 +178,10 @@ void NativeSession::ensureSupportedComplexKey(const TagLib::String &key, const c
         case Format::MP4:
             supported = normalized == "PICTURE" || normalized == "STEM";
             break;
-        case Format::SHORTEN:
         case Format::DSDIFF:
+            supported = normalized == "PICTURE";
+            break;
+        case Format::SHORTEN:
         case Format::MOD:
         case Format::IT:
         case Format::S3M:

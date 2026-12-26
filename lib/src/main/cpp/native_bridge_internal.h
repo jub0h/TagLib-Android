@@ -67,6 +67,7 @@
 #include "asf/asffile.h"
 #include "riff/wav/wavfile.h"
 #include "riff/aiff/aifffile.h"
+#include "dsdiff/dsdifffile.h"
 #include "dsf/dsffile.h"
 #include "mpc/mpcfile.h"
 #include "ogg/speex/speexfile.h"

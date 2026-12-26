@@ -24,6 +24,9 @@ import io.github.jub0h.taglib.android.AsfAudioCodec
 import io.github.jub0h.taglib.android.AsfAudioProperties
 import io.github.jub0h.taglib.android.AiffAudioProperties
 import io.github.jub0h.taglib.android.DsfAudioProperties
+import io.github.jub0h.taglib.android.DsdiffAudioProperties
+import io.github.jub0h.taglib.android.DsdiffChunkInfo
+import io.github.jub0h.taglib.android.DsdiffChunkSnapshot
 import io.github.jub0h.taglib.android.MpcAudioProperties
 import io.github.jub0h.taglib.android.TtaAudioProperties
 import io.github.jub0h.taglib.android.WavPackAudioProperties
@@ -281,6 +284,73 @@ internal object NativeSessionAdapter {
                 compressionType = native.compressionType,
                 compressionName = native.compressionName
             )
+        }
+    }
+
+    fun dsdiffAudioProperties(handle: Long): DsdiffAudioProperties? = translate {
+        NativeBridge.nativeGetDsdiffAudioProperties(handle)?.let { native ->
+            require(native.bitsPerSample >= -1 && native.sampleCount >= -1L) {
+                "The native DSDIFF audio-properties snapshot contains invalid values."
+            }
+            DsdiffAudioProperties(
+                bitsPerSample = native.bitsPerSample.takeIf { it > 0 },
+                sampleCount = native.sampleCount.takeIf { it >= 0L }
+            )
+        }
+    }
+
+    fun dsdiffChunkSnapshot(handle: Long, limits: ResourceLimits): DsdiffChunkSnapshot? = translate {
+        val native = NativeBridge.nativeGetDsdiffChunkSnapshot(handle) ?: return@translate null
+        val maximumTotal = limits.containerLimits.maxTotalContainerItems
+        val maximumPerLevel = limits.containerLimits.maxContainerItemsPerLevel
+        require(native.totalChunkCount == native.chunks.size
+            && native.chunks.size <= maximumTotal) {
+            "The native DSDIFF chunk snapshot exceeds the configured total-item budget or has an inconsistent count."
+        }
+        val countsByParent = HashMap<Int?, Int>()
+        val chunks = native.chunks.mapIndexed { expectedIndex, chunk ->
+            val parent = chunk.parentIndex.takeIf { it >= 0 }
+            require(chunk.index == expectedIndex && chunk.id.length == 4
+                && chunk.id.all { it.code in 32..126 }
+                && chunk.dataSize >= 0L && chunk.offset >= 0L
+                && chunk.dataSize <= Long.MAX_VALUE - chunk.offset
+                && chunk.paddingSize in 0..1
+                && chunk.parentIndex >= -1
+                && (parent == null || parent < expectedIndex)) {
+                "The native DSDIFF chunk snapshot contains invalid identifiers, indexes, offsets, or sizes."
+            }
+            if (parent != null) {
+                val parentRecord = native.chunks[parent]
+                require(parentRecord.container && parentRecord.parentIndex == -1) {
+                    "The native DSDIFF chunk snapshot contains an invalid parent reference."
+                }
+            }
+            val levelCount = (countsByParent[parent] ?: 0) + 1
+            require(levelCount <= maximumPerLevel) {
+                "The DSDIFF chunk snapshot exceeds the configured per-level item budget."
+            }
+            countsByParent[parent] = levelCount
+            DsdiffChunkInfo(
+                index = chunk.index,
+                parentIndex = parent,
+                id = chunk.id,
+                dataSize = chunk.dataSize,
+                offset = chunk.offset,
+                paddingSize = chunk.paddingSize,
+                isKnown = chunk.known,
+                isContainer = chunk.container
+            )
+        }
+        DsdiffChunkSnapshot(chunks, native.totalChunkCount)
+    }
+
+    fun readDsdiffChunkData(handle: Long, index: Int, limits: ResourceLimits): ByteArray = translate {
+        require(index >= 0) { "The DSDIFF chunk index must not be negative." }
+        NativeBridge.nativeReadDsdiffChunkData(handle, index).also { bytes ->
+            require(bytes.size.toLong() <= limits.maxMetadataBytes
+                && bytes.size <= limits.maxSingleReadBytes) {
+                "The DSDIFF chunk payload exceeds the configured metadata or single-read budget."
+            }
         }
     }
 

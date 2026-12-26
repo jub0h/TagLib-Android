@@ -88,6 +88,33 @@ class TagSession internal constructor(
     val audioProperties: AudioProperties
         get() = withNativeSession(NativeSessionAdapter::audioProperties)
 
+    /** Returns DSDIFF-specific bit depth and sample-count properties, or null for other formats. */
+    @get:Throws(TagLibException::class)
+    val dsdiffAudioProperties: DsdiffAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::dsdiffAudioProperties)
+
+    /**
+     * Returns a detached, depth-first DSDIFF root/child chunk layout, or null for other formats.
+     * Child records refer to their root container through [DsdiffChunkInfo.parentIndex].
+     */
+    @get:Throws(TagLibException::class)
+    val dsdiffChunkSnapshot: DsdiffChunkSnapshot?
+        get() = withNativeSession { handle ->
+            NativeSessionAdapter.dsdiffChunkSnapshot(handle, resourceLimits)
+        }
+
+    /**
+     * Reads one DSDIFF chunk payload by its index in the current flattened chunk layout.
+     * Obtain a fresh [dsdiffChunkSnapshot] after any metadata mutation that may rewrite chunks.
+     */
+    @Throws(TagLibException::class)
+    fun readDsdiffChunkData(index: Int): ByteArray {
+        require(index >= 0) { "The DSDIFF chunk index must not be negative." }
+        return withNativeSession { handle ->
+            NativeSessionAdapter.readDsdiffChunkData(handle, index, resourceLimits)
+        }
+    }
+
     /** Returns AIFF/AIFF-C technical properties, or null for other formats. */
     @get:Throws(TagLibException::class)
     val aiffAudioProperties: AiffAudioProperties?

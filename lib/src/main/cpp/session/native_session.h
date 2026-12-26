@@ -114,6 +114,12 @@ public:
 
     bool aiffAudioProperties(NativeAiffAudioPropertiesRecord *result);
 
+    bool dsdiffAudioProperties(NativeDsdiffAudioPropertiesRecord *result);
+
+    bool dsdiffChunkSnapshot(std::vector<NativeDsdiffChunkInfo> *result);
+
+    TagLib::ByteVector readDsdiffChunkData(int index);
+
     bool dsfAudioProperties(NativeDsfAudioPropertiesRecord *result);
 
     bool mpcAudioProperties(NativeMpcAudioPropertiesRecord *result);
@@ -427,6 +433,8 @@ private:
     bool writeFailed_;
     bool mp4TagStripPending_ = false;
     bool dsfId3v2TagCreated_ = false;
+    bool dsdiffId3v2TagCreated_ = false;
+    bool dsdiffDiinTagCreated_ = false;
     bool dsfHasPersistedId3v2Frames_ = false;
     std::optional<bool> wavBextPresentOverride_;
     std::optional<bool> wavIXMLPresentOverride_;

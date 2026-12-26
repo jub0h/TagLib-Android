@@ -26,6 +26,13 @@ TagLib::ID3v2::Tag *NativeSession::id3v2TagIfPresent() const {
             return tag != nullptr && (file->hasID3v2Tag() || !tag->isEmpty())
                     ? tag : nullptr;
         }
+        case Format::DSDIFF: {
+            auto *file = dynamic_cast<TagLib::DSDIFF::File *>(file_.get());
+            if (file == nullptr) return nullptr;
+            TagLib::ID3v2::Tag *tag = file->ID3v2Tag();
+            return tag != nullptr && (file->hasID3v2Tag()
+                    || dsdiffId3v2TagCreated_ || !tag->isEmpty()) ? tag : nullptr;
+        }
         case Format::DSF: {
             auto *file = dynamic_cast<TagLib::DSF::File *>(file_.get());
             if (file == nullptr) return nullptr;
@@ -47,7 +54,6 @@ TagLib::ID3v2::Tag *NativeSession::id3v2TagIfPresent() const {
         case Format::OGG_SPEEX:
         case Format::SHORTEN:
         case Format::WAVPACK:
-        case Format::DSDIFF:
         case Format::MOD:
         case Format::IT:
         case Format::S3M:
