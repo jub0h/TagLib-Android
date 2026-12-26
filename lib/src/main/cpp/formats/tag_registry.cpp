@@ -57,6 +57,9 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
             if (format_ == Format::AIFF) {
                 result.emplace_back("AIFF_AUDIO_PROPERTIES_READ");
             }
+            if (format_ == Format::DSF) {
+                result.emplace_back("DSF_AUDIO_PROPERTIES_READ");
+            }
             if (format_ == Format::MP4) {
                 result.emplace_back("MP4_ITEMS_READ");
                 result.emplace_back("CHAPTERS_READ");
@@ -156,6 +159,9 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
     }
     if (format_ == Format::AIFF) {
         result.emplace_back("AIFF_AUDIO_PROPERTIES_READ");
+    }
+    if (format_ == Format::DSF) {
+        result.emplace_back("DSF_AUDIO_PROPERTIES_READ");
     }
     if (format_ == Format::MP4) {
         result.emplace_back("MP4_ITEMS_READ");
@@ -264,6 +270,7 @@ std::vector<std::string> NativeSession::strippableTagTypes() const {
         case Format::APE: return {"APE_V2", "ID3V1"};
         case Format::WAV: return {"ID3V2", "RIFF_INFO"};
         case Format::AIFF: return {"ID3V2"};
+        case Format::DSF: return {"ID3V2"};
         case Format::MPC: return {"APE_V2", "ID3V1"};
         case Format::TRUEAUDIO: return {"ID3V1", "ID3V2"};
         case Format::WAVPACK: return {"ID3V1", "APE_V2"};
@@ -272,7 +279,6 @@ std::vector<std::string> NativeSession::strippableTagTypes() const {
         case Format::OGG_FLAC:
         case Format::OGG_SPEEX:
         case Format::ASF:
-        case Format::DSF:
         case Format::SHORTEN: return {};
     }
     return {};
@@ -415,6 +421,9 @@ void NativeSession::createTag(const std::string &typeName) {
     }
     try {
         (void) tagForType(typeName, true, "createTag");
+        if (format_ == Format::DSF && typeName == "ID3V2") {
+            dsfId3v2TagCreated_ = true;
+        }
         if (format_ == Format::MP4 && typeName == "MP4_ITEM_LIST") {
             markMp4TagModified();
         }
@@ -520,6 +529,25 @@ void NativeSession::stripTag(const std::string &typeName) {
                 }
                 break;
             }
+            case Format::DSF: {
+                auto *file = dynamic_cast<TagLib::DSF::File *>(file_.get());
+                if (file == nullptr || typeName != "ID3V2") {
+                    throw std::runtime_error("DSF ID3v2 strip failed");
+                }
+                TagLib::ID3v2::Tag *tag = file->tag();
+                if (tag == nullptr) throw std::runtime_error("DSF ID3v2 tag is unavailable");
+                std::vector<TagLib::ID3v2::Frame *> frames;
+                const TagLib::ID3v2::FrameList &tagFrames = tag->frameList();
+                frames.reserve(tagFrames.size());
+                for (TagLib::ID3v2::Frame *frame : tagFrames) {
+                    if (frame != nullptr) frames.push_back(frame);
+                }
+                for (TagLib::ID3v2::Frame *frame : frames) {
+                    tag->removeFrame(frame);
+                }
+                dsfId3v2TagCreated_ = false;
+                break;
+            }
             case Format::MP4: {
                 auto *file = dynamic_cast<TagLib::MP4::File *>(file_.get());
                 if (file == nullptr || !file->strip(TagLib::MP4::File::MP4)) {
@@ -536,7 +564,6 @@ void NativeSession::stripTag(const std::string &typeName) {
             case Format::OGG_FLAC:
             case Format::OGG_SPEEX:
             case Format::ASF:
-            case Format::DSF:
             case Format::SHORTEN:
                 throw std::runtime_error("Unsupported selective strip operation");
         }

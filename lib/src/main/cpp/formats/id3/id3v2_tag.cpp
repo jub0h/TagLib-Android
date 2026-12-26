@@ -30,7 +30,8 @@ TagLib::ID3v2::Tag *NativeSession::id3v2TagIfPresent() const {
             auto *file = dynamic_cast<TagLib::DSF::File *>(file_.get());
             if (file == nullptr) return nullptr;
             TagLib::ID3v2::Tag *tag = file->tag();
-            return tag != nullptr && !tag->isEmpty() ? tag : nullptr;
+            return tag != nullptr && (!tag->isEmpty() || dsfId3v2TagCreated_)
+                    ? tag : nullptr;
         }
         case Format::TRUEAUDIO: {
             auto *file = dynamic_cast<TagLib::TrueAudio::File *>(file_.get());

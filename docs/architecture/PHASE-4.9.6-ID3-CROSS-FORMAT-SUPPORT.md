@@ -24,10 +24,11 @@ is now reported as `ID3V2`. `AudioTagType.AIFF_TAG` is retained as a legacy
 enum constant for source compatibility, but new snapshots do not emit it.
 
 DSF also uses an ID3v2-backed tag. TagLib 2.3.2 does not expose a separate
-`hasID3v2Tag()` method for DSF; the adapter reports a present tag when its
-parsed tag object contains metadata. An empty DSF tag therefore cannot be
-distinguished from the parser's empty tag object through the public API used
-here.
+`hasID3v2Tag()` method for DSF; the adapter reports a present source tag when
+its parsed frame list is non-empty. An empty physical DSF ID3v2 block therefore
+cannot be distinguished from the parser's empty tag object through the public
+API used here. `createTag(ID3V2)` explicitly marks a new in-memory DSF tag so
+shared frame creation can add its first frame without source metadata.
 
 ## Structural and frame APIs
 
@@ -56,9 +57,10 @@ The existing save path remains format-specific:
 - ID3v1 remains part of the normal MPEG/TrueAudio save behavior where present.
 
 Selective strip remains exposed only where the adapter has a verified
-format-specific operation. MPEG, FLAC, WAV, and TrueAudio have ID3-aware strip
-paths. AIFF and DSF do not expose a selective strip operation through the
-current adapter; callers must not infer strip support from ID3v2 availability.
+format-specific operation. MPEG, FLAC, WAV, AIFF, DSF, and TrueAudio have
+ID3-aware strip paths. AIFF and DSF remove frames through the public
+`ID3v2::Tag::removeFrame()` API and delegate physical metadata removal to their
+concrete TagLib save implementations.
 
 ## DSDIFF boundary
 

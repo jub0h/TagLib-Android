@@ -163,6 +163,15 @@ struct NativeAiffAudioPropertiesRecord {
     std::string compressionName;
 };
 
+struct NativeDsfAudioPropertiesRecord {
+    jint formatVersion = -1;
+    jint formatId = -1;
+    jint channelType = -1;
+    jint bitsPerSample = -1;
+    jlong sampleCount = -1;
+    jint blockSizePerChannel = -1;
+};
+
 struct NativeMp4CoverArtRecord {
     int format = 0;
     std::vector<uint8_t> data;

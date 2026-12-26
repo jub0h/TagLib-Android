@@ -27,6 +27,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `docs/architecture/PHASE-4.12.1-APE-TAG.md` | Defines the typed APE item contract, footer snapshots, item-level mutation and read-only rules, resource budgets, APEv1-to-APEv2 save normalization, and supported format families. |
 | `docs/architecture/PHASE-4.12.2-APE-FILE.md` | Defines Monkey's Audio source tag-presence snapshots, APE-specific technical properties, the distinction between APEv2 metadata and the APE audio format, and the existing Working Copy write/strip/save behavior. |
 | `docs/architecture/PHASE-4.13.4-AIFF.md` | Defines AIFF/AIFF-C technical-property snapshots, ID3v2 presence and selective stripping, versioned saves, RIFF chunk-retention behavior, and unsupported AIFF metadata surfaces. |
+| `docs/architecture/PHASE-4.14.1-DSF.md` | Defines DSF-specific technical-property snapshots, ID3v2 creation and selective stripping, existing versioned-save behavior, source-presence limitations, and DSF file-layout preservation boundaries. |
 
 ## Root Configuration
 
@@ -58,15 +59,16 @@ It must be updated whenever the project structure or file responsibilities chang
 | File | Responsibility |
 |---|---|
 | `lib/build.gradle.kts` | Configures the Android library module, SDK levels, Java/Kotlin targets, NDK version, supported ABIs, CMake integration, dependencies, and consumer R8 rules. |
-| `lib/consumer-rules.pro` | Preserves JNI bridge methods, native exception metadata, and transport DTO members accessed from C++, including APE/ASF/AIFF/MP4, WAV broadcast, and RIFF chunk DTOs. |
+| `lib/consumer-rules.pro` | Preserves JNI bridge methods, native exception metadata, and transport DTO members accessed from C++, including APE/ASF/AIFF/DSF/MP4, WAV broadcast, and RIFF chunk DTOs. |
 | `lib/src/main/assets/third_party/taglib-notice.txt` | Packages the TagLib 2.3.2 MPL-1.1 attribution and source-availability notice with the Android library. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLib.kt` | Provides the public entry point for opening local files, filesystem paths, and supported Android URIs with immutable open options; Context-backed File/path and content URI sessions expose their respective publication paths, and MediaStore batch write-permission requests are created without launching UI. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android source descriptor, opaque native handle, optional private working copy, and local or content URI publication target; serializes session operations, executes grouped metadata, artwork, APE item, MP4 item, and chapter mutations with one save and no publication, exposes ID3v1/ID3v2 details and frame operations, typed APE and MP4 items, APE footer and Monkey's Audio file/property details, AIFF/AIFF-C technical properties, MP4 cover-art, chapter, bounded atom-inspection, WAV RIFF chunk snapshots and bounded payload reads, MP4 audio-properties, live tag-presence, and guarded strip operations, and implements FAST/VERIFIED content publication. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android source descriptor, opaque native handle, optional private working copy, and local or content URI publication target; serializes session operations, executes grouped metadata, artwork, APE item, MP4 item, and chapter mutations with one save and no publication, exposes ID3v1/ID3v2 details and frame operations, typed APE and MP4 items, APE footer and Monkey's Audio file/property details, AIFF/AIFF-C and DSF technical properties, MP4 cover-art, chapter, bounded atom-inspection, WAV RIFF chunk snapshots and bounded payload reads, MP4 audio-properties, live tag-presence, and guarded strip operations, and implements FAST/VERIFIED content publication. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Defines immutable open options, resource profiles, and the source, read, text, artwork payload/count/aggregate/MIME/description, container, compression, and scan policy groups. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ResourceBudgets.kt` | Defines validated immutable container, compression, and scan budget groups with absolute ceilings. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the public exception hierarchy for source, parser, resource-limit, source-change, permission-recovery, publication-integrity, reason-coded publication, and cleanup failures. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioProperties.kt` | Defines the public immutable snapshot of common technical audio properties, including duration, bitrate, sample rate, and channel count. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AiffAudioProperties.kt` | Defines the detached AIFF/AIFF-C bit-depth, sample-frame, compression-identifier, and compression-name snapshot with defensive byte-array ownership. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/DsfAudioProperties.kt` | Defines the detached DSF format-version, format-ID, channel-type, bit-depth, sample-count, and per-channel block-size snapshot. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Artwork.kt` | Defines public embedded-picture metadata, standardized picture categories, detached picture-byte snapshots with owned JNI-byte adoption, and conversion between the common input model and TagLib PICTURE records. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkFormatDetails.kt` | Describes the native artwork storage adapter selected for a format and the picture metadata fields that representation can preserve. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkInput.kt` | Defines validated immutable input metadata and defensively owned non-empty image bytes for artwork mutation, including absolute MIME/description ceilings; it does not perform image decoding. |
@@ -99,14 +101,14 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/WorkingCopyManager.kt` | Creates exclusive private working-copy files, validates directory and source identity, checks available storage and source-size budgets, copies and verifies content with a fixed buffer, synchronizes the copy, acquires its exclusive advisory lock, and opportunistically removes only verified orphan copies while holding the directory coordination lock. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/WorkingCopy.kt` | Owns a session working-copy descriptor and lock; safely removes only the original file identity it created and releases the descriptor on session close. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeExceptionMapper.kt` | Maps stable internal JNI error codes into the public Kotlin exception hierarchy, including read-only metadata and ID3v1 genre writes, save, storage, source-change, and publication failures. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter, validates common, ID3v1/ID3v2, APE item, ASF attribute, AIFF, artwork, MP4 item/cover-art/chapter, and RIFF chunk data, converts detached APE/ASF/AIFF/MP4/RIFF DTOs, validates atom and RIFF chunk snapshots and payload reads, transports metadata mutation, save/publication, and file-lock operations, and converts native snapshots/results—including separate format and session capability sets—into public Kotlin models. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter, validates common, ID3v1/ID3v2, APE item, ASF attribute, AIFF, artwork, MP4 item/cover-art/chapter, and RIFF chunk data, converts detached APE/ASF/AIFF/DSF/MP4/RIFF DTOs, validates atom and RIFF chunk snapshots and payload reads, transports metadata mutation, save/publication, and file-lock operations, and converts native snapshots/results—including separate format and session capability sets—into public Kotlin models. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/IoMetricsSnapshot.kt` | Defines the internal detached snapshot of stream, container, decompression, and artwork-transfer counters. |
 
 ## Internal Java JNI Contract
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares package-private native entry points, loads the JNI library on demand, and exposes backend version, file-lock and session operations, common metadata, ID3v1/ID3v2, APE item/footer and Monkey's Audio file/property operations, typed ASF attributes, AIFF audio properties, typed MP4 item, cover-art, chapter, atom-inspection, MP4 audio-properties/tag-presence, WAV broadcast, and RIFF chunk transport, save/publication, I/O metrics, and write-state operations. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares package-private native entry points, loads the JNI library on demand, and exposes backend version, file-lock and session operations, common metadata, ID3v1/ID3v2, APE item/footer and Monkey's Audio file/property operations, typed ASF attributes, AIFF and DSF audio properties, typed MP4 item, cover-art, chapter, atom-inspection, MP4 audio-properties/tag-presence, WAV broadcast, and RIFF chunk transport, save/publication, I/O metrics, and write-state operations. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeErrorCode.java` | Defines stable numeric error codes exchanged between JNI and the Kotlin adapter. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagLibException.java` | Carries structured native error information, including code, operation, message, optional POSIX errno, resource name, measured actual/maximum values, and whether a failed content publication may have modified its destination. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeResourceBudgets.java` | Transports the immutable container, compression, and scan limits to JNI as flat primitive fields. |
@@ -134,7 +136,7 @@ It must be updated whenever the project structure or file responsibilities chang
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/cpp/CMakeLists.txt` | Configures the Android native library, retrieves the exact TagLib `v2.3.2` source revision, applies the checked ID3v2 decompression patch, the container structure budget patches, and the Ogg page traversal patch, adds native compression/container budget implementations plus APE, ASF, AIFF, and MP4 format adapters, exposes upstream headers, and builds TagLib statically with C++ exceptions enabled. |
+| `lib/src/main/cpp/CMakeLists.txt` | Configures the Android native library, retrieves the exact TagLib `v2.3.2` source revision, applies the checked ID3v2 decompression patch, the container structure budget patches, and the Ogg page traversal patch, adds native compression/container budget implementations plus APE, ASF, AIFF, DSF, and MP4 format adapters, exposes upstream headers, and builds TagLib statically with C++ exceptions enabled. |
 | `lib/src/main/cpp/common/checked_fd_io_stream.h` | Declares the checked POSIX descriptor-backed `IOStream`, configurable per-session scan budgets, measured resource-limit failures, and per-session I/O counters. |
 | `lib/src/main/cpp/common/checked_fd_io_stream.cpp` | Implements positional reads/writes, checked seeking and truncation, sticky I/O errors, single-read and cumulative scan budgets with measured failures, source-length-bounded allocation, and I/O counters. |
 | `lib/src/main/cpp/common/taglib_android_compression_budget.h` | Declares session-owned ID3v2 decompression budget state, a reference-based thread-local RAII scope, measured counters, and strict frame expansion. |
@@ -152,8 +154,8 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/cpp/operations/ape_item_operations.cpp` | Implements APE item enumeration, lookup, mutation, removal, footer snapshots, read-only enforcement, and resource-budget checks on `NativeSession`. |
 | `lib/src/main/cpp/operations/ape_file_operations.cpp` | Reads APE::File source tag-presence flags and detached APE::Properties values for Monkey's Audio sessions. |
 | `lib/src/main/cpp/operations/asf_attribute_operations.cpp` | Implements bounded ASF attribute enumeration, exact-name lookup, multivalue replacement/append/removal, verification, and resource-budget enforcement. |
-| `lib/src/main/cpp/transport/native_dtos.h` | Defines detached native APE item, footer, APE-file presence, Monkey's Audio property, ASF attribute, AIFF audio-properties, WAV broadcast presence, and RIFF chunk records transported through JNI. |
-| `lib/src/main/cpp/session/native_session.h` | Declares APE item, footer, source-presence, Monkey's Audio property, ASF attribute, AIFF audio-properties, WAV broadcast, and RIFF chunk operations on the native session. |
+| `lib/src/main/cpp/transport/native_dtos.h` | Defines detached native APE item, footer, APE-file presence, Monkey's Audio property, ASF attribute, AIFF and DSF audio-properties, WAV broadcast presence, and RIFF chunk records transported through JNI. |
+| `lib/src/main/cpp/session/native_session.h` | Declares APE item, footer, source-presence, Monkey's Audio property, ASF attribute, AIFF and DSF audio-properties, WAV broadcast, and RIFF chunk operations on the native session. |
 | `lib/src/main/cpp/jni/ape_items_jni.cpp` | Implements bounded JNI snapshots and mutations for APE items and footer information. |
 | `lib/src/main/cpp/jni/ape_file_jni.cpp` | Transports Monkey's Audio source tag-presence and technical-property snapshots through JNI. |
 | `lib/src/main/cpp/jni/asf_attributes_jni.cpp` | Transports bounded ASF attribute snapshots and mutations through detached JNI DTOs and byte-array copies. |
@@ -572,6 +574,29 @@ TagLib patch and is not claimed by this phase.
 | `docs/architecture/PHASE-4.13.4-AIFF.md` | Documents the upstream API evidence, public contract, chunk-preservation limits, unsupported AIFF metadata surfaces, and verification boundary. |
 
 TagLib 2.3.2 does not expose AIFF INFO, BEXT, or iXML accessors. Those WAV-specific APIs remain unavailable for AIFF. The phase does not add generic AIFF chunk traversal or mutation.
+
+## DSF API (Phase 4.14.1)
+
+| File | Responsibility |
+|---|---|
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/DsfAudioProperties.kt` | Exposes detached DSF format version/ID, channel type, bit depth, sample count, and block size per channel. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes DSF-specific technical properties and reuses the existing ID3v2 creation, frame, versioned-save, and strip APIs. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts the primitive DSF JNI record and maps negative signed measurements to null while preserving zero. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeDsfAudioProperties.java` | Carries the detached DSF technical-properties snapshot across JNI. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares the DSF-specific audio-properties JNI operation. |
+| `lib/src/main/cpp/transport/native_dtos.h` | Defines the detached native DSF audio-properties record. |
+| `lib/src/main/cpp/session/native_session.h` | Declares the DSF audio-properties operation and tracks explicit in-memory DSF ID3v2 creation plus persisted-frame state for safe empty-tag saves. |
+| `lib/src/main/cpp/session/native_session.cpp` | Initializes the persisted DSF ID3v2-frame state from the parsed source tag. |
+| `lib/src/main/cpp/operations/dsf_properties_operations.cpp` | Reads the six public `DSF::Properties` measurements and verifies the checked stream. |
+| `lib/src/main/cpp/jni/dsf_properties_jni.cpp` | Constructs the detached DSF DTO using primitive JNI fields. |
+| `lib/src/main/cpp/formats/tag_registry.cpp` | Advertises DSF properties and ID3v2 stripping, enables explicit empty-tag creation, and removes ID3v2 frames through TagLib ownership APIs. |
+| `lib/src/main/cpp/formats/id3/id3v2_tag.cpp` | Makes an explicitly created empty DSF ID3v2 tag available to shared frame mutation operations. |
+| `lib/src/main/cpp/operations/save_operations.cpp` | Allows safe empty-tag DSF removal through the existing versioned/default TagLib save paths, skips unsafe no-op empty-tag rewrites, and refreshes persisted-frame state after save. |
+| `lib/src/main/cpp/CMakeLists.txt` | Adds the DSF technical-properties operation and JNI translation units. |
+| `lib/consumer-rules.pro` | Preserves the DSF technical-properties DTO constructor and fields accessed by JNI. |
+| `docs/architecture/PHASE-4.14.1-DSF.md` | Documents TagLib API evidence, DSF properties, ID3v2 operations, source-presence ambiguity, file-size/metadata-offset updates, and preservation limitations. |
+
+TagLib 2.3.2 has no DSF `hasID3v2Tag()` or dedicated strip method. A non-empty parsed frame list is the only reliable presence signal available through the public binding API. DSF's save implementation removes the metadata block when the tag is empty; the binding skips an empty-tag save when no source ID3v2 frames were detected to avoid truncating undeclared trailing bytes. Byte-exact preservation after a real metadata rewrite is not guaranteed.
 
 ## MP4 Tag and Item API (Phase 4.11.1)
 

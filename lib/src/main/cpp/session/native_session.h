@@ -114,6 +114,8 @@ public:
 
     bool aiffAudioProperties(NativeAiffAudioPropertiesRecord *result);
 
+    bool dsfAudioProperties(NativeDsfAudioPropertiesRecord *result);
+
     std::vector<NativeWavInfoFieldRecord> wavInfoFields();
 
     bool wavInfoField(const std::string &id, NativeWavInfoFieldRecord *result);
@@ -414,6 +416,8 @@ private:
     struct stat contentPublicationStatus_;
     bool writeFailed_;
     bool mp4TagStripPending_ = false;
+    bool dsfId3v2TagCreated_ = false;
+    bool dsfHasPersistedId3v2Frames_ = false;
     std::optional<bool> wavBextPresentOverride_;
     std::optional<bool> wavIXMLPresentOverride_;
     std::array<bool, 2> hasStagedMp4Chapters_{{false, false}};

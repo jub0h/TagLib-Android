@@ -93,6 +93,11 @@ class TagSession internal constructor(
     val aiffAudioProperties: AiffAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::aiffAudioProperties)
 
+    /** Returns a detached DSF-specific audio-properties snapshot for DSF sessions. */
+    @get:Throws(TagLibException::class)
+    val dsfAudioProperties: DsfAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::dsfAudioProperties)
+
     /** Returns MP4-specific technical properties, or null for non-MP4 sessions. */
     @get:Throws(TagLibException::class)
     val mp4AudioProperties: Mp4AudioProperties?

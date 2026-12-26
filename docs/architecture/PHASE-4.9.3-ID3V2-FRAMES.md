@@ -35,7 +35,7 @@ Frame bytes are produced by `Frame::render()`. They are a detached TagLib-render
 
 ## Format coverage
 
-The adapter reuses the ID3v2 accessors introduced in phase 4.9.2 for MPEG, FLAC, WAV, AIFF, DSF, and TrueAudio. Frame snapshots are available for a parsed tag; binary mutation is restricted to existing ID3v2.3/2.4 tags. This does not add support for formats without an ID3v2 accessor.
+The adapter reuses the ID3v2 accessors introduced in phase 4.9.2 for MPEG, FLAC, WAV, AIFF, DSF, and TrueAudio. Frame snapshots are available for a parsed tag; binary mutation is restricted to ID3v2.3/2.4 tags. DSF has an always-valid tag object, so callers may first invoke `createTag(AudioTagType.ID3V2)` when the source has no metadata; the session then exposes that deliberately created empty tag to shared frame-creation operations. This does not add support for formats without an ID3v2 accessor.
 
 ## Limitations
 

@@ -23,6 +23,7 @@ import io.github.jub0h.taglib.android.ApeAudioProperties
 import io.github.jub0h.taglib.android.AsfAudioCodec
 import io.github.jub0h.taglib.android.AsfAudioProperties
 import io.github.jub0h.taglib.android.AiffAudioProperties
+import io.github.jub0h.taglib.android.DsfAudioProperties
 import io.github.jub0h.taglib.android.ApeFileInfo
 import io.github.jub0h.taglib.android.ApeItem
 import io.github.jub0h.taglib.android.ApeItemValue
@@ -225,6 +226,19 @@ internal object NativeSessionAdapter {
                 isAiffC = native.isAiffC,
                 compressionType = native.compressionType,
                 compressionName = native.compressionName
+            )
+        }
+    }
+
+    fun dsfAudioProperties(handle: Long): DsfAudioProperties? = translate {
+        NativeBridge.nativeGetDsfAudioProperties(handle)?.let { native ->
+            DsfAudioProperties(
+                formatVersion = native.formatVersion.takeIf { it >= 0 },
+                formatId = native.formatId.takeIf { it >= 0 },
+                channelType = native.channelType.takeIf { it >= 0 },
+                bitsPerSample = native.bitsPerSample.takeIf { it >= 0 },
+                sampleCount = native.sampleCount.takeIf { it >= 0L },
+                blockSizePerChannel = native.blockSizePerChannel.takeIf { it >= 0 }
             )
         }
     }

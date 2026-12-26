@@ -131,12 +131,13 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
 
         TagLib::ID3v2::Tag *id3v2Tag = id3v2TagIfPresent();
         if (id3v2Tag != nullptr) {
-            // AIFF save removes the source ID3 chunk when its tag is empty, without
-            // rendering the original header or frames. Those source-only flags do
-            // not need to survive an intentional complete AIFF ID3v2 removal.
-            const bool removingEmptyAiffTag =
-                    format_ == Format::AIFF && id3v2Tag->isEmpty();
-            if (!removingEmptyAiffTag) {
+            // AIFF and DSF save remove the source ID3 metadata when their tag is
+            // empty, without rendering the original header or frames. Those
+            // source-only flags do not need to survive a complete tag removal.
+            const bool removingEmptyTag =
+                    (format_ == Format::AIFF || format_ == Format::DSF)
+                    && id3v2Tag->isEmpty();
+            if (!removingEmptyTag) {
                 const TagLib::ID3v2::Header *header = id3v2Tag->header();
                 if (header != nullptr && (header->unsynchronisation()
                         || header->extendedHeader() || header->footerPresent())) {
@@ -158,11 +159,23 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
             }
         }
 
+        const auto *dsfFile = format_ == Format::DSF
+                ? dynamic_cast<TagLib::DSF::File *>(file_.get()) : nullptr;
+        const bool skipEmptyDsfSave = dsfFile != nullptr
+                && dsfFile->tag() != nullptr
+                && dsfFile->tag()->isEmpty()
+                && !dsfHasPersistedId3v2Frames_;
+
         bool saveAccepted = false;
         {
             taglib_android::ScopedContainerBudget containerScope(containerBudget_);
             taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
-            if (requestedId3v2Version == 0) {
+            if (skipEmptyDsfSave) {
+                // DSF::File::save() truncates at the declared file size even
+                // when no metadata exists. Avoid rewriting an unchanged empty
+                // tag so undeclared trailing bytes are not discarded.
+                saveAccepted = true;
+            } else if (requestedId3v2Version == 0) {
                 saveAccepted = file_->save();
             } else {
                 const TagLib::ID3v2::Version version = requestedId3v2Version == 3
@@ -355,6 +368,12 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
         stream_ = std::move(validationStream);
         file_ = std::move(validationFile);
         saved_ = true;
+        dsfId3v2TagCreated_ = false;
+        if (format_ == Format::DSF) {
+            auto *savedDsfFile = dynamic_cast<TagLib::DSF::File *>(file_.get());
+            dsfHasPersistedId3v2Frames_ = savedDsfFile != nullptr
+                    && savedDsfFile->tag() != nullptr && !savedDsfFile->tag()->isEmpty();
+        }
         wavBextPresentOverride_.reset();
         wavIXMLPresentOverride_.reset();
         mp4AtomChangesPending_ = false;

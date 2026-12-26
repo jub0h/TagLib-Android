@@ -50,6 +50,11 @@ NativeSession::NativeSession(
           mp4TagStripPending_(false),
           closed_(false) {
     sourcePresentTagTypes_ = detectPresentTagTypes();
+    if (format_ == Format::DSF) {
+        auto *dsfFile = dynamic_cast<TagLib::DSF::File *>(file_.get());
+        dsfHasPersistedId3v2Frames_ = dsfFile != nullptr && dsfFile->tag() != nullptr
+                && !dsfFile->tag()->isEmpty();
+    }
 }
 
 
