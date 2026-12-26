@@ -187,6 +187,28 @@ class TagWriteTransaction internal constructor() {
         }
     }
 
+    /** Creates or replaces one RIFF INFO field in the transaction Working Copy. */
+    fun setWavInfoField(id: String, value: String) {
+        add(
+            "setWavInfoField($id)",
+            { NativeSessionAdapter.validateWavInfoFieldInput(id, value, it) }
+        ) {
+            it.setWavInfoField(id, value)
+            TagWriteTransactionOutcome()
+        }
+    }
+
+    /** Removes one RIFF INFO field from the transaction Working Copy. */
+    fun removeWavInfoField(id: String) {
+        add(
+            "removeWavInfoField($id)",
+            { NativeSessionAdapter.validateWavInfoFieldIdInput(id, it) }
+        ) {
+            it.removeWavInfoField(id)
+            TagWriteTransactionOutcome()
+        }
+    }
+
     /** Creates or replaces one MP4 item in the transaction's Working Copy. */
     fun setMp4Item(item: Mp4Item) {
         add(

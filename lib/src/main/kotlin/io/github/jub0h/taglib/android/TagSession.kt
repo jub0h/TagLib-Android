@@ -385,6 +385,36 @@ class TagSession internal constructor(
     val asfAudioProperties: AsfAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::asfAudioProperties)
 
+    /** Returns every RIFF INFO field in TagLib map-key order for WAV sessions. */
+    @Throws(TagLibException::class)
+    fun wavInfoFields(): List<WavInfoField> = withNativeSession { handle ->
+        NativeSessionAdapter.wavInfoFields(handle, resourceLimits)
+    }
+
+    /** Returns one exact four-byte RIFF INFO field, or null when it is absent. */
+    @Throws(TagLibException::class)
+    fun wavInfoField(id: String): WavInfoField? = withNativeSession { handle ->
+        NativeSessionAdapter.wavInfoField(handle, id, resourceLimits)
+    }
+
+    /** Creates or replaces a RIFF INFO field; an empty value removes that field. */
+    @Throws(TagLibException::class)
+    fun setWavInfoField(id: String, value: String) {
+        NativeSessionAdapter.validateWavInfoFieldInput(id, value, resourceLimits)
+        withNativeSession { handle ->
+            NativeSessionAdapter.setWavInfoField(handle, id, value, resourceLimits)
+        }
+    }
+
+    /** Removes one RIFF INFO field. Removing an absent field is a no-op. */
+    @Throws(TagLibException::class)
+    fun removeWavInfoField(id: String) {
+        NativeSessionAdapter.validateWavInfoFieldIdInput(id, resourceLimits)
+        withNativeSession { handle ->
+            NativeSessionAdapter.removeWavInfoField(handle, id, resourceLimits)
+        }
+    }
+
     /** Creates or replaces one APE item in the Working Copy. */
     @Throws(TagLibException::class)
     fun setApeItem(item: ApeItem) {

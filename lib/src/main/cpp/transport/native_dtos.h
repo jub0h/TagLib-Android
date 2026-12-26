@@ -195,6 +195,11 @@ struct NativeApeItemRecord {
     bool readOnly = false;
 };
 
+struct NativeWavInfoFieldRecord {
+    std::string id;
+    std::string value;
+};
+
 struct NativeAsfAttributeRecord {
     std::string name;
     // 0=text, 1=binary, 2=boolean, 3=dword, 4=qword, 5=word, 6=guid, 7=picture.

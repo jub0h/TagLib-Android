@@ -184,6 +184,18 @@ final class NativeBridge {
     static native NativeAsfAudioProperties nativeGetAsfAudioProperties(long handle)
             throws NativeTagLibException;
 
+    static native NativeWavInfoField[] nativeGetWavInfoFields(long handle)
+            throws NativeTagLibException;
+
+    static native NativeWavInfoField nativeGetWavInfoField(long handle, String id)
+            throws NativeTagLibException;
+
+    static native void nativeSetWavInfoField(long handle, String id, String value)
+            throws NativeTagLibException;
+
+    static native void nativeRemoveWavInfoField(long handle, String id)
+            throws NativeTagLibException;
+
     static native boolean nativeHasMp4Tag(long handle)
             throws NativeTagLibException;
 

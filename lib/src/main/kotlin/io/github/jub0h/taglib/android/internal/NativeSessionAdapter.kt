@@ -28,6 +28,7 @@ import io.github.jub0h.taglib.android.ApeItemValue
 import io.github.jub0h.taglib.android.ApeTagInfo
 import io.github.jub0h.taglib.android.AsfAttribute
 import io.github.jub0h.taglib.android.AsfAttributeValue
+import io.github.jub0h.taglib.android.WavInfoField
 import io.github.jub0h.taglib.android.Id3v2TagInfo
 import io.github.jub0h.taglib.android.Id3v2FrameInfo
 import io.github.jub0h.taglib.android.Id3v2WriteVersion
@@ -639,6 +640,104 @@ internal object NativeSessionAdapter {
     fun removeAsfAttribute(handle: Long, name: String, limits: ResourceLimits) {
         validateAsfAttributeNameInput(name, limits)
         translate { NativeBridge.nativeRemoveAsfAttribute(handle, name) }
+    }
+
+    fun wavInfoFields(handle: Long, limits: ResourceLimits): List<WavInfoField> = translate {
+        val fields = NativeBridge.nativeGetWavInfoFields(handle).map { native ->
+            WavInfoField(native.id, native.value)
+        }
+        validateWavInfoSnapshot(fields, limits)
+        Collections.unmodifiableList(fields)
+    }
+
+    fun wavInfoField(handle: Long, id: String, limits: ResourceLimits): WavInfoField? {
+        validateWavInfoFieldIdInput(id, limits)
+        return translate {
+            NativeBridge.nativeGetWavInfoField(handle, id)?.let { native ->
+                WavInfoField(native.id, native.value).also {
+                    validateWavInfoSnapshot(listOf(it), limits)
+                }
+            }
+        }
+    }
+
+    fun setWavInfoField(handle: Long, id: String, value: String, limits: ResourceLimits) {
+        validateWavInfoFieldInput(id, value, limits)
+        translate { NativeBridge.nativeSetWavInfoField(handle, id, value) }
+    }
+
+    fun removeWavInfoField(handle: Long, id: String, limits: ResourceLimits) {
+        validateWavInfoFieldIdInput(id, limits)
+        translate { NativeBridge.nativeRemoveWavInfoField(handle, id) }
+    }
+
+    internal fun validateWavInfoFieldIdInput(id: String, limits: ResourceLimits) {
+        require(id.length == 4 && id.all { it.code in 32..127 }) {
+            "A WAV INFO field ID must contain exactly four valid ASCII bytes."
+        }
+        require(id.toByteArray(Charsets.UTF_8).size <= limits.maxTextFieldBytes) {
+            "A WAV INFO field ID exceeds maxTextFieldBytes."
+        }
+    }
+
+    internal fun validateWavInfoFieldInput(id: String, value: String, limits: ResourceLimits) {
+        validateWavInfoFieldIdInput(id, limits)
+        validateWavInfoText(value, "A WAV INFO field value", limits)
+        val idBytes = id.toByteArray(Charsets.UTF_8).size.toLong()
+        val valueBytes = value.toByteArray(Charsets.UTF_8).size.toLong()
+        require(idBytes <= limits.maxMetadataBytes
+            && valueBytes <= limits.maxMetadataBytes - idBytes) {
+            "The WAV INFO field exceeds maxMetadataBytes."
+        }
+    }
+
+    private fun validateWavInfoSnapshot(fields: List<WavInfoField>, limits: ResourceLimits) {
+        require(fields.size <= limits.maxTextFields) {
+            "WAV INFO fields exceed maxTextFields."
+        }
+        require(fields.size <= limits.containerLimits.maxContainerItemsPerLevel
+            && fields.size <= limits.containerLimits.maxTotalContainerItems) {
+            "WAV INFO fields exceed the configured container item limits."
+        }
+        val ids = LinkedHashSet<String>()
+        var metadataBytes = 0L
+        fields.forEach { field ->
+            validateWavInfoFieldIdInput(field.id, limits)
+            validateWavInfoText(field.value, "A WAV INFO field value", limits)
+            require(ids.add(field.id)) { "TagLib returned a duplicate WAV INFO field ID." }
+            val idBytes = field.id.toByteArray(Charsets.UTF_8).size.toLong()
+            val valueBytes = field.value.toByteArray(Charsets.UTF_8).size.toLong()
+            require(idBytes <= limits.maxMetadataBytes - metadataBytes) {
+                "WAV INFO fields exceed maxMetadataBytes."
+            }
+            metadataBytes += idBytes
+            require(valueBytes <= limits.maxMetadataBytes - metadataBytes) {
+                "WAV INFO fields exceed maxMetadataBytes."
+            }
+            metadataBytes += valueBytes
+        }
+    }
+
+    private fun validateWavInfoText(value: String, description: String, limits: ResourceLimits) {
+        require('\u0000' !in value) { "$description must not contain NUL characters." }
+        var index = 0
+        while (index < value.length) {
+            when {
+                value[index].isHighSurrogate() -> {
+                    require(index + 1 < value.length && value[index + 1].isLowSurrogate()) {
+                        "$description contains malformed Unicode."
+                    }
+                    index += 2
+                }
+                value[index].isLowSurrogate() ->
+                    throw IllegalArgumentException("$description contains malformed Unicode.")
+                else -> index++
+            }
+        }
+        val bytes = value.toByteArray(Charsets.UTF_8).size
+        require(bytes <= limits.maxTextFieldBytes) {
+            "$description exceeds maxTextFieldBytes."
+        }
     }
 
     internal fun validateAsfAttributeNameInput(name: String, limits: ResourceLimits) {

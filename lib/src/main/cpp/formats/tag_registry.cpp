@@ -45,6 +45,9 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
             if (format_ == Format::ASF) {
                 result.emplace_back("ASF_AUDIO_PROPERTIES_READ");
             }
+            if (format_ == Format::WAV) {
+                result.emplace_back("RIFF_INFO_FIELDS_READ");
+            }
             if (format_ == Format::APE) {
                 result.emplace_back("APE_FILE_INFO_READ");
                 result.emplace_back("APE_AUDIO_PROPERTIES_READ");
@@ -89,6 +92,11 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
                 result.emplace_back("ASF_ATTRIBUTES_WRITE");
                 result.emplace_back("ASF_ATTRIBUTES_REMOVE");
             }
+            if (format_ == Format::WAV) {
+                result.emplace_back("RIFF_INFO_FIELDS_CREATE");
+                result.emplace_back("RIFF_INFO_FIELDS_WRITE");
+                result.emplace_back("RIFF_INFO_FIELDS_REMOVE");
+            }
             if (format_ == Format::MP4) {
                 result.emplace_back("MP4_ITEMS_CREATE");
                 result.emplace_back("MP4_ITEMS_WRITE");
@@ -129,6 +137,9 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
     if (format_ == Format::ASF) {
         result.emplace_back("ASF_AUDIO_PROPERTIES_READ");
     }
+    if (format_ == Format::WAV) {
+        result.emplace_back("RIFF_INFO_FIELDS_READ");
+    }
     if (format_ == Format::APE) {
         result.emplace_back("APE_FILE_INFO_READ");
         result.emplace_back("APE_AUDIO_PROPERTIES_READ");
@@ -150,6 +161,11 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
             result.emplace_back("ASF_ATTRIBUTES_CREATE");
             result.emplace_back("ASF_ATTRIBUTES_WRITE");
             result.emplace_back("ASF_ATTRIBUTES_REMOVE");
+        }
+        if (format_ == Format::WAV) {
+            result.emplace_back("RIFF_INFO_FIELDS_CREATE");
+            result.emplace_back("RIFF_INFO_FIELDS_WRITE");
+            result.emplace_back("RIFF_INFO_FIELDS_REMOVE");
         }
         if (format_ == Format::MP4) {
             result.emplace_back("MP4_ITEMS_CREATE");

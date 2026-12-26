@@ -99,10 +99,14 @@ enum class AudioCapability {
     RAW_METADATA_PRESERVATION,
     MP4_ATOMS_READ,
 
-    // Parser-specific source-tag and technical-property snapshots.
+    // Parser-specific tag operations and technical-property snapshots.
     APE_FILE_INFO_READ,
     APE_AUDIO_PROPERTIES_READ,
-    ASF_AUDIO_PROPERTIES_READ
+    ASF_AUDIO_PROPERTIES_READ,
+    RIFF_INFO_FIELDS_READ,
+    RIFF_INFO_FIELDS_CREATE,
+    RIFF_INFO_FIELDS_WRITE,
+    RIFF_INFO_FIELDS_REMOVE
 }
 
 /**

@@ -90,12 +90,14 @@ add_library(
         operations/ape_file_operations.cpp
         operations/asf_attribute_operations.cpp
         operations/asf_properties_operations.cpp
+        operations/wav_info_operations.cpp
         operations/mp4_item_operations.cpp
         operations/mp4_chapter_operations.cpp
         operations/mp4_atom_operations.cpp
         operations/mp4_properties_operations.cpp
         formats/ape/ape_items.cpp
         formats/asf/asf_attributes.cpp
+        formats/wav/wav_info_fields.cpp
         formats/mp4/mp4_item_factory.cpp
         formats/mp4/mp4_items.cpp
         formats/mp4/mp4_chapters.cpp
@@ -122,6 +124,7 @@ add_library(
         jni/ape_file_jni.cpp
         jni/asf_attributes_jni.cpp
         jni/asf_properties_jni.cpp
+        jni/wav_info_jni.cpp
         jni/mp4_items_jni.cpp
         jni/mp4_chapters_jni.cpp
         jni/mp4_atoms_jni.cpp

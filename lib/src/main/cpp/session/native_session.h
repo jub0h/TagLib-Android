@@ -111,6 +111,14 @@ public:
 
     bool asfAudioProperties(NativeAsfAudioPropertiesRecord *result);
 
+    std::vector<NativeWavInfoFieldRecord> wavInfoFields();
+
+    bool wavInfoField(const std::string &id, NativeWavInfoFieldRecord *result);
+
+    void setWavInfoField(const std::string &id, const std::string &value);
+
+    void removeWavInfoField(const std::string &id);
+
     bool hasMp4Tag();
 
     void validateMp4TagStrip();

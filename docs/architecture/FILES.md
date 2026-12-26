@@ -484,6 +484,26 @@ TagLib patch and is not claimed by this phase.
 | `lib/consumer-rules.pro` | Preserves the ASF technical-properties DTO constructor and fields accessed by JNI. |
 | `docs/architecture/PHASE-4.12.4-ASF-PROPERTIES.md` | Documents the ASF technical-properties model, codec mapping, capability, and resource-budget hardening. |
 
+## WAV INFO API (Phase 4.13.1)
+
+| File | Responsibility |
+|---|---|
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/WavInfoField.kt` | Defines a detached RIFF INFO field with its exact four-byte ASCII identifier and TagLib-decoded UTF-8 text. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes WAV INFO field enumeration, exact-ID lookup, create/replace, and removal without routing through the generic property map. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransaction.kt` | Adds ordered RIFF INFO field creation/replacement and removal with transaction preflight validation. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates four-byte INFO identifiers, Unicode text, field count, and aggregate metadata budgets; converts detached JNI fields. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeWavInfoField.java` | Carries one immutable RIFF INFO field across JNI. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares RIFF INFO enumeration, lookup, create/replace, and removal JNI operations. |
+| `lib/src/main/cpp/transport/native_dtos.h` | Defines the detached native RIFF INFO field record. |
+| `lib/src/main/cpp/session/native_session.h` | Declares session-scoped RIFF INFO snapshot and mutation operations. |
+| `lib/src/main/cpp/formats/wav/wav_info_fields.h` / `.cpp` | Validates identifiers against TagLib's four-byte RIFF chunk-name rule and converts TagLib INFO text to UTF-8. |
+| `lib/src/main/cpp/operations/wav_info_operations.cpp` | Implements bounded INFO enumeration/lookup and validated create/replace/removal with mutation postconditions. |
+| `lib/src/main/cpp/jni/wav_info_jni.cpp` | Creates bounded detached JNI field snapshots and transports exact-ID reads and mutations. |
+| `lib/src/main/cpp/formats/tag_registry.cpp` | Advertises RIFF INFO reads for WAV and mutation capabilities only for writable sessions. |
+| `lib/src/main/cpp/CMakeLists.txt` | Adds the RIFF INFO conversion, operation, and JNI translation units. |
+| `lib/consumer-rules.pro` | Preserves the RIFF INFO DTO constructor and fields accessed by JNI. |
+| `docs/architecture/PHASE-4.13.1-WAV-INFO.md` | Documents the typed field API, INFO/ID3v2 separation, TagLib normalization behavior, resource budgets, and preservation limits. |
+
 ## MP4 Tag and Item API (Phase 4.11.1)
 
 | File | Responsibility |
