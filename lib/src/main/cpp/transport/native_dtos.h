@@ -172,6 +172,16 @@ struct NativeDsfAudioPropertiesRecord {
     jint blockSizePerChannel = -1;
 };
 
+struct NativeMpcAudioPropertiesRecord {
+    jint mpcVersion = 0;
+    jlong totalFrames = 0;
+    jlong sampleFrames = -1;
+    jint trackGainQ8_8 = 0;
+    jint trackPeakQ8_8 = 0;
+    jint albumGainQ8_8 = 0;
+    jint albumPeakQ8_8 = 0;
+};
+
 struct NativeMp4CoverArtRecord {
     int format = 0;
     std::vector<uint8_t> data;

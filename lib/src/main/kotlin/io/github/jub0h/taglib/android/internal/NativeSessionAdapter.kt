@@ -24,6 +24,7 @@ import io.github.jub0h.taglib.android.AsfAudioCodec
 import io.github.jub0h.taglib.android.AsfAudioProperties
 import io.github.jub0h.taglib.android.AiffAudioProperties
 import io.github.jub0h.taglib.android.DsfAudioProperties
+import io.github.jub0h.taglib.android.MpcAudioProperties
 import io.github.jub0h.taglib.android.ApeFileInfo
 import io.github.jub0h.taglib.android.ApeItem
 import io.github.jub0h.taglib.android.ApeItemValue
@@ -197,6 +198,20 @@ internal object NativeSessionAdapter {
                 bitrateKbps = native.bitrateKbps,
                 sampleRateHz = native.sampleRateHz,
                 channels = native.channels
+            )
+        }
+    }
+
+    fun mpcAudioProperties(handle: Long): MpcAudioProperties? = translate {
+        NativeBridge.nativeGetMpcAudioProperties(handle)?.let { native ->
+            MpcAudioProperties(
+                mpcVersion = native.mpcVersion.takeIf { it > 0 },
+                totalFrames = native.totalFrames,
+                sampleFrames = native.sampleFrames.takeIf { it >= 0L },
+                trackGainQ8_8 = native.trackGainQ8_8,
+                trackPeakQ8_8 = native.trackPeakQ8_8,
+                albumGainQ8_8 = native.albumGainQ8_8,
+                albumPeakQ8_8 = native.albumPeakQ8_8
             )
         }
     }

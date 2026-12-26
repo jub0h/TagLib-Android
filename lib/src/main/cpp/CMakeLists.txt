@@ -92,6 +92,7 @@ add_library(
         operations/asf_properties_operations.cpp
         operations/aiff_properties_operations.cpp
         operations/dsf_properties_operations.cpp
+        operations/mpc_properties_operations.cpp
         operations/wav_info_operations.cpp
         operations/wav_broadcast_operations.cpp
         operations/riff_chunk_operations.cpp
@@ -130,6 +131,7 @@ add_library(
         jni/asf_properties_jni.cpp
         jni/aiff_properties_jni.cpp
         jni/dsf_properties_jni.cpp
+        jni/mpc_properties_jni.cpp
         jni/wav_info_jni.cpp
         jni/wav_broadcast_jni.cpp
         jni/riff_chunk_jni.cpp

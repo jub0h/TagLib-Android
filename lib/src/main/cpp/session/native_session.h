@@ -116,6 +116,8 @@ public:
 
     bool dsfAudioProperties(NativeDsfAudioPropertiesRecord *result);
 
+    bool mpcAudioProperties(NativeMpcAudioPropertiesRecord *result);
+
     std::vector<NativeWavInfoFieldRecord> wavInfoFields();
 
     bool wavInfoField(const std::string &id, NativeWavInfoFieldRecord *result);

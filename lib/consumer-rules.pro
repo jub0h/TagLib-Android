@@ -112,6 +112,11 @@
     *;
 }
 
+# Preserve the JNI Musepack technical-properties DTO constructor and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeMpcAudioProperties {
+    *;
+}
+
 # Preserve the JNI RIFF INFO field DTO constructor and fields.
 -keep class io.github.jub0h.taglib.android.internal.NativeWavInfoField {
     *;

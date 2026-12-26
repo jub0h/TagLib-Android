@@ -390,6 +390,11 @@ class TagSession internal constructor(
     val apeAudioProperties: ApeAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::apeAudioProperties)
 
+    /** Returns Musepack-specific technical properties, or null for other formats. */
+    @get:Throws(TagLibException::class)
+    val mpcAudioProperties: MpcAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::mpcAudioProperties)
+
     /** Returns ASF-specific technical audio properties, or null for other formats. */
     @get:Throws(TagLibException::class)
     val asfAudioProperties: AsfAudioProperties?
