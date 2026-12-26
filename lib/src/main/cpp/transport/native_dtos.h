@@ -147,6 +147,14 @@ struct NativeApeAudioPropertiesRecord {
     jint channels = 0;
 };
 
+struct NativeAsfAudioPropertiesRecord {
+    jint bitsPerSample = -1;
+    jint codec = 0;
+    std::string codecName;
+    std::string codecDescription;
+    bool isEncrypted = false;
+};
+
 struct NativeMp4CoverArtRecord {
     int format = 0;
     std::vector<uint8_t> data;

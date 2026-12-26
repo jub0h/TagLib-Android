@@ -20,6 +20,8 @@ import io.github.jub0h.taglib.android.XiphCommentInfo
 import io.github.jub0h.taglib.android.AudioTagType
 import io.github.jub0h.taglib.android.Id3v1Genres
 import io.github.jub0h.taglib.android.ApeAudioProperties
+import io.github.jub0h.taglib.android.AsfAudioCodec
+import io.github.jub0h.taglib.android.AsfAudioProperties
 import io.github.jub0h.taglib.android.ApeFileInfo
 import io.github.jub0h.taglib.android.ApeItem
 import io.github.jub0h.taglib.android.ApeItemValue
@@ -189,6 +191,20 @@ internal object NativeSessionAdapter {
                 bitrateKbps = native.bitrateKbps,
                 sampleRateHz = native.sampleRateHz,
                 channels = native.channels
+            )
+        }
+    }
+
+    fun asfAudioProperties(handle: Long): AsfAudioProperties? = translate {
+        NativeBridge.nativeGetAsfAudioProperties(handle)?.let { native ->
+            val codec = AsfAudioCodec.values().getOrNull(native.codec)
+                ?: AsfAudioCodec.UNKNOWN
+            AsfAudioProperties(
+                bitsPerSample = native.bitsPerSample.takeIf { it > 0 },
+                codec = codec,
+                codecName = native.codecName.takeIf { it.isNotEmpty() },
+                codecDescription = native.codecDescription.takeIf { it.isNotEmpty() },
+                isEncrypted = native.isEncrypted
             )
         }
     }

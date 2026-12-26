@@ -464,6 +464,26 @@ TagLib patch and is not claimed by this phase.
 | `lib/consumer-rules.pro` | Preserves the ASF attribute DTO constructor and fields accessed through JNI. |
 | `docs/architecture/PHASE-4.12.3-ASF-TAG-AND-ATTRIBUTES.md` | Records the typed ASF attribute contract, multivalue semantics, picture integration, limits, and upstream preservation caveats. |
 
+## ASF Audio Properties API (Phase 4.12.4)
+
+| File | Responsibility |
+|---|---|
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AsfAudioProperties.kt` | Defines the detached ASF-specific audio-properties snapshot and the codec enum corresponding to TagLib 2.3.2. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes `asfAudioProperties` for ASF sessions while returning null for other formats or when TagLib has no properties object. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts the JNI snapshot, normalizes unavailable measurements and empty codec strings, and maps unknown codec ordinals to `UNKNOWN`. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeAsfAudioProperties.java` | Carries the immutable ASF technical-properties snapshot across JNI. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares the ASF-specific audio-properties read operation. |
+| `lib/src/main/cpp/transport/native_dtos.h` | Defines the detached native ASF audio-properties record. |
+| `lib/src/main/cpp/session/native_session.h` | Declares the session-scoped ASF audio-properties snapshot operation. |
+| `lib/src/main/cpp/operations/asf_properties_operations.cpp` | Reads `ASF::Properties`, normalizes unsupported bit depth/codec values, bounds codec text, and verifies the checked stream. |
+| `lib/src/main/cpp/jni/asf_properties_jni.cpp` | Constructs the detached ASF audio-properties Java DTO. |
+| `lib/src/main/cpp/operations/asf_attribute_operations.cpp` | Preflights complete ASF attribute snapshots and exact-name reads against aggregate metadata, text-field, container, and artwork budgets before copying values into native DTO collections. |
+| `lib/src/main/cpp/jni/asf_attributes_jni.cpp` | Enforces cumulative metadata/artwork budgets and exact-name consistency while converting multivalue mutation inputs from Java. |
+| `lib/src/main/cpp/formats/tag_registry.cpp` | Advertises `ASF_AUDIO_PROPERTIES_READ` only for ASF at both format and session layers, including read-only sessions. |
+| `lib/src/main/cpp/CMakeLists.txt` | Adds the ASF technical-properties operation and JNI translation units. |
+| `lib/consumer-rules.pro` | Preserves the ASF technical-properties DTO constructor and fields accessed by JNI. |
+| `docs/architecture/PHASE-4.12.4-ASF-PROPERTIES.md` | Documents the ASF technical-properties model, codec mapping, capability, and resource-budget hardening. |
+
 ## MP4 Tag and Item API (Phase 4.11.1)
 
 | File | Responsibility |

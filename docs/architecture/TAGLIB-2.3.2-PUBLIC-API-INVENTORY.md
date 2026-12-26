@@ -1,7 +1,7 @@
 # TagLib 2.3.2 Public API Inventory
 
 > Phase 4.6.1 — source-level inventory and Android exposure decisions.
-> The upstream API inventory was originally audited against TagLib 2.3.2. This revision starts from TagLib-Android baseline `0520ed6` (phase 4.12.1 completed) and records binding coverage through phase 4.12.2, with TagLib pinned to upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f`.
+> The upstream API inventory was originally audited against TagLib 2.3.2. This revision starts from the TagLib-Android 4.12.x implementation line and records binding coverage through phase 4.12.4, with TagLib pinned to upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f`.
 
 ## 1. Purpose and audit boundary
 
@@ -3300,9 +3300,9 @@ For each symbol, the evidence should be read in this order: (1) public declarati
 
 ### 6.1 Current public Kotlin surface
 
-The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` and `ArtworkFormatDetails` models, plus common picture mutation methods), ID3v1-specific `Id3v1TagInfo` and `Id3v1Genres`, Monkey's Audio `ApeFileInfo` and `ApeAudioProperties`, `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets (including per-artwork MIME and description ceilings), exceptions and `PublishMode`. It provides a generic metadata contract, completed ID3v1 and ID3v2 operations, typed APE/MP4 item surfaces, and Monkey's Audio file/property snapshots; it does not expose typed objects for every TagLib format class.
+The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` and `ArtworkFormatDetails` models, plus common picture mutation methods), ID3v1-specific `Id3v1TagInfo` and `Id3v1Genres`, Monkey's Audio `ApeFileInfo` and `ApeAudioProperties`, ASF `AsfAudioProperties`, `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets (including per-artwork MIME and description ceilings), exceptions and `PublishMode`. It provides a generic metadata contract, completed ID3v1 and ID3v2 operations, typed APE/MP4 item surfaces, and Monkey's Audio file/property snapshots; it does not expose typed objects for every TagLib format class.
 
-Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `ArtworkFormatDetails.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `ApeItem.kt`, `ApeItemValue.kt`, `ApeTagInfo.kt`, `ApeFileInfo.kt`, `ApeAudioProperties.kt`, `Id3v1TagInfo.kt`, `Id3v1Genres.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
+Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `ArtworkFormatDetails.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `ApeItem.kt`, `ApeItemValue.kt`, `ApeTagInfo.kt`, `ApeFileInfo.kt`, `ApeAudioProperties.kt`, `AsfAudioProperties.kt`, `Id3v1TagInfo.kt`, `Id3v1Genres.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
 
 `TagSession.artworkFormatDetails()` returns the immutable `ArtworkFormatDetails`
 for the active native storage representation, including represented metadata
@@ -3329,6 +3329,7 @@ payload validation result.
 - `nativeGetApeTagInfo`
 - `nativeGetApeFileInfo`
 - `nativeGetApeAudioProperties`
+- `nativeGetAsfAudioProperties`
 - `nativeSetApeItem`
 - `nativeRemoveApeItem`
 - `nativeGetAsfAttributes`
@@ -3363,6 +3364,7 @@ The bridge currently transports session open/close, common and format-specific a
 - `TagLib::PropertyMap`, `String`, `StringList`, `Variant`, `ByteVector` and `List<VariantMap>` for detached common metadata and normalized complex properties.
 - `APE::Tag::itemListMap()`, `setItem()`, `removeItem()`, `footer()`, `checkKey()`, and `APE::Item` typed accessors for values, raw non-text data, item types, and read-only flags.
 - `APE::File::hasAPETag()`, `hasID3v1Tag()`, `APETag()`, `ID3v1Tag()`, `setProperties()`, `strip()`, `save()`, and `APE::Properties` measurements for Monkey's Audio-only format-specific snapshots.
+- `ASF::File::audioProperties()` and `ASF::Properties` for ASF-specific bit depth, codec family/name/description, and encryption state, detached from the parser object.
 - `ASF::Tag::attributeListMap()`, `contains()`, `attribute()`, `setAttribute()`, `addAttribute()`, `removeItem()`, and `complexProperties("PICTURE")`, together with the typed `ASF::Attribute` accessors and `ASF::Picture` conversion API.
 - `ID3v1::Tag::genreNumber()`, `setGenreNumber()`, `track()`, `genreList()`, and the default Latin-1 representation for the typed ID3v1 details and raw genre operations.
 - Concrete `File` parser classes for the 16 admitted formats in Section 5.1.
@@ -3379,7 +3381,7 @@ The bridge currently transports session open/close, common and format-specific a
 | Artwork | Multiple typed implementations plus normalized complex-property interface | Detached common snapshots, format-level representation details, and format-specific mutation dispatch for ID3v2 APIC plus verified FLAC/Xiph/ASF/MP4 handlers; MP4 additionally exposes `Mp4CoverArt` with native format and byte-preserving `covr` operations |
 | ID3v1 and ID3v2 | Public tag/frame APIs and source implementations | ID3v1 version/details, Latin-1-safe field writes, raw genre byte, canonical genre table, and selective strip are exposed for six admitted parser families; ID3v2 typed frame API remains unexposed |
 | APE items | Public typed item APIs and source implementations | Typed text/binary/locator/reserved snapshots, lookup, read-only-aware mutation, footer information, and bounded JNI transport for MPEG, APE, MPC, and WavPack |
-| ASF attributes | Public typed attribute APIs and source implementations | Typed snapshots, exact-name lookup, multivalue replacement/append/removal, seven recognized attribute kinds, language/stream selectors, and parsed picture values exposed through Kotlin/JNI; unknown type codes remain an upstream parser limitation |
+| ASF attributes and technical properties | Public typed attribute/property APIs and source implementations | Typed snapshots, exact-name lookup, multivalue replacement/append/removal, seven recognized attribute kinds, language/stream selectors, parsed picture values, and ASF-specific audio properties (bit depth, codec classification/name/description, encryption) exposed through Kotlin/JNI; unknown attribute type codes remain an upstream parser limitation |
 | FLAC blocks / pictures | Public typed metadata-block and picture APIs | Generic artwork read/write through normalized PICTURE properties; no full typed metadata-block API |
 | Ogg/Xiph comments | Public Xiph comment APIs | Common properties; no complete typed comment API |
 | MP4 items, atoms, cover art, chapters, properties and STEM | Public typed APIs and source implementations | Typed MP4 item snapshots/mutations, raw opaque STEM bytes, dedicated ordered `covr` cover-art reads/mutations, independent Nero/QuickTime chapter snapshots/mutations, bounded read-only atom hierarchy/payload inspection, MP4-specific audio properties, live `hasMP4Tag()`, and guarded MP4 metadata stripping; generic atom mutation and structured STEM interpretation remain unexposed |

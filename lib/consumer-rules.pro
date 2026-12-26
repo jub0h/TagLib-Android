@@ -96,3 +96,8 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeAsfAttribute {
     *;
 }
+
+# Preserve the JNI ASF technical-properties DTO constructor and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeAsfAudioProperties {
+    *;
+}

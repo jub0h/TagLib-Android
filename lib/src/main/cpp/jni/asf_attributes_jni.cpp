@@ -16,6 +16,43 @@ bool pending(JNIEnv *environment) {
     return environment->ExceptionCheck();
 }
 
+bool addWithin(uint64_t amount, uint64_t maximum, uint64_t *total) {
+    if (amount > maximum || *total > maximum - amount) return false;
+    *total += amount;
+    return true;
+}
+
+uint64_t attributeValueBytes(const NativeAsfAttributeRecord &record) {
+    switch (record.valueKind) {
+        case 0: return static_cast<uint64_t>(record.textValue.size());
+        case 1:
+        case 6: return static_cast<uint64_t>(record.data.size());
+        case 2:
+        case 3: return 4U;
+        case 4: return 8U;
+        case 5: return 2U;
+        case 7: {
+            uint64_t total = static_cast<uint64_t>(record.data.size());
+            const uint64_t mime = static_cast<uint64_t>(record.mimeType.size());
+            const uint64_t description = static_cast<uint64_t>(record.description.size());
+            const uint64_t pictureType = static_cast<uint64_t>(record.pictureType.size());
+            if (mime > std::numeric_limits<uint64_t>::max() - total) {
+                return std::numeric_limits<uint64_t>::max();
+            }
+            total += mime;
+            if (description > std::numeric_limits<uint64_t>::max() - total) {
+                return std::numeric_limits<uint64_t>::max();
+            }
+            total += description;
+            if (pictureType > std::numeric_limits<uint64_t>::max() - total) {
+                return std::numeric_limits<uint64_t>::max();
+            }
+            return total + pictureType;
+        }
+        default: return std::numeric_limits<uint64_t>::max();
+    }
+}
+
 jbyteArray newByteArray(JNIEnv *environment, const std::vector<uint8_t> &bytes) {
     if (bytes.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
         throw std::length_error("ASF attribute data exceeds the JNI array limit.");
@@ -42,16 +79,14 @@ std::vector<uint8_t> readByteArray(
     const jsize count = environment->GetArrayLength(array);
     if (count < 0 || static_cast<uint64_t>(count) > maximumBytes) {
         throw NativeFailure(kResourceLimit, operation,
-                "ASF attribute data exceeds maxMetadataBytes.");
+                "ASF attribute data exceeds its configured byte limit.");
     }
-    std::vector<jbyte> raw(static_cast<size_t>(count));
+    std::vector<uint8_t> result(static_cast<size_t>(count));
     if (count > 0) {
-        environment->GetByteArrayRegion(array, 0, count, raw.data());
+        environment->GetByteArrayRegion(array, 0, count,
+                reinterpret_cast<jbyte *>(result.data()));
         if (pending(environment)) return {};
     }
-    std::vector<uint8_t> result;
-    result.reserve(raw.size());
-    for (jbyte value : raw) result.push_back(static_cast<uint8_t>(value));
     return result;
 }
 
@@ -164,7 +199,9 @@ NativeAsfAttributeRecord readAsfAttribute(
     result.stream = environment->GetIntField(object, streamField);
     result.textValue = readJavaString(environment, text, "An ASF text value", operation,
             session.maxTextFieldBytes());
-    result.data = readByteArray(environment, data, session.maxMetadataBytes(), operation);
+    const uint64_t maximumDataBytes = result.valueKind == 7
+            ? session.maxArtworkBytes() : session.maxMetadataBytes();
+    result.data = readByteArray(environment, data, maximumDataBytes, operation);
     const jlong numericBits = environment->GetLongField(object, numericField);
     static_assert(sizeof(numericBits) == sizeof(result.numericValue),
             "JNI long and ASF QWord must have matching widths.");
@@ -228,6 +265,7 @@ jobjectArray newAsfAttributeArray(
 std::vector<NativeAsfAttributeRecord> readAsfAttributeArray(
         JNIEnv *environment,
         jobjectArray array,
+        const std::string &expectedName,
         NativeSession &session,
         const char *operation
 ) {
@@ -242,14 +280,40 @@ std::vector<NativeAsfAttributeRecord> readAsfAttributeArray(
     }
     std::vector<NativeAsfAttributeRecord> result;
     result.reserve(static_cast<size_t>(count));
+    uint64_t totalMetadataBytes = 0U;
+    uint64_t totalPictureBytes = 0U;
+    uint64_t pictureCount = 0U;
     for (jsize index = 0; index < count && !pending(environment); ++index) {
         jobject object = environment->GetObjectArrayElement(array, index);
         if (object == nullptr) {
             throw NativeFailure(kInvalidArgument, operation,
                     "The ASF attribute collection must not contain null values.");
         }
-        result.push_back(readAsfAttribute(environment, object, session, operation));
+        NativeAsfAttributeRecord record = readAsfAttribute(
+                environment, object, session, operation);
         environment->DeleteLocalRef(object);
+        if (record.name != expectedName) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "Every ASF attribute in a collection must use the requested attribute name.");
+        }
+        if (!addWithin(static_cast<uint64_t>(record.name.size()),
+                        session.maxMetadataBytes(), &totalMetadataBytes)
+                || !addWithin(attributeValueBytes(record), session.maxMetadataBytes(),
+                        &totalMetadataBytes)) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "ASF attribute input exceeds maxMetadataBytes during JNI conversion.");
+        }
+        if (record.valueKind == 7) {
+            ++pictureCount;
+            if (pictureCount > session.maxArtworkCount()
+                    || record.data.size() > session.maxArtworkBytes()
+                    || !addWithin(static_cast<uint64_t>(record.data.size()),
+                            session.maxTotalArtworkBytes(), &totalPictureBytes)) {
+                throw NativeFailure(kResourceLimit, operation,
+                        "ASF picture input exceeds the configured artwork budgets.");
+            }
+        }
+        result.push_back(std::move(record));
     }
     if (pending(environment)) {
         throw NativeFailure(kNativeUnknown, operation,
@@ -346,7 +410,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeSetAsfAttributes
                 "setAsfAttributes", session->maxTextFieldBytes());
         if (pending(environment)) return;
         std::vector<NativeAsfAttributeRecord> attributes = readAsfAttributeArray(
-                environment, attributesObject, *session, "setAsfAttributes");
+                environment, attributesObject, name, *session, "setAsfAttributes");
         if (pending(environment)) return;
         session->setAsfAttributes(name, attributes);
     } catch (...) {

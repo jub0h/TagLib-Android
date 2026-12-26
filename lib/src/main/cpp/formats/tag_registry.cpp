@@ -42,6 +42,9 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
             if (format_ == Format::ASF) {
                 result.emplace_back("ASF_ATTRIBUTES_READ");
             }
+            if (format_ == Format::ASF) {
+                result.emplace_back("ASF_AUDIO_PROPERTIES_READ");
+            }
             if (format_ == Format::APE) {
                 result.emplace_back("APE_FILE_INFO_READ");
                 result.emplace_back("APE_AUDIO_PROPERTIES_READ");
@@ -122,6 +125,9 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
     }
     if (format_ == Format::ASF) {
         result.emplace_back("ASF_ATTRIBUTES_READ");
+    }
+    if (format_ == Format::ASF) {
+        result.emplace_back("ASF_AUDIO_PROPERTIES_READ");
     }
     if (format_ == Format::APE) {
         result.emplace_back("APE_FILE_INFO_READ");

@@ -181,6 +181,9 @@ final class NativeBridge {
     static native NativeApeAudioProperties nativeGetApeAudioProperties(long handle)
             throws NativeTagLibException;
 
+    static native NativeAsfAudioProperties nativeGetAsfAudioProperties(long handle)
+            throws NativeTagLibException;
+
     static native boolean nativeHasMp4Tag(long handle)
             throws NativeTagLibException;
 

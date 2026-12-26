@@ -79,6 +79,203 @@ bool validImageMimeType(const std::string &value) {
     return true;
 }
 
+std::string boundedUtf8(
+        const TagLib::String &value,
+        NativeSession &session,
+        const char *operation,
+        const char *description
+) {
+    if (static_cast<uint64_t>(value.size()) > session.maxTextFieldBytes()) {
+        throw NativeFailure(kResourceLimit, operation,
+                description);
+    }
+    std::string result = value.to8Bit(true);
+    if (result.find('\0') != std::string::npos) {
+        throw NativeFailure(kInvalidFile, operation,
+                "An existing ASF text value contains an embedded NUL character.");
+    }
+    if (static_cast<uint64_t>(result.size()) > session.maxTextFieldBytes()) {
+        throw NativeFailure(kResourceLimit, operation,
+                description);
+    }
+    return result;
+}
+
+void preflightAttributeValue(
+        const std::string &name,
+        const TagLib::ASF::Attribute &attribute,
+        NativeSession &session,
+        const char *operation,
+        uint64_t *totalBytes,
+        uint64_t *pictureCount,
+        uint64_t *totalPictureBytes
+) {
+    if (attribute.language() < 0 || attribute.language() > 0xFFFF
+            || attribute.stream() < 0 || attribute.stream() > 0xFFFF) {
+        throw NativeFailure(kInvalidFile, operation,
+                "An ASF attribute has an invalid language or stream selector.");
+    }
+    if (!addWithin(static_cast<uint64_t>(name.size()), session.maxMetadataBytes(), totalBytes)) {
+        throw NativeFailure(kResourceLimit, operation,
+                "ASF attribute names exceed maxMetadataBytes before snapshot allocation.");
+    }
+
+    uint64_t valueBytes = 0U;
+    switch (attribute.type()) {
+        case TagLib::ASF::Attribute::UnicodeType: {
+            const std::string text = boundedUtf8(attribute.toString(), session, operation,
+                    "An ASF text value exceeds maxTextFieldBytes.");
+            valueBytes = static_cast<uint64_t>(text.size());
+            break;
+        }
+        case TagLib::ASF::Attribute::BytesType: {
+            const TagLib::ASF::Picture picture = attribute.toPicture();
+            if (name == "WM/Picture" && picture.isValid()) {
+                const std::string mime = boundedUtf8(picture.mimeType(), session, operation,
+                        "An ASF picture MIME type exceeds maxTextFieldBytes.");
+                const std::string description = boundedUtf8(picture.description(), session,
+                        operation, "An ASF picture description exceeds maxTextFieldBytes.");
+                const std::string type = boundedUtf8(
+                        TagLib::ASF::Picture::typeToString(picture.type()), session, operation,
+                        "An ASF picture type exceeds maxTextFieldBytes.");
+                const uint64_t dataBytes = static_cast<uint64_t>(picture.picture().size());
+                if (static_cast<uint64_t>(mime.size()) > session.maxArtworkMimeBytes()
+                        || static_cast<uint64_t>(description.size())
+                                > session.maxArtworkDescriptionBytes()
+                        || dataBytes > session.maxArtworkBytes()) {
+                    throw NativeFailure(kResourceLimit, operation,
+                            "An existing ASF picture exceeds its configured artwork limits.");
+                }
+                if (*pictureCount >= session.maxArtworkCount()
+                        || !addWithin(dataBytes, session.maxTotalArtworkBytes(), totalPictureBytes)) {
+                    throw NativeFailure(kResourceLimit, operation,
+                            "ASF pictures exceed the configured artwork count or byte limits.");
+                }
+                ++*pictureCount;
+                valueBytes = dataBytes;
+                if (!addWithin(static_cast<uint64_t>(mime.size()), session.maxMetadataBytes(),
+                        totalBytes)
+                        || !addWithin(static_cast<uint64_t>(description.size()),
+                                session.maxMetadataBytes(), totalBytes)
+                        || !addWithin(static_cast<uint64_t>(type.size()),
+                                session.maxMetadataBytes(), totalBytes)) {
+                    throw NativeFailure(kResourceLimit, operation,
+                            "ASF picture metadata exceeds maxMetadataBytes.");
+                }
+            } else if (picture.isValid()) {
+                (void) boundedUtf8(picture.mimeType(), session, operation,
+                        "An ASF picture MIME type exceeds maxTextFieldBytes.");
+                (void) boundedUtf8(picture.description(), session, operation,
+                        "An ASF picture description exceeds maxTextFieldBytes.");
+                const uint64_t mimeUnits = static_cast<uint64_t>(picture.mimeType().size());
+                const uint64_t descriptionUnits =
+                        static_cast<uint64_t>(picture.description().size());
+                const uint64_t maximum = session.maxMetadataBytes();
+                if (mimeUnits > std::numeric_limits<uint64_t>::max() / 2U
+                        || descriptionUnits > std::numeric_limits<uint64_t>::max() / 2U) {
+                    throw NativeFailure(kResourceLimit, operation,
+                            "An ASF picture metadata size exceeds the supported range.");
+                }
+                valueBytes = 9U;
+                const uint64_t imageBytes =
+                        static_cast<uint64_t>(picture.picture().size());
+                if (!addWithin(mimeUnits * 2U, maximum, &valueBytes)
+                        || !addWithin(descriptionUnits * 2U, maximum, &valueBytes)
+                        || !addWithin(imageBytes, maximum, &valueBytes)) {
+                    throw NativeFailure(kResourceLimit, operation,
+                            "An ASF picture exceeds maxMetadataBytes.");
+                }
+            } else {
+                const TagLib::ByteVector bytes = attribute.toByteVector();
+                valueBytes = static_cast<uint64_t>(bytes.size());
+            }
+            break;
+        }
+        case TagLib::ASF::Attribute::BoolType:
+        case TagLib::ASF::Attribute::DWordType:
+            valueBytes = 4U;
+            break;
+        case TagLib::ASF::Attribute::QWordType:
+            valueBytes = 8U;
+            break;
+        case TagLib::ASF::Attribute::WordType:
+            valueBytes = 2U;
+            break;
+        case TagLib::ASF::Attribute::GuidType: {
+            const TagLib::ByteVector bytes = attribute.toByteVector();
+            valueBytes = static_cast<uint64_t>(bytes.size());
+            break;
+        }
+        default:
+            throw NativeFailure(kParserIncomplete, operation,
+                    "TagLib returned an unsupported ASF attribute type.");
+    }
+
+    if (!addWithin(valueBytes, session.maxMetadataBytes(), totalBytes)) {
+        throw NativeFailure(kResourceLimit, operation,
+                "ASF attributes exceed maxMetadataBytes before snapshot allocation.");
+    }
+}
+
+void preflightAttributeList(
+        const std::string &name,
+        const TagLib::ASF::AttributeList &values,
+        NativeSession &session,
+        const char *operation
+) {
+    if (static_cast<uint64_t>(values.size()) > session.maxTextFields()) {
+        throw NativeFailure(kResourceLimit, operation,
+                "ASF attribute values exceed maxTextFields before snapshot allocation.");
+    }
+    uint64_t totalBytes = 0U;
+    uint64_t pictureCount = 0U;
+    uint64_t totalPictureBytes = 0U;
+    for (const TagLib::ASF::Attribute &attribute : values) {
+        preflightAttributeValue(name, attribute, session, operation, &totalBytes,
+                &pictureCount, &totalPictureBytes);
+    }
+}
+
+void preflightAttributeMap(
+        const TagLib::ASF::AttributeListMap &map,
+        NativeSession &session,
+        const char *operation
+) {
+    if (static_cast<uint64_t>(map.size()) > session.maxContainerItemsPerLevel()
+            || static_cast<uint64_t>(map.size()) > session.maxTotalContainerItems()) {
+        throw NativeFailure(kResourceLimit, operation,
+                "ASF attribute keys exceed the configured container limits.");
+    }
+
+    uint64_t totalBytes = 0U;
+    uint64_t totalValues = 0U;
+    uint64_t pictureCount = 0U;
+    uint64_t totalPictureBytes = 0U;
+    for (const auto &[key, values] : map) {
+        if (static_cast<uint64_t>(key.size()) > session.maxTextFieldBytes()) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "An ASF attribute name exceeds maxTextFieldBytes before snapshot allocation.");
+        }
+        const std::string name = boundedUtf8(key, session, operation,
+                "An ASF attribute name exceeds maxTextFieldBytes.");
+        validateAttributeName(name, session.maxTextFieldBytes(), operation);
+        if (!addWithin(static_cast<uint64_t>(name.size()), session.maxMetadataBytes(),
+                &totalBytes)) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "ASF attribute names exceed maxMetadataBytes before snapshot allocation.");
+        }
+        if (static_cast<uint64_t>(values.size()) > session.maxTextFields() - totalValues) {
+            throw NativeFailure(kResourceLimit, operation,
+                    "ASF attribute values exceed maxTextFields before snapshot allocation.");
+        }
+        totalValues += static_cast<uint64_t>(values.size());
+        for (const TagLib::ASF::Attribute &attribute : values) {
+            preflightAttributeValue(name, attribute, session, operation, &totalBytes,
+                    &pictureCount, &totalPictureBytes);
+        }
+    }
+}
+
 uint64_t recordValueBytes(const NativeAsfAttributeRecord &record) {
     switch (record.valueKind) {
         case 0: return static_cast<uint64_t>(record.textValue.size());
@@ -219,11 +416,7 @@ std::vector<NativeAsfAttributeRecord> snapshotAsfAttributes(
         const char *operation
 ) {
     const TagLib::ASF::AttributeListMap &map = tag.attributeListMap();
-    if (static_cast<uint64_t>(map.size()) > session.maxContainerItemsPerLevel()
-            || static_cast<uint64_t>(map.size()) > session.maxTotalContainerItems()) {
-        throw NativeFailure(kResourceLimit, operation,
-                "ASF attribute keys exceed the configured container limits.");
-    }
+    preflightAttributeMap(map, session, operation);
 
     std::vector<NativeAsfAttributeRecord> result;
     uint64_t totalBytes = 0U;
@@ -247,7 +440,9 @@ std::vector<NativeAsfAttributeRecord> snapshotAsfAttributes(
         for (const TagLib::ASF::Attribute &value : values) {
             NativeAsfAttributeRecord record = toNativeAsfAttributeRecord(name, value);
             validateAttributeRecord(record, name, session, operation, false);
-            if (!addWithin(recordValueBytes(record), session.maxMetadataBytes(), &totalBytes)) {
+            if (!addWithin(static_cast<uint64_t>(record.name.size()),
+                            session.maxMetadataBytes(), &totalBytes)
+                    || !addWithin(recordValueBytes(record), session.maxMetadataBytes(), &totalBytes)) {
                 throw NativeFailure(kResourceLimit, operation,
                         "ASF attributes exceed maxMetadataBytes.");
             }
@@ -279,13 +474,10 @@ void validateCandidate(
     uint64_t totalPictureBytes = 0U;
     for (const NativeAsfAttributeRecord &record : attributes) {
         validateAttributeRecord(record, record.name, session, operation, forWrite);
-        if (names.insert(record.name).second
-                && !addWithin(static_cast<uint64_t>(record.name.size()),
-                        session.maxMetadataBytes(), &totalBytes)) {
-            throw NativeFailure(kResourceLimit, operation,
-                    "ASF attribute keys exceed maxMetadataBytes.");
-        }
-        if (!addWithin(recordValueBytes(record), session.maxMetadataBytes(), &totalBytes)
+        names.insert(record.name);
+        if (!addWithin(static_cast<uint64_t>(record.name.size()),
+                        session.maxMetadataBytes(), &totalBytes)
+                || !addWithin(recordValueBytes(record), session.maxMetadataBytes(), &totalBytes)
                 || !addWithin(1U, session.maxTextFields(), &totalValues)) {
             throw NativeFailure(kResourceLimit, operation,
                     "ASF attributes exceed the configured metadata limits.");
@@ -333,12 +525,15 @@ bool sameAttributes(
 
 std::vector<NativeAsfAttributeRecord> snapshotName(
         const TagLib::ASF::Tag &tag,
-        const std::string &name
+        const std::string &name,
+        NativeSession &session,
+        const char *operation
 ) {
     std::vector<NativeAsfAttributeRecord> result;
     const TagLib::ASF::AttributeListMap &map = tag.attributeListMap();
     const auto found = map.find(TagLib::String(name, TagLib::String::UTF8));
     if (found == map.end()) return result;
+    preflightAttributeList(name, found->second, session, operation);
     result.reserve(found->second.size());
     for (const TagLib::ASF::Attribute &attribute : found->second) {
         result.push_back(toNativeAsfAttributeRecord(name, attribute));
@@ -369,7 +564,7 @@ std::vector<NativeAsfAttributeRecord> NativeSession::asfAttributes(const std::st
     TagLib::ASF::Tag *tag = asfTag(this, false, "asfAttributesByName");
     std::vector<NativeAsfAttributeRecord> result;
     if (tag != nullptr) {
-        result = snapshotName(*tag, name);
+        result = snapshotName(*tag, name, *this, "asfAttributesByName");
         validateCandidate(result, *this, "asfAttributesByName", false);
     }
     verifyStream("asfAttributesByName");
@@ -436,7 +631,7 @@ void NativeSession::setAsfAttributes(
         }
         mutationStarted = true;
         tag->setAttribute(TagLib::String(name, TagLib::String::UTF8), values);
-        const std::vector<NativeAsfAttributeRecord> actual = snapshotName(*tag, name);
+        const std::vector<NativeAsfAttributeRecord> actual = snapshotName(*tag, name, *this, "setAsfAttributes");
         if (!sameAttributes(actual, attributes)) {
             throw NativeFailure(kNativeUnknown, "setAsfAttributes",
                     "TagLib did not retain the requested ASF attribute values.");
@@ -461,7 +656,7 @@ void NativeSession::addAsfAttribute(const NativeAsfAttributeRecord &attribute) {
         current = snapshotAsfAttributes(*existingTag, *this, "addAsfAttribute");
     }
     std::vector<NativeAsfAttributeRecord> expected;
-    if (existingTag != nullptr) expected = snapshotName(*existingTag, attribute.name);
+    if (existingTag != nullptr) expected = snapshotName(*existingTag, attribute.name, *this, "addAsfAttribute");
     expected.push_back(attribute);
     current.push_back(attribute);
     validateCandidate(current, *this, "addAsfAttribute", false);
@@ -476,7 +671,7 @@ void NativeSession::addAsfAttribute(const NativeAsfAttributeRecord &attribute) {
         mutationStarted = true;
         tag->addAttribute(TagLib::String(attribute.name, TagLib::String::UTF8),
                 fromNativeAsfAttributeRecord(attribute));
-        const std::vector<NativeAsfAttributeRecord> actual = snapshotName(*tag, attribute.name);
+        const std::vector<NativeAsfAttributeRecord> actual = snapshotName(*tag, attribute.name, *this, "addAsfAttribute");
         if (!sameAttributes(actual, expected)) {
             throw NativeFailure(kNativeUnknown, "addAsfAttribute",
                     "TagLib did not append the requested ASF attribute value.");

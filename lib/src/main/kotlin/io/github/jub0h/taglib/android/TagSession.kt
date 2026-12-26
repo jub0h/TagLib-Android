@@ -380,6 +380,11 @@ class TagSession internal constructor(
     val apeAudioProperties: ApeAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::apeAudioProperties)
 
+    /** Returns ASF-specific technical audio properties, or null for other formats. */
+    @get:Throws(TagLibException::class)
+    val asfAudioProperties: AsfAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::asfAudioProperties)
+
     /** Creates or replaces one APE item in the Working Copy. */
     @Throws(TagLibException::class)
     fun setApeItem(item: ApeItem) {

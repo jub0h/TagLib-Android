@@ -89,6 +89,7 @@ add_library(
         operations/ape_item_operations.cpp
         operations/ape_file_operations.cpp
         operations/asf_attribute_operations.cpp
+        operations/asf_properties_operations.cpp
         operations/mp4_item_operations.cpp
         operations/mp4_chapter_operations.cpp
         operations/mp4_atom_operations.cpp
@@ -120,6 +121,7 @@ add_library(
         jni/ape_items_jni.cpp
         jni/ape_file_jni.cpp
         jni/asf_attributes_jni.cpp
+        jni/asf_properties_jni.cpp
         jni/mp4_items_jni.cpp
         jni/mp4_chapters_jni.cpp
         jni/mp4_atoms_jni.cpp
