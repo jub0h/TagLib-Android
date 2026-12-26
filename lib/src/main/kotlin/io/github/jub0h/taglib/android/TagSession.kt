@@ -405,6 +405,11 @@ class TagSession internal constructor(
     val wavPackAudioProperties: WavPackAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::wavPackAudioProperties)
 
+    /** Returns Shorten-specific technical properties, or null for other formats or an unavailable properties object. */
+    @get:Throws(TagLibException::class)
+    val shortenAudioProperties: ShortenAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::shortenAudioProperties)
+
     /** Returns ASF-specific technical audio properties, or null for other formats. */
     @get:Throws(TagLibException::class)
     val asfAudioProperties: AsfAudioProperties?

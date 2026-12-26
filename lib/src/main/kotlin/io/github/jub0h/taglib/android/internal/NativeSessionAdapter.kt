@@ -27,6 +27,7 @@ import io.github.jub0h.taglib.android.DsfAudioProperties
 import io.github.jub0h.taglib.android.MpcAudioProperties
 import io.github.jub0h.taglib.android.TtaAudioProperties
 import io.github.jub0h.taglib.android.WavPackAudioProperties
+import io.github.jub0h.taglib.android.ShortenAudioProperties
 import io.github.jub0h.taglib.android.ApeFileInfo
 import io.github.jub0h.taglib.android.ApeItem
 import io.github.jub0h.taglib.android.ApeItemValue
@@ -236,6 +237,20 @@ internal object NativeSessionAdapter {
                 isLossless = native.isLossless,
                 isDsd = native.isDsd,
                 sampleFrames = native.sampleFrames
+            )
+        }
+    }
+
+    fun shortenAudioProperties(handle: Long): ShortenAudioProperties? = translate {
+        NativeBridge.nativeGetShortenAudioProperties(handle)?.let { native ->
+            require(native.sampleFrames >= -1L) {
+                "The native Shorten sample-frame count is invalid."
+            }
+            ShortenAudioProperties(
+                shortenVersion = native.shortenVersion,
+                fileType = native.fileType,
+                bitsPerSample = native.bitsPerSample,
+                sampleFrames = native.sampleFrames.takeIf { it >= 0L }
             )
         }
     }

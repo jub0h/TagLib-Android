@@ -127,6 +127,11 @@
     *;
 }
 
+# Preserve the JNI Shorten technical-properties DTO constructor and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeShortenAudioProperties {
+    *;
+}
+
 # Preserve the JNI RIFF INFO field DTO constructor and fields.
 -keep class io.github.jub0h.taglib.android.internal.NativeWavInfoField {
     *;

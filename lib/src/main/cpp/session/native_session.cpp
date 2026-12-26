@@ -202,7 +202,8 @@ uint64_t NativeSession::ioSeekCalls() const {
 
 
 bool NativeSession::hasWritableTagSession() const {
-    return file_ != nullptr
+    return format_ != Format::SHORTEN
+            && file_ != nullptr
             && stream_ != nullptr
             && file_->tag() != nullptr
             && !file_->readOnly()

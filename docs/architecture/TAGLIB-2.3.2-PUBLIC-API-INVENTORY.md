@@ -1,7 +1,7 @@
 # TagLib 2.3.2 Public API Inventory
 
 > Phase 4.6.1 — source-level inventory and Android exposure decisions.
-> The upstream API inventory was originally audited against TagLib 2.3.2. This revision starts from the TagLib-Android 4.12.x implementation line and records binding coverage through phase 4.13.3, with TagLib pinned to upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f`.
+> The upstream API inventory was originally audited against TagLib 2.3.2. This revision starts from the TagLib-Android 4.12.x implementation line and records binding coverage through phase 4.14.5, with TagLib pinned to upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f`.
 
 ## 1. Purpose and audit boundary
 
@@ -2980,7 +2980,7 @@ The Android binding exposes `version()`, `bitsPerSample()`, `isLossless()`, `isD
 
 ### `shorten/shortentag.h`
 
-**`Tag` — `EXCLUDED`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
+**`Tag` — `WRAPPER` (read-only stub snapshot only).** The binding exposes the non-null object through `SHORTEN_TAG` snapshots to make the upstream empty representation explicit. Its values are always empty/zero, its setters are no-ops, and no mutation API is exposed for Shorten. Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
 
 - `Tag();`
 - `~Tag() override;`
@@ -3287,7 +3287,7 @@ Current parser dispatch count: **16**. The dispatch currently does not register 
 
 ### 5.2 Confirmed upstream implementation caveats
 
-- **Shorten:** `Shorten::File::save()` is an explicit stub. Its implementation logs “Saving not supported” and returns `false`; `Shorten::Tag` documents that tags are not supported. Shorten may remain a read/properties wrapper, but no write capability may be advertised. `Shorten::Tag` is `EXCLUDED` as a functional metadata API.
+- **Shorten:** `Shorten::File::save()` is an explicit stub. Its implementation logs “Saving not supported” and returns `false`; `Shorten::Tag` documents that tags are not supported. The binding exposes only an empty read-only `SHORTEN_TAG` family snapshot (`presentInSource = false`) plus detached Shorten technical properties. The stub is not a functional metadata API, and no write capability may be advertised.
 - **Ogg FLAC:** `Ogg::FLAC::File::save()` is implemented, but if the rendered comment block exceeds the 24-bit metadata-block size it removes all pictures and retries. If it remains too large, it returns `false`. This is a material data-loss risk and must be handled by the existing preflight/guarded write contract; it must not be represented as unrestricted save support.
 - **Matroska:** source and public headers are included when `WITH_MATROSKA` is enabled, but current TagLib-Android parser admission intentionally does not construct a Matroska parser. The roadmap must add bounded admission before exposing the rich nested metadata surface.
 - **DSDIFF:** DSDIFF source is included by `WITH_DSF`, but current TagLib-Android parser dispatch registers DSF only, not `DSDIFF::File`. DSDIFF requires its own admission and bounded chunk handling.
@@ -3302,9 +3302,9 @@ For each symbol, the evidence should be read in this order: (1) public declarati
 
 ### 6.1 Current public Kotlin surface
 
-The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` and `ArtworkFormatDetails` models, plus common picture mutation methods), ID3v1-specific `Id3v1TagInfo` and `Id3v1Genres`, Monkey's Audio `ApeFileInfo` and `ApeAudioProperties`, ASF `AsfAudioProperties`, `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets (including per-artwork MIME and description ceilings), exceptions and `PublishMode`. It provides a generic metadata contract, completed ID3v1 and ID3v2 operations, typed APE/MP4 item surfaces, WAV RIFF INFO and BEXT/iXML operations, Monkey's Audio file/property snapshots, AIFF/DSF/MPC/TrueAudio/WavPack-specific technical-property snapshots; it does not expose typed objects for every TagLib format class.
+The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` and `ArtworkFormatDetails` models, plus common picture mutation methods), ID3v1-specific `Id3v1TagInfo` and `Id3v1Genres`, Monkey's Audio `ApeFileInfo` and `ApeAudioProperties`, ASF `AsfAudioProperties`, `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets (including per-artwork MIME and description ceilings), exceptions and `PublishMode`. It provides a generic metadata contract, completed ID3v1 and ID3v2 operations, typed APE/MP4 item surfaces, WAV RIFF INFO and BEXT/iXML operations, Monkey's Audio file/property snapshots, AIFF/DSF/MPC/TrueAudio/WavPack/Shorten-specific technical-property snapshots; it also exposes Shorten's empty read-only tag stub but does not expose typed objects for every TagLib format class.
 
-Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `ArtworkFormatDetails.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `ApeItem.kt`, `ApeItemValue.kt`, `ApeTagInfo.kt`, `ApeFileInfo.kt`, `ApeAudioProperties.kt`, `AsfAudioProperties.kt`, `AiffAudioProperties.kt`, `DsfAudioProperties.kt`, `MpcAudioProperties.kt`, `TtaAudioProperties.kt`, `WavPackAudioProperties.kt`, `WavInfoField.kt`, `WavBroadcastInfo.kt`, `Id3v1TagInfo.kt`, `Id3v1Genres.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
+Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `ArtworkFormatDetails.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `ApeItem.kt`, `ApeItemValue.kt`, `ApeTagInfo.kt`, `ApeFileInfo.kt`, `ApeAudioProperties.kt`, `AsfAudioProperties.kt`, `AiffAudioProperties.kt`, `DsfAudioProperties.kt`, `MpcAudioProperties.kt`, `TtaAudioProperties.kt`, `WavPackAudioProperties.kt`, `ShortenAudioProperties.kt`, `WavInfoField.kt`, `WavBroadcastInfo.kt`, `Id3v1TagInfo.kt`, `Id3v1Genres.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
 
 `TagSession.artworkFormatDetails()` returns the immutable `ArtworkFormatDetails`
 for the active native storage representation, including represented metadata
@@ -3337,6 +3337,7 @@ payload validation result.
 - `nativeGetMpcAudioProperties`
 - `nativeGetTtaAudioProperties`
 - `nativeGetWavPackAudioProperties`
+- `nativeGetShortenAudioProperties`
 - `nativeGetWavInfoFields`
 - `nativeGetWavInfoField`
 - `nativeSetWavInfoField`
@@ -3366,7 +3367,7 @@ payload validation result.
 - `nativePublishContentUri`
 - `nativeClose`
 
-The bridge currently transports session open/close, common and format-specific audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, APE item/footer and Monkey's Audio file/property operations, typed ASF attribute reads/mutations, typed WAV RIFF INFO and BEXT/iXML reads/mutations, bounded WAV RIFF chunk snapshots and indexed payload reads, AIFF-specific audio properties plus ID3v2 presence/strip behavior, and MPC, TrueAudio, and WavPack-specific audio properties, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. Typed JNI operations are also present for ID3v2 frames, MP4 items, MP4 Nero/QuickTime chapters, bounded MP4 atom snapshots and leaf-payload reads (`nativeGetMp4Atoms`, `nativeGetMp4AtomPayload`), MP4-specific audio properties (`nativeGetMp4AudioProperties`), live MP4 tag presence (`nativeHasMp4Tag`), and selected FLAC metadata operations. APE item/footer DTO transport is available for MPEG, APE, MPC, and WavPack. Typed JNI operations are available for WAV RIFF INFO and BEXT/iXML metadata, and read-only RIFF chunk traversal is now available for WAV. AIFF traversal, DSDIFF chunks, Matroska structures, and tracker pattern/instrument/sample structures remain unavailable.
+The bridge currently transports session open/close, common and format-specific audio properties, format information, common tag snapshots, ID3v1 details and raw genre operations, the TagLib ID3v1 genre table, APE item/footer and Monkey's Audio file/property operations, typed ASF attribute reads/mutations, typed WAV RIFF INFO and BEXT/iXML reads/mutations, bounded WAV RIFF chunk snapshots and indexed payload reads, AIFF-specific audio properties plus ID3v2 presence/strip behavior, and MPC, TrueAudio, WavPack, and Shorten-specific audio properties, I/O metrics, artwork metadata/bytes, common and tag-scoped complex-property reads/writes, common property mutation, unsupported-property removal, save, local publication, and content URI publication. Typed JNI operations are also present for ID3v2 frames, MP4 items, MP4 Nero/QuickTime chapters, bounded MP4 atom snapshots and leaf-payload reads (`nativeGetMp4Atoms`, `nativeGetMp4AtomPayload`), MP4-specific audio properties (`nativeGetMp4AudioProperties`), live MP4 tag presence (`nativeHasMp4Tag`), and selected FLAC metadata operations. APE item/footer DTO transport is available for MPEG, APE, MPC, and WavPack. Typed JNI operations are available for WAV RIFF INFO and BEXT/iXML metadata, and read-only RIFF chunk traversal is now available for WAV. AIFF traversal, DSDIFF chunks, Matroska structures, and tracker pattern/instrument/sample structures remain unavailable.
 
 ### 6.3 Existing upstream symbols used by the native bridge
 
@@ -3378,6 +3379,7 @@ The bridge currently transports session open/close, common and format-specific a
 - `ASF::File::audioProperties()` and `ASF::Properties` for ASF-specific bit depth, codec family/name/description, and encryption state, detached from the parser object.
 - `MPC::File::audioProperties()` and `MPC::Properties` for stream version, frame/sample counts, and signed Q8.8 track/album gain and peak measurements.
 - `TrueAudio::File::audioProperties()`, `ID3v1Tag()`, `ID3v2Tag()`, `hasID3v1Tag()`, `hasID3v2Tag()`, `strip()`, and default `save()`, together with `TrueAudio::Properties::ttaVersion()`, `bitsPerSample()`, and `sampleFrames()`.
+- `Shorten::File::audioProperties()`, `tag()`, `properties()`, and `save()`, together with `Shorten::Properties::shortenVersion()`, `fileType()`, `bitsPerSample()`, and `sampleFrames()`. `Shorten::Tag::properties()` always returns an empty map and its setters are no-ops; `Shorten::File::save()` always returns false.
 - `RIFF::AIFF::File::tag()`, `hasID3v2Tag()`, `audioProperties()`, `save()`, and `save(ID3v2::Version)`, together with `RIFF::AIFF::Properties::bitsPerSample()`, `sampleFrames()`, `isAiffC()`, `compressionType()`, and `compressionName()`. AIFF ID3v2 removal is implemented through `ID3v2::Tag::frameList()` and `removeFrame()` followed by the AIFF save operation.
 - `RIFF::WAV::File::InfoTag()` and `RIFF::Info::Tag::fieldListMap()`, `fieldText()`, `setFieldText()`, and `removeField()` for typed four-byte INFO fields independent of ID3v2.
 - `RIFF::WAV::File::BEXTData()`, `setBEXTData()`, `iXMLData()`, `setiXMLData()`, `hasBEXTData()`, and `hasiXMLData()` for raw BEXT bytes, TagLib-decoded iXML UTF-8 text, and chunk presence.
@@ -3409,7 +3411,7 @@ The bridge currently transports session open/close, common and format-specific a
 | RIFF/WAV/AIFF structures | Public file/tag/properties APIs and protected RIFF chunk readers | WAV parser plus typed INFO and BEXT/iXML payload access, ordered top-level WAV chunk snapshots and bounded indexed payload reads; AIFF exposes ID3v2, source presence, versioned save, selective strip, and AIFF-specific properties, while AIFF chunk traversal and generic chunk mutation remain unavailable |
 | DSF | Public file/properties API and source implementation | Parser admitted; common metadata, ID3v2 creation/frame mutation/versioned save/selective strip, and detached DSF-specific properties exposed; source tag-presence remains ambiguous for empty physical tags |
 | DSDIFF | Public file/properties/DIIN tag API and source implementation | Not admitted |
-| MPC, WavPack, Shorten | Public parser/properties APIs and source implementations | MPC/WavPack expose their format-specific technical properties together with existing APEv2/ID3v1 details and mutation where their accessors exist; WavPack delegates parallel-tag saving to TagLib; Shorten writing remains unavailable upstream |
+| MPC, WavPack, Shorten | Public parser/properties APIs and source implementations | MPC/WavPack expose their format-specific technical properties together with existing APEv2/ID3v1 details and mutation where their accessors exist; WavPack delegates parallel-tag saving to TagLib; Shorten exposes detached technical properties and an empty read-only tag stub while all writes remain unavailable upstream |
 | TrueAudio tags and technical properties | Public `TrueAudio::File` and `TrueAudio::Properties` APIs | Physical ID3v1/ID3v2 presence, generic creation/mutation/selective strip/default save are reused; detached TTA version and complete version-1 technical fields are exposed through Kotlin/JNI; explicit versioned save remains unsupported |
 | Matroska / EBML | Public Matroska API plus private EBML implementation headers | Not admitted |
 | MOD / IT / S3M / XM | Public parser/tag/properties APIs and source implementations | Not admitted |
@@ -3424,7 +3426,7 @@ The bridge currently transports session open/close, common and format-specific a
 - Pure enum/value concepts: `EXPOSE` through Kotlin enums or immutable values. Unknown upstream values must remain representable where data preservation or forward compatibility requires it.
 - Toolkit containers and string/binary primitives: `WRAPPER` where they carry user metadata; map them to Kotlin strings, lists, maps, numeric values and defensively copied byte arrays. Do not expose TagLib `String`, `ByteVector`, `Variant`, `List` or `Map` instances as live native objects.
 - File streams, `FileRef` resolvers, low-level parser headers, atom/element machinery and debug listeners: `INTERNAL`.
-- `Shorten::Tag`: `EXCLUDED` as a functional tag API because the upstream implementation documents tags as unsupported. Keep Shorten file/property reading separate from write claims.
+- `Shorten::Tag`: `WRAPPER` only as a detached empty `SHORTEN_TAG` stub snapshot. Its no-op setters are not surfaced, source presence remains false, and no Shorten write capability may be advertised.
 
 ### 7.2 Required boundary for every future wrapper
 
@@ -3550,3 +3552,13 @@ The bridge currently transports session open/close, common and format-specific a
 - `WAVPACK_AUDIO_PROPERTIES_READ` is advertised at format and session levels, including read-only sessions.
 - Existing `ID3V1` and `APE_V2` tag presence, creation, APE item operations, common/family-scoped mutation, and selective stripping are reused. TagLib's `WavPack::File::save()` writes the two metadata families separately and adjusts the ID3v1 offset when the APE block is inserted, resized, or removed.
 - No WavPack block traversal, custom tag serializer, hybrid-mode discriminator, or DSD rate-shifter API is added.
+
+
+## Phase 4.14.5 — Shorten
+
+- `ShortenAudioProperties` exposes the parsed bitstream version (`shortenVersion`), raw file-type code (`fileType`), embedded-header bit depth (`bitsPerSample`), and unsigned `sampleFrames()` value widened to Kotlin `Long`. The version is accepted only in TagLib's supported range 1–3. Unknown file-type codes are retained as the raw integer returned by TagLib. An unsigned sample-frame value larger than JNI's signed `jlong` range maps to null; zero is preserved. Common duration, bitrate, sample rate, and channels remain available through `TagSession.audioProperties`.
+- `TagSession.shortenAudioProperties` returns the detached snapshot for Shorten sessions and null for other formats or when TagLib has no properties object. `SHORTEN_AUDIO_PROPERTIES_READ` is advertised at both format and session levels, including read-only sessions.
+- `availableTagTypes()` exposes `SHORTEN_TAG` because `Shorten::File::tag()` returns a non-null `Shorten::Tag` object. `tagSnapshots()` therefore returns an empty snapshot with `presentInSource = false`. The source `presentTagTypes` and `strippableTagTypes` remain empty: the upstream tag is a stub, not a persisted metadata family.
+- The common `PropertyMap` read is empty. TagLib's stub getters return empty strings/zero, setters do nothing, `properties()` returns an empty map, and `setProperties()` returns all supplied values as unhandled. The public binding does not expose a writable Shorten tag surface.
+- `hasWritableTagSession()` excludes Shorten so the non-null stub cannot cause `COMMON_TAG_WRITE` to appear at the session layer. Format capabilities also omit `COMMON_TAG_WRITE`. Common/family-scoped property mutation, unsupported-property removal, tag creation, strip, and save remain rejected; `Shorten::File::save()` always returns false.
+- No custom Shorten metadata format, writer, strip implementation, parser, or TagLib source modification is introduced.

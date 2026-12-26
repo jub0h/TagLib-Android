@@ -69,6 +69,9 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
             if (format_ == Format::WAVPACK) {
                 result.emplace_back("WAVPACK_AUDIO_PROPERTIES_READ");
             }
+            if (format_ == Format::SHORTEN) {
+                result.emplace_back("SHORTEN_AUDIO_PROPERTIES_READ");
+            }
             if (format_ == Format::MP4) {
                 result.emplace_back("MP4_ITEMS_READ");
                 result.emplace_back("CHAPTERS_READ");
@@ -181,6 +184,9 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
     if (format_ == Format::WAVPACK) {
         result.emplace_back("WAVPACK_AUDIO_PROPERTIES_READ");
     }
+    if (format_ == Format::SHORTEN) {
+        result.emplace_back("SHORTEN_AUDIO_PROPERTIES_READ");
+    }
     if (format_ == Format::MP4) {
         result.emplace_back("MP4_ITEMS_READ");
         result.emplace_back("CHAPTERS_READ");
@@ -274,7 +280,7 @@ std::vector<std::string> NativeSession::availableTagTypes() const {
         case Format::MPC: return {"APE_V2", "ID3V1"};
         case Format::TRUEAUDIO: return {"ID3V1", "ID3V2"};
         case Format::WAVPACK: return {"ID3V1", "APE_V2"};
-        case Format::SHORTEN: return {};
+        case Format::SHORTEN: return {"SHORTEN_TAG"};
     }
     return {};
 }
@@ -387,8 +393,13 @@ TagLib::Tag *NativeSession::tagForType(
         case Format::OGG_SPEEX:
             if (file_->tag() != nullptr) return file_->tag();
             break;
-        case Format::SHORTEN:
+        case Format::SHORTEN: {
+            auto *file = dynamic_cast<TagLib::Shorten::File *>(file_.get());
+            if (file != nullptr && typeName == "SHORTEN_TAG" && !create) {
+                if (TagLib::Tag *tag = file->tag()) return tag;
+            }
             break;
+        }
     }
 
     throw NativeFailure(kInvalidArgument, operation,

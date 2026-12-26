@@ -122,6 +122,8 @@ public:
 
     bool wavPackAudioProperties(NativeWavPackAudioPropertiesRecord *result);
 
+    bool shortenAudioProperties(NativeShortenAudioPropertiesRecord *result);
+
     std::vector<NativeWavInfoFieldRecord> wavInfoFields();
 
     bool wavInfoField(const std::string &id, NativeWavInfoFieldRecord *result);

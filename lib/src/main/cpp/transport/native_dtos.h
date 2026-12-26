@@ -196,6 +196,13 @@ struct NativeWavPackAudioPropertiesRecord {
     jlong sampleFrames = -1;
 };
 
+struct NativeShortenAudioPropertiesRecord {
+    jint shortenVersion = 0;
+    jint fileType = 0;
+    jint bitsPerSample = 0;
+    jlong sampleFrames = -1;
+};
+
 struct NativeMp4CoverArtRecord {
     int format = 0;
     std::vector<uint8_t> data;
