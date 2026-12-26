@@ -22,6 +22,7 @@ import io.github.jub0h.taglib.android.Id3v1Genres
 import io.github.jub0h.taglib.android.ApeAudioProperties
 import io.github.jub0h.taglib.android.AsfAudioCodec
 import io.github.jub0h.taglib.android.AsfAudioProperties
+import io.github.jub0h.taglib.android.AiffAudioProperties
 import io.github.jub0h.taglib.android.ApeFileInfo
 import io.github.jub0h.taglib.android.ApeItem
 import io.github.jub0h.taglib.android.ApeItemValue
@@ -209,6 +210,21 @@ internal object NativeSessionAdapter {
                 codecName = native.codecName.takeIf { it.isNotEmpty() },
                 codecDescription = native.codecDescription.takeIf { it.isNotEmpty() },
                 isEncrypted = native.isEncrypted
+            )
+        }
+    }
+
+    fun aiffAudioProperties(handle: Long): AiffAudioProperties? = translate {
+        NativeBridge.nativeGetAiffAudioProperties(handle)?.let { native ->
+            require(native.compressionType.isEmpty() || native.compressionType.size == 4) {
+                "TagLib returned an invalid AIFF compression identifier."
+            }
+            AiffAudioProperties(
+                bitsPerSample = native.bitsPerSample.takeIf { it > 0 },
+                sampleFrames = native.sampleFrames.takeIf { it >= 0L },
+                isAiffC = native.isAiffC,
+                compressionType = native.compressionType,
+                compressionName = native.compressionName
             )
         }
     }

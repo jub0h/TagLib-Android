@@ -184,6 +184,9 @@ final class NativeBridge {
     static native NativeAsfAudioProperties nativeGetAsfAudioProperties(long handle)
             throws NativeTagLibException;
 
+    static native NativeAiffAudioProperties nativeGetAiffAudioProperties(long handle)
+            throws NativeTagLibException;
+
     static native NativeWavInfoField[] nativeGetWavInfoFields(long handle)
             throws NativeTagLibException;
 

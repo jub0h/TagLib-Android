@@ -131,21 +131,28 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
 
         TagLib::ID3v2::Tag *id3v2Tag = id3v2TagIfPresent();
         if (id3v2Tag != nullptr) {
-            const TagLib::ID3v2::Header *header = id3v2Tag->header();
-            if (header != nullptr && (header->unsynchronisation()
-                    || header->extendedHeader() || header->footerPresent())) {
-                throw NativeFailure(kSaveRejected, "save",
-                        "Saving this ID3v2 tag was rejected because TagLib 2.3.2 cannot preserve tag-level unsynchronisation, extended headers, or footers.");
-            }
-            if (header != nullptr) {
-                for (const TagLib::ID3v2::Frame *frame : id3v2Tag->frameList()) {
-                    if (frame != nullptr && frame->frameID().size() != 4U) {
-                        throw NativeFailure(kSaveRejected, "save",
-                                "Saving this ID3v2 tag was rejected because TagLib 2.3.2 would discard a frame whose identifier is not four bytes.");
-                    }
-                    if (frame != nullptr && frame->header()->tagAlterPreservation()) {
-                        throw NativeFailure(kSaveRejected, "save",
-                                "Saving this ID3v2 tag was rejected because TagLib 2.3.2 would discard a frame marked for removal when the tag is altered.");
+            // AIFF save removes the source ID3 chunk when its tag is empty, without
+            // rendering the original header or frames. Those source-only flags do
+            // not need to survive an intentional complete AIFF ID3v2 removal.
+            const bool removingEmptyAiffTag =
+                    format_ == Format::AIFF && id3v2Tag->isEmpty();
+            if (!removingEmptyAiffTag) {
+                const TagLib::ID3v2::Header *header = id3v2Tag->header();
+                if (header != nullptr && (header->unsynchronisation()
+                        || header->extendedHeader() || header->footerPresent())) {
+                    throw NativeFailure(kSaveRejected, "save",
+                            "Saving this ID3v2 tag was rejected because TagLib 2.3.2 cannot preserve tag-level unsynchronisation, extended headers, or footers.");
+                }
+                if (header != nullptr) {
+                    for (const TagLib::ID3v2::Frame *frame : id3v2Tag->frameList()) {
+                        if (frame != nullptr && frame->frameID().size() != 4U) {
+                            throw NativeFailure(kSaveRejected, "save",
+                                    "Saving this ID3v2 tag was rejected because TagLib 2.3.2 would discard a frame whose identifier is not four bytes.");
+                        }
+                        if (frame != nullptr && frame->header()->tagAlterPreservation()) {
+                            throw NativeFailure(kSaveRejected, "save",
+                                    "Saving this ID3v2 tag was rejected because TagLib 2.3.2 would discard a frame marked for removal when the tag is altered.");
+                        }
                     }
                 }
             }

@@ -112,6 +112,8 @@ public:
 
     bool asfAudioProperties(NativeAsfAudioPropertiesRecord *result);
 
+    bool aiffAudioProperties(NativeAiffAudioPropertiesRecord *result);
+
     std::vector<NativeWavInfoFieldRecord> wavInfoFields();
 
     bool wavInfoField(const std::string &id, NativeWavInfoFieldRecord *result);

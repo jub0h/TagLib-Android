@@ -102,6 +102,11 @@
     *;
 }
 
+# Preserve the JNI AIFF technical-properties DTO constructor and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeAiffAudioProperties {
+    *;
+}
+
 # Preserve the JNI RIFF INFO field DTO constructor and fields.
 -keep class io.github.jub0h.taglib.android.internal.NativeWavInfoField {
     *;

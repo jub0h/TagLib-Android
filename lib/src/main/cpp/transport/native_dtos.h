@@ -155,6 +155,14 @@ struct NativeAsfAudioPropertiesRecord {
     bool isEncrypted = false;
 };
 
+struct NativeAiffAudioPropertiesRecord {
+    jint bitsPerSample = -1;
+    jlong sampleFrames = 0;
+    bool isAiffC = false;
+    std::vector<uint8_t> compressionType;
+    std::string compressionName;
+};
+
 struct NativeMp4CoverArtRecord {
     int format = 0;
     std::vector<uint8_t> data;
