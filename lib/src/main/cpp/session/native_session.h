@@ -118,6 +118,8 @@ public:
 
     bool mpcAudioProperties(NativeMpcAudioPropertiesRecord *result);
 
+    bool ttaAudioProperties(NativeTtaAudioPropertiesRecord *result);
+
     std::vector<NativeWavInfoFieldRecord> wavInfoFields();
 
     bool wavInfoField(const std::string &id, NativeWavInfoFieldRecord *result);

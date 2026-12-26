@@ -63,6 +63,9 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
             if (format_ == Format::MPC) {
                 result.emplace_back("MPC_AUDIO_PROPERTIES_READ");
             }
+            if (format_ == Format::TRUEAUDIO) {
+                result.emplace_back("TTA_AUDIO_PROPERTIES_READ");
+            }
             if (format_ == Format::MP4) {
                 result.emplace_back("MP4_ITEMS_READ");
                 result.emplace_back("CHAPTERS_READ");
@@ -168,6 +171,9 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
     }
     if (format_ == Format::MPC) {
         result.emplace_back("MPC_AUDIO_PROPERTIES_READ");
+    }
+    if (format_ == Format::TRUEAUDIO) {
+        result.emplace_back("TTA_AUDIO_PROPERTIES_READ");
     }
     if (format_ == Format::MP4) {
         result.emplace_back("MP4_ITEMS_READ");

@@ -182,6 +182,12 @@ struct NativeMpcAudioPropertiesRecord {
     jint albumPeakQ8_8 = 0;
 };
 
+struct NativeTtaAudioPropertiesRecord {
+    jint ttaVersion = -1;
+    jint bitsPerSample = -1;
+    jlong sampleFrames = -1;
+};
+
 struct NativeMp4CoverArtRecord {
     int format = 0;
     std::vector<uint8_t> data;

@@ -395,6 +395,11 @@ class TagSession internal constructor(
     val mpcAudioProperties: MpcAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::mpcAudioProperties)
 
+    /** Returns TrueAudio-specific technical properties, or null for other formats. */
+    @get:Throws(TagLibException::class)
+    val ttaAudioProperties: TtaAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::ttaAudioProperties)
+
     /** Returns ASF-specific technical audio properties, or null for other formats. */
     @get:Throws(TagLibException::class)
     val asfAudioProperties: AsfAudioProperties?

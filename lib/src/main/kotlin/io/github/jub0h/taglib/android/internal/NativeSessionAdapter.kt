@@ -25,6 +25,7 @@ import io.github.jub0h.taglib.android.AsfAudioProperties
 import io.github.jub0h.taglib.android.AiffAudioProperties
 import io.github.jub0h.taglib.android.DsfAudioProperties
 import io.github.jub0h.taglib.android.MpcAudioProperties
+import io.github.jub0h.taglib.android.TtaAudioProperties
 import io.github.jub0h.taglib.android.ApeFileInfo
 import io.github.jub0h.taglib.android.ApeItem
 import io.github.jub0h.taglib.android.ApeItemValue
@@ -212,6 +213,16 @@ internal object NativeSessionAdapter {
                 trackPeakQ8_8 = native.trackPeakQ8_8,
                 albumGainQ8_8 = native.albumGainQ8_8,
                 albumPeakQ8_8 = native.albumPeakQ8_8
+            )
+        }
+    }
+
+    fun ttaAudioProperties(handle: Long): TtaAudioProperties? = translate {
+        NativeBridge.nativeGetTtaAudioProperties(handle)?.let { native ->
+            TtaAudioProperties(
+                ttaVersion = native.ttaVersion.takeIf { it > 0 },
+                bitsPerSample = native.bitsPerSample.takeIf { it > 0 },
+                sampleFrames = native.sampleFrames.takeIf { it >= 0L }
             )
         }
     }
