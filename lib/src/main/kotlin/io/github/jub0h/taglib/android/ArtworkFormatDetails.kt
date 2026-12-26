@@ -73,7 +73,7 @@ data class ArtworkFormatDetails(
                 false, false, false, false, false, false, null, false,
                 "No verified format-specific artwork adapter is enabled."
             )
-            AudioFormat.SHORTEN, AudioFormat.MOD, AudioFormat.IT, AudioFormat.S3M,
+            AudioFormat.SHORTEN, AudioFormat.DSDIFF, AudioFormat.MOD, AudioFormat.IT, AudioFormat.S3M,
             AudioFormat.XM -> ArtworkFormatDetails(
                 ArtworkStorageFormat.UNSUPPORTED, "", false, false, false, false,
                 false, false, null, false, "The active parser does not expose a verified artwork adapter."
