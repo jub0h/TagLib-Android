@@ -76,7 +76,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Artwork.kt` | Defines public embedded-picture metadata, standardized picture categories, detached picture-byte snapshots with owned JNI-byte adoption, and conversion between the common input model and TagLib PICTURE records. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkFormatDetails.kt` | Describes the native artwork storage adapter selected for a format and the picture metadata fields that representation can preserve. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkInput.kt` | Defines validated immutable input metadata and defensively owned non-empty image bytes for artwork mutation, including absolute MIME/description ceilings; it does not perform image decoding. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, granular operation-capability, and tag-family identifiers, together with an immutable format snapshot that separates format support, session availability, and their effective intersection. Existing capability identifiers retain their original ordinals; unimplemented operations are never advertised. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, granular operation-capability, and tag-family identifiers, together with an immutable format snapshot that separates format support, session availability, and their effective intersection. DSDIFF is appended to the format enum; DSDIFF and tracker parser admission does not imply metadata capabilities. Existing capability identifiers retain their original ordinals; unimplemented operations are never advertised. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v1TagInfo.kt` | Defines the detected ID3v1 version, raw genre byte, track number, default text encoding, and source/write field-width details. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v1Genres.kt` | Exposes TagLib's canonical ID3v1 genre table and case-sensitive name/index lookups without duplicating the upstream table. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v2TagInfo.kt` | Defines the immutable ID3v2 header, size, padding, and ordered frame-identifier snapshot. |
@@ -167,7 +167,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/cpp/operations/shorten_properties_operations.cpp` | Reads validated Shorten version, file-type code, bit depth, and unsigned sample-frame properties from the public `Shorten::Properties` API. |
 | `lib/src/main/cpp/operations/asf_attribute_operations.cpp` | Implements bounded ASF attribute enumeration, exact-name lookup, multivalue replacement/append/removal, verification, and resource-budget enforcement. |
 | `lib/src/main/cpp/transport/native_dtos.h` | Defines detached native APE item, footer, APE-file presence, Monkey's Audio, Musepack, TrueAudio, WavPack and Shorten properties, ASF attribute, AIFF and DSF audio-properties, WAV broadcast presence, and RIFF chunk records transported through JNI. |
-| `lib/src/main/cpp/session/native_session.h` | Declares APE item, footer, source-presence, Monkey's Audio, Musepack, TrueAudio, WavPack and Shorten properties, ASF attribute, AIFF and DSF audio-properties, WAV broadcast, and RIFF chunk operations on the native session. |
+| `lib/src/main/cpp/session/native_session.h` | Declares APE item, footer, source-presence, Monkey's Audio, Musepack, TrueAudio, WavPack and Shorten properties, ASF attribute, AIFF and DSF audio-properties, WAV broadcast, RIFF chunk operations, and the admission-only common-tag-read guard on the native session. |
 | `lib/src/main/cpp/jni/ape_items_jni.cpp` | Implements bounded JNI snapshots and mutations for APE items and footer information. |
 | `lib/src/main/cpp/jni/ape_file_jni.cpp` | Transports Monkey's Audio source tag-presence and technical-property snapshots through JNI. |
 | `lib/src/main/cpp/jni/wavpack_properties_jni.cpp` | Transports WavPack-specific technical properties through the detached JNI DTO. |
@@ -564,7 +564,7 @@ TagLib patch and is not claimed by this phase.
 | `lib/src/main/cpp/operations/riff_chunk_operations.cpp` | Validates chunk IDs, order, offsets, effective sizes, padding and payload limits; restores the TagLib stream position after each payload read. |
 | `lib/src/main/cpp/jni/riff_chunk_jni.cpp` | Constructs bounded detached chunk DTOs and transports individual payloads as byte arrays. |
 | `lib/src/main/cpp/formats/tag_registry.cpp` | Advertises `RIFF_CHUNKS_READ` only for WAV sessions. |
-| `lib/src/main/cpp/session/native_session.cpp` | Exposes the configured single-read ceiling to format-specific operations and excludes Shorten's non-persistent stub tag from writable-session detection. |
+| `lib/src/main/cpp/session/native_session.cpp` | Exposes the configured single-read ceiling to format-specific operations, excludes non-persistent or admission-only formats from writable-session detection, and rejects premature common-tag reads/mutations for DSDIFF and tracker formats. |
 | `lib/src/main/cpp/CMakeLists.txt` | Adds the RIFF chunk operation and JNI translation units. |
 | `lib/consumer-rules.pro` | Preserves the RIFF chunk DTO constructors and fields accessed by JNI. |
 | `docs/architecture/PHASE-4.13.3-RIFF-CHUNKS.md` | Documents TagLib's protected API, actual offset and size semantics, resource behavior, RF64/BW64 limitations, and the lack of safe generic mutation. |
@@ -645,6 +645,25 @@ TagLib 2.3.2 does not expose AIFF INFO, BEXT, or iXML accessors. Those WAV-speci
 | `docs/architecture/PHASE-4.14.5-SHORTEN.md` | Documents the upstream read-only stub, property semantics, capability reporting, and unsupported save/mutation behavior. |
 
 Shorten exposes no persisted tag family. `SHORTEN_TAG` is an addressable empty stub snapshot with `presentInSource = false`; source `presentTagTypes` and `strippableTagTypes` remain empty. Common and family-scoped mutations, tag creation, stripping, and saving remain rejected.
+
+## DSDIFF and Tracker Parser Admission (Phase 4.15.1)
+
+| File | Responsibility |
+|---|---|
+| `lib/src/main/cpp/session/parser_factory.cpp` | Orders native parser admission and performs bounded signature/structure probes for DSDIFF, IT, S3M, XM, and explicit-marker MOD files before constructing their TagLib parsers. |
+| `lib/src/main/cpp/session/session_types.h` | Appends stable native format identifiers for DSDIFF, MOD, IT, S3M, and XM. |
+| `lib/src/main/cpp/session/native_session.h` | Declares the common-tag read guard used to keep parser admission separate from future metadata operations. |
+| `lib/src/main/cpp/session/native_session.cpp` | Prevents admission-only parsers from reporting writable tag sessions and rejects unsupported mutation requests. |
+| `lib/src/main/cpp/formats/tag_registry.cpp` | Keeps format/session metadata capabilities, tag families, and selective stripping disabled for admission-only formats. |
+| `lib/src/main/cpp/formats/id3/id3v2_tag.cpp` | Returns no ID3v2 adapter for the newly admitted formats until their metadata APIs are implemented. |
+| `lib/src/main/cpp/operations/read_operations.cpp` | Rejects generic tag and complex-key reads for admission-only formats while retaining common audio-property access. |
+| `lib/src/main/cpp/operations/complex_property_operations.cpp` | Rejects complex metadata reads for admission-only formats. |
+| `lib/src/main/cpp/operations/save_operations.cpp` | Explicitly rejects version-selectable ID3v2 save for the newly admitted formats. |
+| `lib/src/main/cpp/jni/session_jni.cpp` | Propagates scan-budget exhaustion from probes and parser construction as a resource-limit failure. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Adds DSDIFF to the public format identity enum while retaining existing format ordinals and conservative capability reporting. |
+| `docs/architecture/PHASE-4.15.1-PARSER-ADMISSION.md` | Records bounded admission, parser ordering, detection limits, and the deliberate metadata-capability boundary. |
+
+The five formats expose format identity and the common audio-property snapshot only. Their generic tag/property maps, artwork, format-specific metadata, mutation, strip, and save operations remain disabled until later roadmap phases.
 
 ## DSF API (Phase 4.14.1)
 

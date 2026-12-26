@@ -8,6 +8,7 @@ TagLib::List<TagLib::VariantMap> NativeSession::complexProperties(
         bool validateArtwork
 ) {
     ensureOpen(operation);
+    ensureCommonTagRead(operation);
     taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
     taglib_android::ScopedContainerBudget containerScope(containerBudget_);
     verifyBudgetState(operation);
@@ -161,6 +162,11 @@ void NativeSession::ensureSupportedComplexKey(const TagLib::String &key, const c
             supported = normalized == "PICTURE" || normalized == "STEM";
             break;
         case Format::SHORTEN:
+        case Format::DSDIFF:
+        case Format::MOD:
+        case Format::IT:
+        case Format::S3M:
+        case Format::XM:
             supported = false;
             break;
     }

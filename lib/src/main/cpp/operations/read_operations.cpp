@@ -14,6 +14,7 @@ TagLib::AudioProperties *NativeSession::audioProperties(const char *operation) {
 
 TagLib::StringList NativeSession::complexPropertyKeys(const char *operation) {
     ensureOpen(operation);
+    ensureCommonTagRead(operation);
     taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
     taglib_android::ScopedContainerBudget containerScope(containerBudget_);
     verifyBudgetState(operation);
@@ -54,6 +55,7 @@ TagLib::StringList NativeSession::complexPropertyKeys(const char *operation) {
 
 NativeSnapshot NativeSession::tagSnapshot() {
     ensureOpen("readTag");
+    ensureCommonTagRead("readTag");
     taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
     taglib_android::ScopedContainerBudget containerScope(containerBudget_);
     verifyBudgetState("readTag");

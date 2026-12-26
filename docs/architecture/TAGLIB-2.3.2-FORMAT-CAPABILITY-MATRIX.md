@@ -49,26 +49,31 @@ The matrix abbreviations are `I`, `P`, `N`, `A`, and `L`, respectively. For comp
 
 ### 3.1 Parser admission
 
-The current `createParser()` in `lib/src/main/cpp/session/parser_factory.cpp` admits exactly these 16 format families. MP4 uses the project `Mp4ItemFactory`; WAV uses the project `InspectableWavFile` subclass to expose TagLib's protected read-only RIFF chunk accessors while retaining the `RIFF::WAV::File` base type. The remaining formats use their upstream parser classes.
+The current `createParser()` in `lib/src/main/cpp/session/parser_factory.cpp` admits 21 of the 22 roadmap format families. MP4 uses the project `Mp4ItemFactory`; WAV uses the project `InspectableWavFile` subclass to expose TagLib's protected read-only RIFF chunk accessors while retaining the `RIFF::WAV::File` base type. DSDIFF and tracker formats use upstream parser classes only after bounded format-specific probes; other admitted formats use their upstream parser recognizers.
 
-- `MPEG::File`
-- `FLAC::File`
+- `DSDIFF::File` (bounded FRM8/DSD signature and exact root-size probe)
+- `DSF::File`
+- `MPC::File`
+- `TrueAudio::File`
+- `Ogg::Speex::File`
 - `Ogg::Opus::File`
 - `Ogg::Vorbis::File`
 - `Ogg::FLAC::File`
-- `MP4::File`
+- `Shorten::File`
+- `WavPack::File`
+- `FLAC::File`
+- `MP4::File` (project `Mp4ItemFactory`)
 - `APE::File`
 - `ASF::File`
-- `RIFF::WAV::File`
+- `RIFF::WAV::File` (project `InspectableWavFile`)
 - `RIFF::AIFF::File`
-- `DSF::File`
-- `MPC::File`
-- `Ogg::Speex::File`
-- `Shorten::File`
-- `TrueAudio::File`
-- `WavPack::File`
+- `IT::File` (bounded `IMPM` header and offset-table probe)
+- `S3M::File` (bounded `SCRM` header and pointer-table probe)
+- `XM::File` (bounded Extended Module/stripped-XM header probe)
+- `Mod::File` (explicit 31-sample marker and pattern-layout probe)
+- `MPEG::File`
 
-The Kotlin `AudioFormat` enum additionally declares `MOD`, `IT`, `S3M`, and `XM`, but the native `Format` enum and parser dispatch do not admit them. DSDIFF and Matroska are compiled by the configured TagLib build but are not admitted by the native parser. Therefore, the current binding admits 16 of the 22 roadmap formats.
+The Kotlin `AudioFormat` enum declares all four tracker formats and now includes `DSDIFF`; their native enum values and parser routes are connected. Matroska remains compiled but is not admitted. Therefore, the current binding admits 21 of the 22 roadmap formats.
 
 ### 3.2 Public Kotlin and JNI operations
 
@@ -90,19 +95,19 @@ The current public Kotlin surface exposes:
 - Guarded MP4 metadata removal using TagLib `MP4::File::strip(MP4)`, including its standalone STEM removal behavior.
 - Save and publication operations through the session API.
 
-Typed operations for FLAC metadata blocks, AIFF chunk traversal, DSDIFF chunks, Matroska tags/chapters/attachments, and tracker patterns/instruments/samples remain outside the current binding. Shorten exposes its parsed technical properties and an empty read-only tag stub only; it does not provide a persisted metadata family. AIFF ID3v2 presence, frame operations, versioned save, selective strip, and AIFF-specific technical properties are available through the existing ID3v2 adapter and the AIFF properties snapshot; this does not expose AIFF INFO, BEXT, or iXML metadata, which TagLib 2.3.2 does not provide through its public AIFF API. WAV top-level RIFF chunk enumeration and individually bounded payload reads are available through a read-only API. ASF typed attributes/pictures and MP4 atom hierarchy inspection are available through detached bounded APIs; generic MP4 atom mutation remains unavailable.
+The five formats admitted in phase 4.15.1 (DSDIFF, MOD, IT, S3M, and XM) expose only common audio properties and format identity; common tag maps, tag-family snapshots, artwork, typed metadata, and mutation remain rejected until subsequent phases. Typed operations for FLAC metadata blocks, AIFF chunk traversal, DSDIFF chunks, Matroska tags/chapters/attachments, and tracker patterns/instruments/samples remain outside the current binding. Shorten exposes its parsed technical properties and an empty read-only tag stub only; it does not provide a persisted metadata family. AIFF ID3v2 presence, frame operations, versioned save, selective strip, and AIFF-specific technical properties are available through the existing ID3v2 adapter and the AIFF properties snapshot; this does not expose AIFF INFO, BEXT, or iXML metadata, which TagLib 2.3.2 does not provide through its public AIFF API. WAV top-level RIFF chunk enumeration and individually bounded payload reads are available through a read-only API. ASF typed attributes/pictures and MP4 atom hierarchy inspection are available through detached bounded APIs; generic MP4 atom mutation remains unavailable.
 
 The binding transports two independently calculated capability sets:
 
-- `formatCapabilities()` reports operations supported by an admitted format through the current public API. It includes common reads, multi-value property transport, common writes where supported, normalized artwork reads, embedded-picture operations for formats with verified mutation adapters, APE item operations for MPEG, APE, MPC, and WavPack, Monkey's Audio file-info and technical-properties reads for APE only, ASF-specific technical-properties reads for ASF, AIFF-specific technical-properties reads for AIFF, DSF-specific technical-properties reads for DSF, Musepack-specific technical-properties reads for MPC, TrueAudio-specific technical-properties reads for TTA, WavPack-specific technical-properties reads for WavPack, Shorten-specific technical-properties reads for Shorten, RIFF INFO and BEXT/iXML payload operations for WAV, plus WAV RIFF chunk inspection and MP4-specific item, chapter, atom-read, advanced-audio-properties, and metadata-removal operations for their respective formats.
-- `sessionCapabilities()` reports operations enabled by the opened session. APE item reads, Monkey's Audio file-info/properties reads, ASF, AIFF, DSF, MPC, TTA, WavPack and Shorten technical-properties reads, RIFF INFO, WAV broadcast-metadata and RIFF chunk reads, MP4 item reads, MP4 chapter/atom/advanced-audio-properties reads, and embedded-picture reads are available in read-only or writable sessions when supported; APE/MP4 item mutations, RIFF INFO and WAV broadcast-metadata mutations, MP4 chapter mutations/selective removal, and embedded-picture writes are included only when the session has a writable tag and Working Copy.
+- `formatCapabilities()` reports operations supported by an admitted format through the current public API. It includes common reads, multi-value property transport, common writes where supported, normalized artwork reads, embedded-picture operations for formats with verified mutation adapters, APE item operations for MPEG, APE, MPC, and WavPack, Monkey's Audio file-info and technical-properties reads for APE only, ASF-specific technical-properties reads for ASF, AIFF-specific technical-properties reads for AIFF, DSF-specific technical-properties reads for DSF, Musepack-specific technical-properties reads for MPC, TrueAudio-specific technical-properties reads for TTA, WavPack-specific technical-properties reads for WavPack, Shorten-specific technical-properties reads for Shorten, RIFF INFO and BEXT/iXML payload operations for WAV, plus WAV RIFF chunk inspection and MP4-specific item, chapter, atom-read, advanced-audio-properties, and metadata-removal operations for their respective formats. DSDIFF, MOD, IT, S3M, and XM currently expose common audio properties but intentionally report no generic metadata capability identifiers in Phase 4.15.1.
+- `sessionCapabilities()` reports operations enabled by the opened session. APE item reads, Monkey's Audio file-info/properties reads, ASF, AIFF, DSF, MPC, TTA, WavPack and Shorten technical-properties reads, RIFF INFO, WAV broadcast-metadata and RIFF chunk reads, MP4 item reads, MP4 chapter/atom/advanced-audio-properties reads, and embedded-picture reads are available in read-only or writable sessions when supported; APE/MP4 item mutations, RIFF INFO and WAV broadcast-metadata mutations, MP4 chapter mutations/selective removal, and embedded-picture writes are included only when the session has a writable tag and Working Copy. DSDIFF and tracker sessions report no generic metadata capabilities in this phase.
 - Kotlin exposes `capabilities` as the intersection of those sets, so a writable-session condition cannot make another format advertise MP4 operations and a format-level write capability cannot appear on a read-only session.
 
 The dedicated APE item API is advertised through `APE_ITEMS_READ`, `APE_ITEMS_CREATE`, `APE_ITEMS_WRITE`, and `APE_ITEMS_REMOVE` for MPEG, APE, MPC, and WavPack; mutation identifiers are included only for writable sessions. Monkey's Audio `APE::File` snapshots are advertised separately through `APE_FILE_INFO_READ` and `APE_AUDIO_PROPERTIES_READ`, and only for the APE parser. ASF technical-property snapshots use `ASF_AUDIO_PROPERTIES_READ`, advertised only for ASF and available in read-only sessions. WAV RIFF INFO fields use `RIFF_INFO_FIELDS_READ`, `RIFF_INFO_FIELDS_CREATE`, `RIFF_INFO_FIELDS_WRITE`, and `RIFF_INFO_FIELDS_REMOVE`; read is available in read-only sessions, while mutations require a writable session. WAV BEXT/iXML metadata uses `WAV_BROADCAST_METADATA_READ`, `WAV_BROADCAST_METADATA_CREATE`, `WAV_BROADCAST_METADATA_WRITE`, and `WAV_BROADCAST_METADATA_REMOVE`; reads are available in read-only sessions, while mutations require a writable session. Top-level RIFF chunk inspection uses `RIFF_CHUNKS_READ`, available in both read-only and writable WAV sessions, with no generic chunk mutation capabilities. The dedicated MP4 item API is advertised through `MP4_ITEMS_READ`, `MP4_ITEMS_CREATE`, `MP4_ITEMS_WRITE`, and `MP4_ITEMS_REMOVE`. The specialized `covr` cover-art API is implemented through the typed item transport and existing embedded-picture capabilities. MP4 chapters use `CHAPTERS_READ`, `CHAPTERS_WRITE`, `CHAPTERS_CREATE`, and `CHAPTERS_REMOVE`; mutation identifiers are present only for writable sessions. Bounded atom inspection uses `MP4_ATOMS_READ` at the format and session levels; it has no write/create/remove capability. MP4 properties use `ADVANCED_PROPERTIES_READ`; `FORMAT_SPECIFIC_METADATA_REMOVE` is available for writable MP4 sessions. STEM remains an opaque byte value, not a structured stem/channel model.
 
 ### 3.3 Common save and preservation behavior
 
-For admitted formats, common metadata mutation requires a writable Working Copy, a non-null common tag, and a format other than Shorten. Partial common-property writes are reported through `TagWriteResult.unhandledProperties`; capability availability does not promise that every supplied property is accepted. `saveAndVerify()` invokes TagLib `save()`, synchronizes the Working Copy, reopens it through the parser, and validates that the format and audio properties remain readable. It also performs explicit FLAC/Ogg FLAC preflight checks to avoid known metadata-block loss cases.
+For metadata-enabled admitted formats, common metadata mutation requires a writable Working Copy, a non-null common tag, and a format other than Shorten. The DSDIFF and tracker formats admitted in Phase 4.15.1 are parser-only: their common audio-property snapshots remain available, but metadata mutation, generic tag reads, artwork, strip, and save are rejected until later phases. Partial common-property writes are reported through `TagWriteResult.unhandledProperties`; capability availability does not promise that every supplied property is accepted. `saveAndVerify()` invokes TagLib `save()`, synchronizes the Working Copy, reopens it through the parser, and validates that the format and audio properties remain readable. It also performs explicit FLAC/Ogg FLAC preflight checks to avoid known metadata-block loss cases.
 
 The binding reads `File::properties()` and its `unsupportedData()`, and exposes explicit removal of selected unsupported-data entries. This is not a universal promise that every unknown frame, item, block, atom, or chunk is preserved by every format writer.
 
@@ -135,7 +140,7 @@ The following table records upstream capability, independently of whether TagLib
 | S3M | P | I | L | I | I | I | I | A | A | A | A | L | P | L |
 | XM | P | I | L | I | I | I | I | A | A | A | A | L | P | L |
 
-**Interpretation note:** `IMPLEMENTADO` at the TagLib layer refers to an upstream C++ implementation/API family, not a guarantee that all optional metadata is present in every file. `PARCIAL` indicates that the API or implementation covers only part of the operation or that the format uses a generic representation with format-specific caveats. For Tracker modules, detection is partial because the file classes expose validity and parsing through constructors but do not follow the same static `isSupported(IOStream*)` admission pattern used by the other listed file classes.
+**Interpretation note:** `IMPLEMENTADO` at the TagLib layer refers to an upstream C++ implementation/API family, not a guarantee that all optional metadata is present in every file. `PARCIAL` indicates that the API or implementation covers only part of the operation or that the format uses a generic representation with format-specific caveats. For Tracker modules, TagLib recognition remains partial because the file classes do not expose a static `isSupported(IOStream*)` method. The binding now supplies bounded format-specific probes: `IMPM` plus its fixed IT offset table; S3M marker bytes plus its order/pointer table; XM magic (including the documented all-zero stripped form), escape byte and header-size boundary; and explicit 31-sample MOD marker families plus active order/pattern bounds. Markerless MOD fallback is intentionally excluded.
 
 ## 5. Format matrix — current TagLib-Android JNI and Kotlin binding
 
@@ -155,18 +160,18 @@ This table answers a different question: what is reachable through the current A
 | WAV | I | I | I | I | I | P | N | P | N | N | N | I | P | P |
 | AIFF | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
 | DSF | I | I | I | P | N | P | N | P | N | N | N | I | P | P |
-| DSDIFF | N | N | N | N | N | N | N | N | N | N | N | N | N | I |
+| DSDIFF | I | N | N | N | N | P | N | N | A | A | N | N | N | P |
 | MPC | I | I | I | I | I | P | I | P | N | N | N | I | P | P |
 | TrueAudio | I | I | I | I | N | P | N | P | N | N | N | I | P | P |
 | WavPack | I | I | I | I | I | P | I | P | N | N | N | I | P | P |
 | Shorten | I | P | L | N | P | I | N | N | N | N | N | L | P | L |
 | Matroska | N | N | N | N | N | N | N | N | N | N | N | N | N | I |
-| MOD | N | N | N | N | N | N | N | A | A | A | N | N | N | I |
-| IT | N | N | N | N | N | N | N | A | A | A | N | N | N | I |
-| S3M | N | N | N | N | N | N | N | A | A | A | N | N | N | I |
-| XM | N | N | N | N | N | N | N | A | A | A | N | N | N | I |
+| MOD | I | N | N | N | N | P | N | A | A | A | N | N | N | P |
+| IT | I | N | N | N | N | P | N | A | A | A | N | N | N | P |
+| S3M | I | N | N | N | N | P | N | A | A | A | N | N | N | P |
+| XM | I | N | N | N | N | P | N | A | A | A | N | N | N | P |
 
-For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is not admitted by the current Android parser. It does not mean TagLib lacks the upstream implementation. `RS=I` records this binding-level admission restriction.
+For Matroska, `NO IMPLEMENTADO` means the format is not admitted by the current Android parser. DSDIFF and Tracker modules are now admitted for common audio-property access only; their generic metadata, typed format metadata, artwork, and mutation columns remain `NO IMPLEMENTADO`. `RS=P` records those admission-only restrictions.
 
 ## 6. Format-specific findings and evidence
 
@@ -251,8 +256,8 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 ### 6.12 DSDIFF
 
 - **TagLib:** `DSDIFF::File` has a concrete `isSupported()` recognizer, a DIIN/ID3v2-backed tag, common property read/write, audio properties, and save/strip operations. DSDIFF chunk and DIIN structures are present upstream.
-- **Build:** DSDIFF sources are included by the enabled `WITH_DSF` family gate.
-- **Binding:** no DSDIFF parser class is included in `native_bridge.cpp`; no native format enum or Kotlin `AudioFormat.DSDIFF` value exists. No JNI/Kotlin operation is currently reachable.
+- **Build:** DSDIFF sources are included by the enabled `WITH_DSF` family gate; no CMake change was necessary.
+- **Binding:** admitted through a bounded `FRM8`/`DSD ` root-header probe and exact declared-root-size check. Native `Format::DSDIFF`, Kotlin `AudioFormat.DSDIFF`, MIME identity `audio/x-dsdiff`, and the common `AudioProperties` snapshot are connected. Tag-family reporting, common `PropertyMap` reads/writes, artwork, DIIN/ID3v2 operations, chunk traversal, save, and strip are deliberately disabled until later phases. This avoids treating the non-null `tag()` accessor as evidence of an implemented metadata contract.
 
 ### 6.13 MPC (Musepack)
 
@@ -297,7 +302,7 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 - **Build:** `WITH_MOD` is enabled.
 - **Detection caveat:** the MOD class does not expose the same static `isSupported(IOStream*)` function used by the audio/container file classes. Admission requires a deliberate validity/detection strategy rather than assuming the class is wired by its existence.
 - **Write limitation:** `File::save()` is documented upstream as unsupported for this module format; `setProperties()` is not evidence of persistent write support.
-- **Binding:** no native parser, enum value, JNI operation, or public Kotlin format value is connected.
+- **Binding:** admitted through a bounded `M.K.`/known-marker probe, validated song length/order entries, and a computed minimum pattern-data boundary. Only explicit 31-sample tracker marker families are accepted; unknown markers are rejected rather than falling through to TagLib's permissive 15-sample NoiseTracker parser fallback. Native/Kotlin format identity and common `AudioProperties` are connected. Tag maps, tag-family reporting, module properties/structures, artwork, and mutations remain disabled until later phases.
 
 ### 6.19 IT
 
@@ -305,7 +310,7 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 - **Build:** `WITH_MOD` is enabled.
 - **Detection caveat:** no common static `isSupported(IOStream*)` recognizer is declared on `IT::File`.
 - **Write limitation:** `File::save()` is documented upstream as unsupported for this module format; `setProperties()` is not evidence of persistent write support.
-- **Binding:** not admitted and not exposed through JNI/Kotlin.
+- **Binding:** admitted through the corresponding bounded format probe. Common `AudioProperties` and native/Kotlin format identity are available; tracker metadata, module properties/structures, artwork, and mutations remain disabled until later phases.
 
 ### 6.20 S3M
 
@@ -313,7 +318,7 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 - **Build:** `WITH_MOD` is enabled.
 - **Detection caveat:** no common static `isSupported(IOStream*)` recognizer is declared on `S3M::File`.
 - **Write limitation:** `File::save()` is documented upstream as unsupported for this module format; `setProperties()` is not evidence of persistent write support.
-- **Binding:** not admitted and not exposed through JNI/Kotlin.
+- **Binding:** admitted through the corresponding bounded format probe. Common `AudioProperties` and native/Kotlin format identity are available; tracker metadata, module properties/structures, artwork, and mutations remain disabled until later phases.
 
 ### 6.21 XM
 
@@ -321,13 +326,13 @@ For DSDIFF, Matroska, and Tracker modules, `NO IMPLEMENTADO` means the format is
 - **Build:** `WITH_MOD` is enabled.
 - **Detection caveat:** no common static `isSupported(IOStream*)` recognizer is declared on `XM::File`.
 - **Write limitation:** `File::save()` is documented upstream as unsupported for this module format; `setProperties()` is not evidence of persistent write support.
-- **Binding:** Kotlin declares `AudioFormat.XM`, but native `Format` and `createParser()` do not admit XM. No JNI/Kotlin metadata operations are reachable for XM.
+- **Binding:** admitted through the bounded Extended Module/stripped-XM header probe. Common `AudioProperties` and native/Kotlin format identity are available; tracker metadata, module properties/structures, artwork, and mutations remain disabled until later phases.
 
 ## 7. Cross-format capability conclusions
 
 ### 7.1 What is genuinely implemented end-to-end today
 
-For the 16 admitted formats, the current binding provides the common `TagLib::File` property path, common audio-property snapshot, format identity, and save/publication workflow subject to per-format constraints. It also provides normalized artwork read as a separate read-only path. This is not equivalent to complete format-specific metadata coverage.
+For the 16 metadata-enabled formats, the current binding provides the common `TagLib::File` property path and the existing save/publication workflow subject to per-format constraints. All 21 admitted formats provide a common audio-property snapshot and format identity. The five DSDIFF/tracker formats added in phase 4.15.1 are admission-only and do not expose metadata or save/publication operations. This is not equivalent to complete format-specific metadata coverage.
 
 ### 7.2 What remains upstream-only
 
@@ -355,8 +360,10 @@ The binding can report unsupported property identifiers and remove selected entr
 
 | Gap | Relevant roadmap phases |
 |---|---|
-| Add DSDIFF parser admission, format identity, tag-family reporting, and bounded chunk handling | 4.15.1–4.15.2 |
-| Add MOD, IT, S3M, and XM safe detection/admission and module metadata adapters | 4.15.1, 4.15.3–4.15.4 |
+| Add DSDIFF parser admission and format identity | 4.15.1 |
+| Add DSDIFF tag-family reporting and bounded chunk/DIIN handling | 4.15.2 |
+| Add MOD, IT, S3M, and XM safe parser admission | 4.15.1 |
+| Add tracker common-tag and format-specific metadata adapters | 4.15.3–4.15.4 |
 | Add Matroska admission and bounded EBML, tags, chapters, and attachments | 4.16.1–4.16.6 |
 | Extend and refine the capability registry as typed operations are added | 4.18.1 |
 | Add typed format-specific JNI/Kotlin operations and detached DTOs | 4.6.4 and format phases 4.9–4.17 |
@@ -405,7 +412,7 @@ The audit uses the supplied TagLib 2.3.2 source archive. Relevant upstream imple
 - [x] All 14 roadmap operations are represented in the matrix.
 - [x] TagLib 2.3.2 and TagLib-Android are audited in separate matrices.
 - [x] JNI and public Kotlin availability are distinguished in the binding matrix and explanatory sections.
-- [x] The six formats not admitted by the current native parser are explicitly identified.
+- [x] Matroska is explicitly identified as the sole roadmap format not admitted by the current native parser; DSDIFF and tracker admission-only restrictions are documented.
 - [x] Shorten and Ogg FLAC upstream limitations are recorded.
 - [x] Artwork read-only behavior is distinguished from artwork write support.
 - [x] Chapter, attachment, block/atom/chunk, and typed metadata gaps are identified.

@@ -356,7 +356,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         }
 
         if (!parser->isOpen() || !parser->isValid()) {
-            if (stream->hasError()) {
+            if (stream->hasError() || stream->resourceLimitExceeded()) {
                 throwStreamFailure("open", *stream);
             }
             throw NativeFailure(
@@ -383,7 +383,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         if (compressionState.failure == taglib_android::CompressionFailure::InvalidData) {
             throw NativeFailure(kParserIncomplete, "open", compressionState.detail);
         }
-        if (stream->hasError()) {
+        if (stream->hasError() || stream->resourceLimitExceeded()) {
             throwStreamFailure("open", *stream);
         }
         if (audioProperties == nullptr) {

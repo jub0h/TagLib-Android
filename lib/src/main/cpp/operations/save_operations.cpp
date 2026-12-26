@@ -220,6 +220,11 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
                     case Format::SHORTEN:
                     case Format::TRUEAUDIO:
                     case Format::WAVPACK:
+                    case Format::DSDIFF:
+                    case Format::MOD:
+                    case Format::IT:
+                    case Format::S3M:
+                    case Format::XM:
                         throw NativeFailure(kSaveRejected, "save",
                                 "The detected format does not expose a version-selectable ID3v2 save operation in TagLib 2.3.2.");
                 }

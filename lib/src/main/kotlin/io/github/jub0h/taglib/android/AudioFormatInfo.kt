@@ -9,8 +9,8 @@ private fun <T> immutableSet(values: Set<T>): Set<T> =
 /**
  * Identifies the audio format recognized by the parser.
  *
- * These values describe format families supported or planned by the library.
- * The actual availability of a format depends on the native parser integration.
+ * These values describe format families recognized by the native parser.
+ * Metadata and format-specific operations remain separately capability-gated.
  */
 enum class AudioFormat {
     MPEG,
@@ -32,7 +32,8 @@ enum class AudioFormat {
     MOD,
     IT,
     S3M,
-    XM
+    XM,
+    DSDIFF
 }
 
 /**

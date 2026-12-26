@@ -47,6 +47,11 @@ TagLib::ID3v2::Tag *NativeSession::id3v2TagIfPresent() const {
         case Format::OGG_SPEEX:
         case Format::SHORTEN:
         case Format::WAVPACK:
+        case Format::DSDIFF:
+        case Format::MOD:
+        case Format::IT:
+        case Format::S3M:
+        case Format::XM:
             return nullptr;
     }
     return nullptr;

@@ -18,7 +18,12 @@ enum class Format {
     OGG_SPEEX,
     SHORTEN,
     TRUEAUDIO,
-    WAVPACK
+    WAVPACK,
+    DSDIFF,
+    MOD,
+    IT,
+    S3M,
+    XM
 };
 
 struct FormatDescription {

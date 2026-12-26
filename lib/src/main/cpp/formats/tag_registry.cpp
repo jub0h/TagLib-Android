@@ -80,6 +80,13 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
                 result.emplace_back("FORMAT_SPECIFIC_METADATA_REMOVE");
             }
             break;
+        case Format::DSDIFF:
+        case Format::MOD:
+        case Format::IT:
+        case Format::S3M:
+        case Format::XM:
+            // Phase 4.15.1 admits parsers only; metadata capabilities are added later.
+            break;
     }
 
     // Keep write and artwork support explicit and fail closed for formats
@@ -138,6 +145,13 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         case Format::SHORTEN:
             // TagLib's Shorten tag is a read-only stub without picture support.
             break;
+        case Format::DSDIFF:
+        case Format::MOD:
+        case Format::IT:
+        case Format::S3M:
+        case Format::XM:
+            // Parser admission does not enable generic tag writes.
+            break;
     }
     return result;
 }
@@ -146,11 +160,16 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
 std::vector<std::string> NativeSession::sessionCapabilities() const {
     // These operations are available in an open session. The Kotlin model
     // intersects this set with formatCapabilities() before exposing them.
-    std::vector<std::string> result{
-            "COMMON_TAG_READ",
-            "MULTI_VALUE_PROPERTIES",
-            "EMBEDDED_PICTURES_READ"
-    };
+    std::vector<std::string> result;
+    if (format_ != Format::DSDIFF && format_ != Format::MOD
+            && format_ != Format::IT && format_ != Format::S3M
+            && format_ != Format::XM) {
+        result = {
+                "COMMON_TAG_READ",
+                "MULTI_VALUE_PROPERTIES",
+                "EMBEDDED_PICTURES_READ"
+        };
+    }
     if (supportsApeItems(format_)) {
         result.emplace_back("APE_ITEMS_READ");
     }
@@ -252,6 +271,11 @@ bool NativeSession::supportsArtworkMutation() const {
         case Format::SHORTEN:
         case Format::TRUEAUDIO:
         case Format::WAVPACK:
+        case Format::DSDIFF:
+        case Format::MOD:
+        case Format::IT:
+        case Format::S3M:
+        case Format::XM:
             return false;
     }
     return false;
@@ -281,6 +305,11 @@ std::vector<std::string> NativeSession::availableTagTypes() const {
         case Format::TRUEAUDIO: return {"ID3V1", "ID3V2"};
         case Format::WAVPACK: return {"ID3V1", "APE_V2"};
         case Format::SHORTEN: return {"SHORTEN_TAG"};
+        case Format::DSDIFF:
+        case Format::MOD:
+        case Format::IT:
+        case Format::S3M:
+        case Format::XM: return {};
     }
     return {};
 }
@@ -303,7 +332,12 @@ std::vector<std::string> NativeSession::strippableTagTypes() const {
         case Format::OGG_FLAC:
         case Format::OGG_SPEEX:
         case Format::ASF:
-        case Format::SHORTEN: return {};
+        case Format::SHORTEN:
+        case Format::DSDIFF:
+        case Format::MOD:
+        case Format::IT:
+        case Format::S3M:
+        case Format::XM: return {};
     }
     return {};
 }
@@ -392,6 +426,12 @@ TagLib::Tag *NativeSession::tagForType(
         case Format::OGG_FLAC:
         case Format::OGG_SPEEX:
             if (file_->tag() != nullptr) return file_->tag();
+            break;
+        case Format::DSDIFF:
+        case Format::MOD:
+        case Format::IT:
+        case Format::S3M:
+        case Format::XM:
             break;
         case Format::SHORTEN: {
             auto *file = dynamic_cast<TagLib::Shorten::File *>(file_.get());
@@ -594,6 +634,11 @@ void NativeSession::stripTag(const std::string &typeName) {
             case Format::OGG_SPEEX:
             case Format::ASF:
             case Format::SHORTEN:
+            case Format::DSDIFF:
+            case Format::MOD:
+            case Format::IT:
+            case Format::S3M:
+            case Format::XM:
                 throw std::runtime_error("Unsupported selective strip operation");
         }
         verifyStream("stripTag");

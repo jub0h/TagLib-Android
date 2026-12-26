@@ -393,6 +393,8 @@ private:
 
     void invalidateMp4AtomSnapshot() const;
 
+    void ensureCommonTagRead(const char *operation) const;
+
     std::mutex mutex_;
     // The parser borrows the stream; the source descriptor remains separate
     // and read-only for source identity checks.

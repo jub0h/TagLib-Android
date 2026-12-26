@@ -203,6 +203,11 @@ uint64_t NativeSession::ioSeekCalls() const {
 
 bool NativeSession::hasWritableTagSession() const {
     return format_ != Format::SHORTEN
+            && format_ != Format::DSDIFF
+            && format_ != Format::MOD
+            && format_ != Format::IT
+            && format_ != Format::S3M
+            && format_ != Format::XM
             && file_ != nullptr
             && stream_ != nullptr
             && file_->tag() != nullptr
@@ -248,11 +253,34 @@ void NativeSession::ensureWritable(const char *operation, bool invalidateAtomSna
                 "The Shorten format does not support metadata mutation in TagLib 2.3.2."
         );
     }
+    if (format_ == Format::DSDIFF || format_ == Format::MOD
+            || format_ == Format::IT || format_ == Format::S3M
+            || format_ == Format::XM) {
+        throw NativeFailure(
+                kReadOnly,
+                operation,
+                "Metadata mutation is not exposed for this format in the current API."
+        );
+    }
     if (invalidateAtomSnapshot && format_ == Format::MP4) {
         invalidateMp4AtomSnapshot();
     }
 }
 
+
+
+
+void NativeSession::ensureCommonTagRead(const char *operation) const {
+    if (format_ == Format::DSDIFF || format_ == Format::MOD
+            || format_ == Format::IT || format_ == Format::S3M
+            || format_ == Format::XM) {
+        throw NativeFailure(
+                kUnsupportedFormat,
+                operation,
+                "Metadata reads are not exposed for this format in the current API."
+        );
+    }
+}
 
 void NativeSession::invalidateMp4AtomSnapshot() const {
     mp4AtomSnapshotValid_ = false;
