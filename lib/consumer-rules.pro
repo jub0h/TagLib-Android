@@ -188,3 +188,8 @@
 
 # Matroska SimpleTag JNI DTO
 -keep class io.github.jub0h.taglib.android.internal.NativeMatroskaSimpleTag { *; }
+
+# Preserve the JNI Matroska Chapters transport DTO constructors and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeMatroskaChapterDisplay { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeMatroskaChapter { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeMatroskaChapterEdition { *; }

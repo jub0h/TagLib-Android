@@ -233,6 +233,26 @@ struct NativeMatroskaSimpleTagRecord {
     uint64_t attachmentUid = 0U;
 };
 
+struct NativeMatroskaChapterDisplayRecord {
+    std::string text;
+    std::string language;
+};
+
+struct NativeMatroskaChapterRecord {
+    uint64_t timeStartNanoseconds = 0U;
+    uint64_t timeEndNanoseconds = 0U;
+    uint64_t uid = 0U;
+    bool hidden = false;
+    std::vector<NativeMatroskaChapterDisplayRecord> displays;
+};
+
+struct NativeMatroskaChapterEditionRecord {
+    uint64_t uid = 0U;
+    bool isDefault = false;
+    bool isOrdered = false;
+    std::vector<NativeMatroskaChapterRecord> chapters;
+};
+
 struct NativeMatroskaAudioPropertiesRecord {
     std::string docType;
     jint docTypeVersion = 0;

@@ -33,9 +33,10 @@ void NativeSession::saveAndVerify(
             throw NativeFailure(kReadOnly, "save",
                     "Saving requires a Context-backed writable Working Copy.");
         }
-        if (!matroskaTagsModified_) {
+        if (!matroskaTagsModified_ && !matroskaChaptersModified_) {
             // Keep unchanged Matroska Working Copies byte-identical. The
-            // upstream serializer is entered only after a guarded Tags write.
+            // upstream serializer is entered only after a guarded Tags or
+            // Chapters write.
             verifyStream("save");
             saved_ = true;
             return;
@@ -54,6 +55,7 @@ void NativeSession::saveAndVerify(
         verifyBudgetState("save");
         if (format_ == Format::MATROSKA) {
             (void) matroskaSimpleTags();
+            (void) matroskaChapterEditions();
         }
         (void) tagSnapshot();
         if (format_ != Format::MOD && format_ != Format::IT
@@ -437,6 +439,7 @@ void NativeSession::saveAndVerify(
         file_ = std::move(validationFile);
         saved_ = true;
         matroskaTagsModified_ = false;
+        matroskaChaptersModified_ = false;
         dsfId3v2TagCreated_ = false;
         if (format_ == Format::DSF) {
             auto *savedDsfFile = dynamic_cast<TagLib::DSF::File *>(file_.get());

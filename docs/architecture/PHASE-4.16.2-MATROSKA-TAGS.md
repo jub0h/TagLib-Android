@@ -2,7 +2,7 @@
 
 ## Scope
 
-This phase adds common Matroska PropertyMap reads and a detached Kotlin/JNI model for the direct-child SimpleTag list exposed by TagLib 2.3.2. It also adds guarded creation, replacement, indexed removal, and clear operations for eligible Working Copies. It does not expose recursive nested SimpleTags, Chapters, Attachments, tracks, Cues, SeekHead, or arbitrary EBML elements.
+This phase adds common Matroska PropertyMap reads and a detached Kotlin/JNI model for the direct-child SimpleTag list exposed by TagLib 2.3.2. It also adds guarded creation, replacement, indexed removal, and clear operations for eligible Working Copies. It does not expose recursive nested SimpleTags, attachments, tracks, Cues, SeekHead, or arbitrary EBML elements. Direct Matroska chapter editions, chapters, and displays are handled separately by phase 4.16.3.
 
 ## Public API
 
@@ -45,7 +45,7 @@ The flat SimpleTag list is bounded by `maxContainerItemsPerLevel`, `maxTotalCont
 
 - Always available on Matroska sessions: `COMMON_TAG_READ`, `MULTI_VALUE_PROPERTIES`, `MATROSKA_AUDIO_PROPERTIES_READ`, `MATROSKA_SIMPLE_TAGS_READ`.
 - Available only for eligible writable sessions: `COMMON_TAG_WRITE`, `MATROSKA_SIMPLE_TAGS_WRITE`.
-- Not advertised: embedded pictures, attachments, chapters, tracks, Cues, SeekHead, generic EBML elements, or tag-family operations.
+- Not advertised by this SimpleTag API: embedded pictures, attachments, tracks, Cues, SeekHead, generic EBML elements, or tag-family operations. Chapter capabilities are added separately in phase 4.16.3.
 
 ## Verification boundary
 

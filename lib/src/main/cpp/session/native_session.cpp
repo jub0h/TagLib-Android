@@ -44,6 +44,7 @@ NativeSession::NativeSession(
           matroskaReadStyle_(matroskaReadStyle),
           matroskaTagMutationSafe_(false),
           matroskaTagsModified_(false),
+          matroskaChaptersModified_(false),
           saved_(false),
           streamBytesReadBase_(0U),
           streamReadCallsBase_(0U),
@@ -269,7 +270,7 @@ void NativeSession::ensureWritable(const char *operation, bool invalidateAtomSna
         }
         if (!publishing && !matroskaTagMutationSafe_) {
             throw NativeFailure(kReadOnly, operation,
-                    "Matroska metadata mutation is disabled because the source already contains a Tags block, attachments, chapters, or other complex elements that TagLib 2.3.2 cannot preserve through its public SimpleTag model.");
+                    "Matroska metadata mutation is disabled because the source contains existing Tags, Chapters, attachments, or other complex elements that the supported TagLib 2.3.2 public models cannot preserve completely.");
         }
         return;
     }

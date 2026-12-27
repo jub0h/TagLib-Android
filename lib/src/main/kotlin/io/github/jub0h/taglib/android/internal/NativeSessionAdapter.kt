@@ -35,6 +35,9 @@ import io.github.jub0h.taglib.android.MatroskaAudioProperties
 import io.github.jub0h.taglib.android.MatroskaReadStyle
 import io.github.jub0h.taglib.android.MatroskaWriteStyle
 import io.github.jub0h.taglib.android.MatroskaSimpleTag
+import io.github.jub0h.taglib.android.MatroskaChapter
+import io.github.jub0h.taglib.android.MatroskaChapterDisplay
+import io.github.jub0h.taglib.android.MatroskaChapterEdition
 import io.github.jub0h.taglib.android.ModAudioProperties
 import io.github.jub0h.taglib.android.ItAudioProperties
 import io.github.jub0h.taglib.android.S3mAudioProperties
@@ -316,6 +319,32 @@ internal object NativeSessionAdapter {
             return false
         }
         return translate { NativeBridge.nativeRemoveAllMatroskaSimpleTags(handle) }
+    }
+
+    fun matroskaChapterEditions(
+        handle: Long,
+        limits: ResourceLimits
+    ): List<MatroskaChapterEdition> = translate {
+        val editions = NativeBridge.nativeGetMatroskaChapterEditions(handle)
+            .map(::fromNativeMatroskaChapterEdition)
+        validateMatroskaChapterEditions(editions, limits, forWrite = false)
+        Collections.unmodifiableList(editions)
+    }
+
+    fun setMatroskaChapterEditions(
+        handle: Long,
+        editions: List<MatroskaChapterEdition>,
+        limits: ResourceLimits
+    ): Boolean {
+        validateMatroskaChapterEditions(editions, limits, forWrite = true)
+        if (AudioCapability.CHAPTERS_WRITE !in formatInfo(handle).capabilities) {
+            return false
+        }
+        return translate {
+            NativeBridge.nativeSetMatroskaChapterEditions(
+                handle, editions.map(::toNativeMatroskaChapterEdition).toTypedArray()
+            )
+        }
     }
 
     fun shortenAudioProperties(handle: Long): ShortenAudioProperties? = translate {
@@ -1567,18 +1596,142 @@ internal object NativeSessionAdapter {
         }
     }
 
+    private fun validateMatroskaChapterEditions(
+        editions: List<MatroskaChapterEdition>,
+        limits: ResourceLimits,
+        forWrite: Boolean
+    ) {
+        val container = limits.containerLimits
+        require(editions.size <= container.maxContainerItemsPerLevel
+            && editions.size <= container.maxTotalContainerItems) {
+            "Matroska chapter edition count exceeds the configured container item limits."
+        }
+        if (editions.isNotEmpty()) {
+            require(container.maxContainerDepth >= 1) {
+                "Matroska chapter editions exceed maxContainerDepth."
+            }
+        }
+        var nodes = editions.size.toLong()
+        var metadataBytes = 0L
+        var textFields = 0L
+        editions.forEach { edition ->
+            require(!forWrite || edition.chapters.isNotEmpty()) {
+                "Matroska chapter editions must contain at least one direct chapter."
+            }
+            require(edition.chapters.size <= container.maxContainerItemsPerLevel) {
+                "Matroska chapter count exceeds maxContainerItemsPerLevel."
+            }
+            if (edition.chapters.isNotEmpty()) {
+                require(container.maxContainerDepth >= 2) {
+                    "Matroska chapters exceed maxContainerDepth."
+                }
+            }
+            nodes += edition.chapters.size.toLong()
+            require(nodes <= container.maxTotalContainerItems.toLong()) {
+                "Matroska chapter nodes exceed maxTotalContainerItems."
+            }
+            edition.chapters.forEach { chapter ->
+                require(chapter.timeStartNanoseconds >= 0L) {
+                    "Matroska chapter start timestamps must be non-negative."
+                }
+                require(chapter.timeEndNanoseconds == null
+                    || chapter.timeEndNanoseconds >= chapter.timeStartNanoseconds) {
+                    "Matroska chapter end timestamps must not precede their start timestamps."
+                }
+                require(chapter.displays.size <= container.maxContainerItemsPerLevel) {
+                    "Matroska chapter display count exceeds maxContainerItemsPerLevel."
+                }
+                if (chapter.displays.isNotEmpty()) {
+                    require(container.maxContainerDepth >= 3) {
+                        "Matroska chapter displays exceed maxContainerDepth."
+                    }
+                }
+                nodes += chapter.displays.size.toLong()
+                require(nodes <= container.maxTotalContainerItems.toLong()) {
+                    "Matroska chapter nodes exceed maxTotalContainerItems."
+                }
+                chapter.displays.forEach { display ->
+                    require(!forWrite || display.text.isNotEmpty()) {
+                        "Matroska chapter display text must not be empty."
+                    }
+                    fun addText(value: String, field: String) {
+                        require('\u0000' !in value) {
+                            "Matroska chapter display $field must not contain NUL."
+                        }
+                        val size = value.toByteArray(Charsets.UTF_8).size.toLong()
+                        require(size <= limits.maxTextFieldBytes.toLong()) {
+                            "Matroska chapter display $field exceeds maxTextFieldBytes."
+                        }
+                        require(size <= limits.maxMetadataBytes - metadataBytes) {
+                            "Matroska chapter display data exceeds maxMetadataBytes."
+                        }
+                        metadataBytes += size
+                        textFields++
+                    }
+                    addText(display.text, "text")
+                    addText(display.language, "language")
+                }
+            }
+        }
+        require(textFields <= limits.maxTextFields.toLong()) {
+            "Matroska chapter displays exceed maxTextFields."
+        }
+    }
+
+    private fun toNativeMatroskaChapterEdition(
+        edition: MatroskaChapterEdition
+    ): NativeMatroskaChapterEdition {
+        val chapters = edition.chapters.map { chapter ->
+            val displays = chapter.displays.map { display ->
+                NativeMatroskaChapterDisplay(display.text, display.language)
+            }.toTypedArray()
+            NativeMatroskaChapter(
+                chapter.timeStartNanoseconds,
+                chapter.timeEndNanoseconds ?: 0L,
+                chapter.uid,
+                chapter.isHidden,
+                displays
+            )
+        }.toTypedArray()
+        return NativeMatroskaChapterEdition(
+            edition.uid, edition.isDefault, edition.isOrdered, chapters
+        )
+    }
+
+    private fun fromNativeMatroskaChapterEdition(
+        native: NativeMatroskaChapterEdition
+    ): MatroskaChapterEdition {
+        val chapters = native.chapters.map { chapter ->
+            MatroskaChapter(
+                timeStartNanoseconds = chapter.timeStartNanoseconds,
+                timeEndNanoseconds = chapter.timeEndNanoseconds.takeIf { it != 0L },
+                uid = chapter.uid,
+                isHidden = chapter.hidden,
+                displays = chapter.displays.map { display ->
+                    MatroskaChapterDisplay(display.text, display.language)
+                }
+            )
+        }
+        return MatroskaChapterEdition(
+            uid = native.uid,
+            isDefault = native.isDefault,
+            isOrdered = native.isOrdered,
+            chapters = chapters
+        )
+    }
+
     private fun toNativeMatroskaSimpleTag(tag: MatroskaSimpleTag): NativeMatroskaSimpleTag =
         NativeMatroskaSimpleTag(
-            name = tag.name,
-            value = tag.value,
-            binaryValue = tag.copyBinaryValue(),
-            targetTypeValue = tag.targetTypeValue,
-            language = tag.language,
-            defaultLanguage = tag.defaultLanguage,
-            trackUid = tag.trackUid,
-            editionUid = tag.editionUid,
-            chapterUid = tag.chapterUid,
-            attachmentUid = tag.attachmentUid
+            tag.name,
+            tag.value,
+            tag.copyBinaryValue(),
+            tag.targetTypeValue,
+            tag.language,
+            tag.defaultLanguage,
+            tag.trackUid,
+            tag.editionUid,
+            tag.chapterUid,
+            tag.attachmentUid
         )
 
     private fun fromNativeMatroskaSimpleTag(

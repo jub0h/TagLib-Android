@@ -146,6 +146,12 @@ public:
 
     bool removeAllMatroskaSimpleTags();
 
+    std::vector<NativeMatroskaChapterEditionRecord> matroskaChapterEditions();
+
+    bool setMatroskaChapterEditions(
+            const std::vector<NativeMatroskaChapterEditionRecord> &editions
+    );
+
     bool modAudioProperties(NativeModAudioPropertiesRecord *result);
 
     bool itAudioProperties(NativeItAudioPropertiesRecord *result);
@@ -460,6 +466,7 @@ private:
     jint matroskaReadStyle_;
     bool matroskaTagMutationSafe_;
     bool matroskaTagsModified_;
+    bool matroskaChaptersModified_;
     bool saved_;
     uint64_t streamBytesReadBase_;
     uint64_t streamReadCallsBase_;

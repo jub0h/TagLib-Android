@@ -232,6 +232,13 @@ final class NativeBridge {
     static native boolean nativeRemoveAllMatroskaSimpleTags(long handle)
             throws NativeTagLibException;
 
+    static native NativeMatroskaChapterEdition[] nativeGetMatroskaChapterEditions(long handle)
+            throws NativeTagLibException;
+
+    static native boolean nativeSetMatroskaChapterEditions(
+            long handle, NativeMatroskaChapterEdition[] editions
+    ) throws NativeTagLibException;
+
     static native NativeModAudioProperties nativeGetModAudioProperties(long handle)
             throws NativeTagLibException;
 

@@ -474,6 +474,26 @@ class TagSession internal constructor(
         NativeSessionAdapter.removeAllMatroskaSimpleTags(handle)
     }
 
+
+    /**
+     * Returns detached Matroska chapter editions, direct chapters, and localized displays.
+     * Nested ChapterAtom elements and EBML references not exposed by TagLib 2.3.2 are omitted.
+     */
+    @Throws(TagLibException::class)
+    fun matroskaChapterEditions(): List<MatroskaChapterEdition> = withNativeSession { handle ->
+        NativeSessionAdapter.matroskaChapterEditions(handle, resourceLimits)
+    }
+
+    /**
+     * Replaces all Matroska chapter editions in the Working Copy. An empty list removes
+     * the Chapters element. Returns false when the source is not eligible for safe mutation.
+     */
+    @Throws(TagLibException::class)
+    fun setMatroskaChapterEditions(editions: List<MatroskaChapterEdition>): Boolean =
+        withNativeSession { handle ->
+            NativeSessionAdapter.setMatroskaChapterEditions(handle, editions, resourceLimits)
+        }
+
     /** Returns Shorten-specific technical properties, or null for other formats or an unavailable properties object. */
     @get:Throws(TagLibException::class)
     val shortenAudioProperties: ShortenAudioProperties?
