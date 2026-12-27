@@ -215,6 +215,18 @@ final class NativeBridge {
     static native NativeMatroskaAudioProperties nativeGetMatroskaAudioProperties(long handle)
             throws NativeTagLibException;
 
+    static native NativeMatroskaTrack[] nativeGetMatroskaTracks(long handle)
+            throws NativeTagLibException;
+
+    static native NativeMatroskaCuePoint[] nativeGetMatroskaCuePoints(long handle)
+            throws NativeTagLibException;
+
+    static native NativeMatroskaSeekHeadEntry[] nativeGetMatroskaSeekHeadEntries(long handle)
+            throws NativeTagLibException;
+
+    static native NativeMatroskaEbmlSnapshot nativeGetMatroskaEbmlSnapshot(long handle)
+            throws NativeTagLibException;
+
     static native NativeMatroskaSimpleTag[] nativeGetMatroskaSimpleTags(long handle)
             throws NativeTagLibException;
 

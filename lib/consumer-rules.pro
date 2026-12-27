@@ -194,4 +194,12 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeMatroskaChapter { *; }
 -keep class io.github.jub0h.taglib.android.internal.NativeMatroskaChapterEdition { *; }
 
+# Preserve the JNI Matroska track, cue, SeekHead, and EBML inspection DTOs.
+-keep class io.github.jub0h.taglib.android.internal.NativeMatroskaTrack { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeMatroskaCuePoint { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeMatroskaCueTrackPosition { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeMatroskaSeekHeadEntry { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeMatroskaEbmlElement { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeMatroskaEbmlSnapshot { *; }
+
 -keepclassmembers class io.github.jub0h.taglib.android.internal.NativeMatroskaAttachment { <fields>; <init>(...); }

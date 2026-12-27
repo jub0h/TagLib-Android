@@ -278,6 +278,90 @@ struct NativeMatroskaAttachmentInputRecord {
     std::vector<uint8_t> data;
 };
 
+struct NativeMatroskaTrackRecord {
+    uint64_t trackNumber = 0U;
+    bool hasTrackNumber = false;
+    uint64_t trackUid = 0U;
+    bool hasTrackUid = false;
+    uint64_t trackType = 0U;
+    bool hasTrackType = false;
+    std::string codecId;
+    std::string name;
+    std::string language;
+    bool enabled = true;
+    bool defaultTrack = true;
+    bool forced = false;
+    uint64_t defaultDurationNanoseconds = 0U;
+    bool hasDefaultDurationNanoseconds = false;
+    uint64_t codecDelayNanoseconds = 0U;
+    bool hasCodecDelayNanoseconds = false;
+    uint64_t seekPreRollNanoseconds = 0U;
+    bool hasSeekPreRollNanoseconds = false;
+    double audioSamplingFrequencyHz = 0.0;
+    bool hasAudioSamplingFrequencyHz = false;
+    double audioOutputSamplingFrequencyHz = 0.0;
+    bool hasAudioOutputSamplingFrequencyHz = false;
+    uint64_t audioChannels = 0U;
+    bool hasAudioChannels = false;
+    uint64_t audioBitDepth = 0U;
+    bool hasAudioBitDepth = false;
+    uint64_t videoPixelWidth = 0U;
+    bool hasVideoPixelWidth = false;
+    uint64_t videoPixelHeight = 0U;
+    bool hasVideoPixelHeight = false;
+    uint64_t videoDisplayWidth = 0U;
+    bool hasVideoDisplayWidth = false;
+    uint64_t videoDisplayHeight = 0U;
+    bool hasVideoDisplayHeight = false;
+    uint64_t videoDisplayUnit = 0U;
+    bool hasVideoDisplayUnit = false;
+};
+
+struct NativeMatroskaCuePositionRecord {
+    uint64_t trackNumber = 0U;
+    uint64_t clusterPosition = 0U;
+    bool hasRelativePosition = false;
+    uint64_t relativePosition = 0U;
+    bool hasBlockNumber = false;
+    uint64_t blockNumber = 0U;
+    bool hasDurationSegmentTicks = false;
+    uint64_t durationSegmentTicks = 0U;
+    bool hasCodecStatePosition = false;
+    uint64_t codecStatePosition = 0U;
+    std::vector<uint64_t> referenceTimes;
+};
+
+struct NativeMatroskaCuePointRecord {
+    uint64_t timeTicks = 0U;
+    std::vector<NativeMatroskaCuePositionRecord> positions;
+};
+
+struct NativeMatroskaSeekHeadEntryRecord {
+    uint32_t elementId = 0U;
+    uint64_t relativePosition = 0U;
+    bool hasAbsolutePosition = false;
+    uint64_t absolutePosition = 0U;
+};
+
+struct NativeMatroskaEbmlElementRecord {
+    uint32_t elementId = 0U;
+    uint64_t offset = 0U;
+    uint64_t headerSize = 0U;
+    uint64_t dataSize = 0U;
+    uint64_t totalSize = 0U;
+    uint32_t depth = 0U;
+    uint32_t parentElementId = 0U;
+    uint32_t payloadKind = 7U;
+    bool valueDecoded = false;
+    bool payloadBytesExposed = false;
+    uint64_t unsignedValue = 0U;
+    bool hasUnsignedValue = false;
+    double floatingValue = 0.0;
+    bool hasFloatingValue = false;
+    std::string stringValue;
+    bool hasStringValue = false;
+};
+
 struct NativeModAudioPropertiesRecord {
     jlong instrumentCount = 0;
     jint lengthInPatterns = 0;

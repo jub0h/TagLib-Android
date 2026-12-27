@@ -32,6 +32,15 @@ import io.github.jub0h.taglib.android.TtaAudioProperties
 import io.github.jub0h.taglib.android.WavPackAudioProperties
 import io.github.jub0h.taglib.android.ShortenAudioProperties
 import io.github.jub0h.taglib.android.MatroskaAudioProperties
+import io.github.jub0h.taglib.android.MatroskaAttachment
+import io.github.jub0h.taglib.android.MatroskaAttachmentInput
+import io.github.jub0h.taglib.android.MatroskaTrack
+import io.github.jub0h.taglib.android.MatroskaCuePoint
+import io.github.jub0h.taglib.android.MatroskaCueTrackPosition
+import io.github.jub0h.taglib.android.MatroskaSeekHeadEntry
+import io.github.jub0h.taglib.android.MatroskaEbmlElement
+import io.github.jub0h.taglib.android.MatroskaEbmlElementKind
+import io.github.jub0h.taglib.android.MatroskaEbmlSnapshot
 import io.github.jub0h.taglib.android.MatroskaReadStyle
 import io.github.jub0h.taglib.android.MatroskaWriteStyle
 import io.github.jub0h.taglib.android.MatroskaSimpleTag
@@ -269,6 +278,142 @@ internal object NativeSessionAdapter {
                 bitsPerSample = native.bitsPerSample.takeIf { it > 0 }
             )
         }
+    }
+
+    fun matroskaTracks(handle: Long, limits: ResourceLimits): List<MatroskaTrack> = translate {
+        val nativeItems = NativeBridge.nativeGetMatroskaTracks(handle)
+        require(nativeItems.size <= limits.containerLimits.maxTotalContainerItems &&
+            nativeItems.size <= limits.containerLimits.maxContainerItemsPerLevel) {
+            "Matroska track count exceeds the configured container limits."
+        }
+        val tracks = nativeItems.map { item ->
+            val values = item.unsignedValues
+            val present = item.unsignedPresent
+            val doubles = item.floatingValues
+            val doublesPresent = item.floatingPresent
+            val strings = item.strings
+            val flags = item.flags
+            require(values.size == 13 && present.size == 13 && doubles.size == 2 &&
+                doublesPresent.size == 2 && strings.size == 3 && flags.size == 3) {
+                "The native Matroska track snapshot has an invalid field layout."
+            }
+            MatroskaTrack(
+                trackNumber = values[0].takeIf { present[0] },
+                trackUid = values[1].takeIf { present[1] },
+                trackType = values[2].takeIf { present[2] },
+                codecId = strings[0].takeIf { it.isNotEmpty() },
+                name = strings[1].takeIf { it.isNotEmpty() },
+                language = strings[2].takeIf { it.isNotEmpty() },
+                enabled = flags[0], defaultTrack = flags[1], forced = flags[2],
+                defaultDurationNanoseconds = values[3].takeIf { present[3] },
+                codecDelayNanoseconds = values[4].takeIf { present[4] },
+                seekPreRollNanoseconds = values[5].takeIf { present[5] },
+                audioSamplingFrequencyHz = doubles[0].takeIf { doublesPresent[0] },
+                audioOutputSamplingFrequencyHz = doubles[1].takeIf { doublesPresent[1] },
+                audioChannels = values[6].takeIf { present[6] },
+                audioBitDepth = values[7].takeIf { present[7] },
+                videoPixelWidth = values[8].takeIf { present[8] },
+                videoPixelHeight = values[9].takeIf { present[9] },
+                videoDisplayWidth = values[10].takeIf { present[10] },
+                videoDisplayHeight = values[11].takeIf { present[11] },
+                videoDisplayUnit = values[12].takeIf { present[12] }
+            )
+        }
+        Collections.unmodifiableList(tracks)
+    }
+
+    fun matroskaCuePoints(handle: Long, limits: ResourceLimits): List<MatroskaCuePoint> = translate {
+        val nativeItems = NativeBridge.nativeGetMatroskaCuePoints(handle)
+        require(nativeItems.size <= limits.containerLimits.maxContainerItemsPerLevel &&
+            nativeItems.size <= limits.containerLimits.maxTotalContainerItems) {
+            "Matroska CuePoint count exceeds the configured container limits."
+        }
+        var totalItems = nativeItems.size.toLong()
+        val points = nativeItems.map { item ->
+            val positions = item.positions
+            require(positions.size <= limits.containerLimits.maxContainerItemsPerLevel) {
+                "Matroska CueTrackPositions count exceeds maxContainerItemsPerLevel."
+            }
+            totalItems += positions.size.toLong()
+            require(totalItems <= limits.containerLimits.maxTotalContainerItems.toLong()) {
+                "Matroska cue snapshot exceeds maxTotalContainerItems."
+            }
+            val converted = positions.map { position ->
+                val values = position.values
+                val present = position.present
+                require(values.size == 6 && present.size == 6) {
+                    "The native Matroska cue-position snapshot has an invalid field layout."
+                }
+                totalItems += position.referenceTimes.size.toLong()
+                require(totalItems <= limits.containerLimits.maxTotalContainerItems.toLong()) {
+                    "Matroska cue reference times exceed maxTotalContainerItems."
+                }
+                require(position.referenceTimes.size <= limits.containerLimits.maxContainerItemsPerLevel) {
+                    "Matroska cue reference times exceed maxContainerItemsPerLevel."
+                }
+                MatroskaCueTrackPosition(
+                    trackNumber = values[0], clusterPosition = values[1],
+                    relativePosition = values[2].takeIf { present[2] },
+                    blockNumber = values[3].takeIf { present[3] },
+                    durationSegmentTicks = values[4].takeIf { present[4] },
+                    codecStatePosition = values[5].takeIf { present[5] },
+                    referenceTimes = Collections.unmodifiableList(position.referenceTimes.toList())
+                )
+            }
+            MatroskaCuePoint(item.timeTicks, Collections.unmodifiableList(converted))
+        }
+        Collections.unmodifiableList(points)
+    }
+
+    fun matroskaSeekHeadEntries(handle: Long, limits: ResourceLimits): List<MatroskaSeekHeadEntry> = translate {
+        val nativeItems = NativeBridge.nativeGetMatroskaSeekHeadEntries(handle)
+        require(nativeItems.size <= limits.containerLimits.maxContainerItemsPerLevel &&
+            nativeItems.size <= limits.containerLimits.maxTotalContainerItems) {
+            "Matroska SeekHead entry count exceeds the configured container limits."
+        }
+        val entries = nativeItems.map { item ->
+            MatroskaSeekHeadEntry(
+                elementId = item.elementId,
+                relativePosition = item.relativePosition,
+                absolutePosition = item.absolutePosition.takeIf { item.hasAbsolutePosition }
+            )
+        }
+        Collections.unmodifiableList(entries)
+    }
+
+    fun matroskaEbmlSnapshot(handle: Long, limits: ResourceLimits): MatroskaEbmlSnapshot = translate {
+        val native = NativeBridge.nativeGetMatroskaEbmlSnapshot(handle)
+            ?: throw IllegalStateException("The native Matroska EBML snapshot is unavailable for this format.")
+        require(native.elements.size <= limits.containerLimits.maxTotalContainerItems &&
+            native.elements.size <= limits.containerLimits.maxContainerItemsPerLevel) {
+            "Matroska EBML element count exceeds the configured container limits."
+        }
+        val elements = native.elements.map { item ->
+            require(item.depth >= 0 && item.depth <= limits.containerLimits.maxContainerDepth) {
+                "A Matroska EBML element exceeds maxContainerDepth."
+            }
+            require(item.offset >= 0L && item.headerSize >= 0L && item.dataSize >= 0L &&
+                item.totalSize >= 0L) {
+                "A Matroska EBML element contains an invalid offset or size."
+            }
+            val kind = MatroskaEbmlElementKind.entries.getOrElse(item.payloadKind) {
+                MatroskaEbmlElementKind.OPAQUE
+            }
+            MatroskaEbmlElement(
+                elementId = item.elementId, offset = item.offset,
+                headerSize = item.headerSize, dataSize = item.dataSize,
+                totalSize = item.totalSize, depth = item.depth,
+                parentElementId = item.parentElementId, payloadKind = kind,
+                valueDecoded = item.valueDecoded, payloadBytesExposed = item.payloadBytesExposed,
+                decodedUnsignedValue = item.unsignedValue.takeIf { item.hasUnsignedValue },
+                decodedFloatingValue = item.floatingValue.takeIf { item.hasFloatingValue },
+                decodedStringValue = item.stringValue.takeIf { item.hasStringValue }
+            )
+        }
+        require(elements.none { it.payloadBytesExposed }) {
+            "The native Matroska EBML snapshot unexpectedly exposed payload bytes."
+        }
+        MatroskaEbmlSnapshot(Collections.unmodifiableList(elements), native.complete)
     }
 
     fun matroskaSimpleTags(handle: Long, limits: ResourceLimits): List<MatroskaSimpleTag> = translate {

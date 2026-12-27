@@ -495,6 +495,30 @@ class TagSession internal constructor(
         }
 
 
+    /** Returns detached per-track Matroska properties, including audio and video tracks. */
+    @Throws(TagLibException::class)
+    fun matroskaTracks(): List<MatroskaTrack> = withNativeSession { handle ->
+        NativeSessionAdapter.matroskaTracks(handle, resourceLimits)
+    }
+
+    /** Returns detached Matroska cue points and their track positions. */
+    @Throws(TagLibException::class)
+    fun matroskaCuePoints(): List<MatroskaCuePoint> = withNativeSession { handle ->
+        NativeSessionAdapter.matroskaCuePoints(handle, resourceLimits)
+    }
+
+    /** Returns detached SeekHead entries with Segment-relative and resolved file offsets. */
+    @Throws(TagLibException::class)
+    fun matroskaSeekHeadEntries(): List<MatroskaSeekHeadEntry> = withNativeSession { handle ->
+        NativeSessionAdapter.matroskaSeekHeadEntries(handle, resourceLimits)
+    }
+
+    /** Returns a bounded structural EBML snapshot without exposing element payload bytes. */
+    @Throws(TagLibException::class)
+    fun matroskaEbmlSnapshot(): MatroskaEbmlSnapshot = withNativeSession { handle ->
+        NativeSessionAdapter.matroskaEbmlSnapshot(handle, resourceLimits)
+    }
+
     /** Returns ordered Matroska attachment metadata without transferring payload bytes. */
     @Throws(TagLibException::class)
     fun matroskaAttachments(): List<MatroskaAttachment> = withNativeSession { handle ->

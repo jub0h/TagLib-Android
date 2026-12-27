@@ -136,6 +136,17 @@ public:
 
     bool matroskaAudioProperties(NativeMatroskaAudioPropertiesRecord *result);
 
+    std::vector<NativeMatroskaTrackRecord> matroskaTracks();
+
+    std::vector<NativeMatroskaCuePointRecord> matroskaCuePoints();
+
+    std::vector<NativeMatroskaSeekHeadEntryRecord> matroskaSeekHeadEntries();
+
+    bool matroskaEbmlSnapshot(
+            std::vector<NativeMatroskaEbmlElementRecord> *elements,
+            bool *complete
+    );
+
     std::vector<NativeMatroskaSimpleTagRecord> matroskaSimpleTags();
 
     bool addMatroskaSimpleTag(const NativeMatroskaSimpleTagRecord &tag);
