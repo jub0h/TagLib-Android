@@ -219,6 +219,14 @@ struct NativeShortenAudioPropertiesRecord {
     jlong sampleFrames = -1;
 };
 
+struct NativeMatroskaAudioPropertiesRecord {
+    std::string docType;
+    jint docTypeVersion = 0;
+    std::string codecName;
+    std::string segmentTitle;
+    jint bitsPerSample = 0;
+};
+
 struct NativeModAudioPropertiesRecord {
     jlong instrumentCount = 0;
     jint lengthInPatterns = 0;

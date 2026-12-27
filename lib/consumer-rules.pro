@@ -132,6 +132,11 @@
     *;
 }
 
+# Preserve the JNI Matroska technical-properties DTO constructor and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeMatroskaAudioProperties {
+    *;
+}
+
 # Preserve the JNI tracker technical-properties DTO constructors and fields.
 -keep class io.github.jub0h.taglib.android.internal.NativeModAudioProperties {
     *;

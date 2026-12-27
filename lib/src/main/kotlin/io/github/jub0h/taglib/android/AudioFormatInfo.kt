@@ -33,7 +33,8 @@ enum class AudioFormat {
     IT,
     S3M,
     XM,
-    DSDIFF
+    DSDIFF,
+    MATROSKA
 }
 
 /**
@@ -123,7 +124,8 @@ enum class AudioCapability {
     MOD_AUDIO_PROPERTIES_READ,
     IT_AUDIO_PROPERTIES_READ,
     S3M_AUDIO_PROPERTIES_READ,
-    XM_AUDIO_PROPERTIES_READ
+    XM_AUDIO_PROPERTIES_READ,
+    MATROSKA_AUDIO_PROPERTIES_READ
 }
 
 /**

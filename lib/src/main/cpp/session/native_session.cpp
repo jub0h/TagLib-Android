@@ -21,7 +21,8 @@ NativeSession::NativeSession(
         taglib_android::ContainerBudgetState containerBudget,
         taglib_android::CompressionBudgetState compressionBudget,
         taglib_android::ScanBudgetLimits scanLimits,
-        size_t maxSingleReadBytes
+        size_t maxSingleReadBytes,
+        jint matroskaReadStyle
 )
         : sourceDescriptor_(std::move(sourceDescriptor)),
           stream_(std::move(stream)),
@@ -40,6 +41,7 @@ NativeSession::NativeSession(
           compressionBudget_(std::move(compressionBudget)),
           scanLimits_(scanLimits),
           maxSingleReadBytes_(maxSingleReadBytes),
+          matroskaReadStyle_(matroskaReadStyle),
           saved_(false),
           streamBytesReadBase_(0U),
           streamReadCallsBase_(0U),
@@ -205,6 +207,7 @@ uint64_t NativeSession::ioSeekCalls() const {
 
 bool NativeSession::hasWritableTagSession() const {
     return format_ != Format::SHORTEN
+            && format_ != Format::MATROSKA
             && file_ != nullptr
             && stream_ != nullptr
             && file_->tag() != nullptr
@@ -226,6 +229,18 @@ bool NativeSession::isWriteFailed() const {
 
 void NativeSession::ensureWritable(const char *operation, bool invalidateAtomSnapshot) const {
     ensureOpen(operation);
+    if (format_ == Format::MATROSKA) {
+        const std::string operationName(operation == nullptr ? "" : operation);
+        if (operationName != "publish" && operationName != "publishContentUri") {
+            throw NativeFailure(kReadOnly, operation,
+                    "Matroska metadata mutation is not enabled in this phase.");
+        }
+        if (file_->readOnly() || stream_->readOnly()) {
+            throw NativeFailure(kReadOnly, operation,
+                    "Publishing requires a Context-backed writable Working Copy.");
+        }
+        return;
+    }
     oggPageCacheValid_ = false;
     oggPageCache_.clear();
     oggStreamCache_.clear();
@@ -259,7 +274,10 @@ void NativeSession::ensureWritable(const char *operation, bool invalidateAtomSna
 
 
 void NativeSession::ensureCommonTagRead(const char *operation) const {
-    (void) operation;
+    if (format_ == Format::MATROSKA) {
+        throw NativeFailure(kUnsupportedFormat, operation,
+                "Matroska tag operations are not enabled in this phase.");
+    }
 }
 
 

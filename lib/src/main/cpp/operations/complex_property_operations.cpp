@@ -186,6 +186,7 @@ void NativeSession::ensureSupportedComplexKey(const TagLib::String &key, const c
         case Format::IT:
         case Format::S3M:
         case Format::XM:
+        case Format::MATROSKA:
             supported = false;
             break;
     }

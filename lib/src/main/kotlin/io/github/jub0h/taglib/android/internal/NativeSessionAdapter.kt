@@ -31,6 +31,9 @@ import io.github.jub0h.taglib.android.MpcAudioProperties
 import io.github.jub0h.taglib.android.TtaAudioProperties
 import io.github.jub0h.taglib.android.WavPackAudioProperties
 import io.github.jub0h.taglib.android.ShortenAudioProperties
+import io.github.jub0h.taglib.android.MatroskaAudioProperties
+import io.github.jub0h.taglib.android.MatroskaReadStyle
+import io.github.jub0h.taglib.android.MatroskaWriteStyle
 import io.github.jub0h.taglib.android.ModAudioProperties
 import io.github.jub0h.taglib.android.ItAudioProperties
 import io.github.jub0h.taglib.android.S3mAudioProperties
@@ -151,7 +154,8 @@ internal object NativeSessionAdapter {
                     limits.scanLimits.maxScanBytes,
                     limits.scanLimits.maxScanReadOperations,
                     limits.scanLimits.maxScanSeekOperations
-                )
+                ),
+                options.matroskaReadStyle.ordinal
             )
         }
     }
@@ -244,6 +248,18 @@ internal object NativeSessionAdapter {
                 isLossless = native.isLossless,
                 isDsd = native.isDsd,
                 sampleFrames = native.sampleFrames
+            )
+        }
+    }
+
+    fun matroskaAudioProperties(handle: Long): MatroskaAudioProperties? = translate {
+        NativeBridge.nativeGetMatroskaAudioProperties(handle)?.let { native ->
+            MatroskaAudioProperties(
+                docType = native.docType.takeIf { it.isNotEmpty() },
+                docTypeVersion = native.docTypeVersion.takeIf { it > 0 },
+                codecName = native.codecName.takeIf { it.isNotEmpty() },
+                segmentTitle = native.segmentTitle.takeIf { it.isNotEmpty() },
+                bitsPerSample = native.bitsPerSample.takeIf { it > 0 }
             )
         }
     }
@@ -2750,7 +2766,12 @@ internal object NativeSessionAdapter {
     }
 
     fun save(handle: Long) {
-        translate { NativeBridge.nativeSave(handle, 0) }
+        translate { NativeBridge.nativeSave(handle, 0, 0) }
+    }
+
+    fun save(handle: Long, style: MatroskaWriteStyle) {
+        val nativeStyle = style.ordinal + 1
+        translate { NativeBridge.nativeSave(handle, 0, nativeStyle) }
     }
 
     fun save(handle: Long, version: Id3v2WriteVersion) {
@@ -2758,7 +2779,7 @@ internal object NativeSessionAdapter {
             Id3v2WriteVersion.V2_3 -> 3
             Id3v2WriteVersion.V2_4 -> 4
         }
-        translate { NativeBridge.nativeSave(handle, nativeVersion) }
+        translate { NativeBridge.nativeSave(handle, nativeVersion, 0) }
     }
 
     fun invalidateWriteState(handle: Long) {

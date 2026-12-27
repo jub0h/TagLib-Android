@@ -22,6 +22,9 @@ FormatDescription NativeSession::formatDescription() const {
 
 
 std::vector<std::string> NativeSession::formatCapabilities() const {
+    if (format_ == Format::MATROSKA) {
+        return {"MATROSKA_AUDIO_PROPERTIES_READ"};
+    }
     std::vector<std::string> result;
     switch (format_) {
         case Format::MPEG:
@@ -90,6 +93,8 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
                 result.emplace_back("ADVANCED_PROPERTIES_READ");
                 result.emplace_back("FORMAT_SPECIFIC_METADATA_REMOVE");
             }
+            break;
+        case Format::MATROSKA:
             break;
         case Format::MOD:
         case Format::IT:
@@ -172,12 +177,17 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         case Format::SHORTEN:
             // TagLib's Shorten tag is a read-only stub without picture support.
             break;
+        case Format::MATROSKA:
+            break;
     }
     return result;
 }
 
 
 std::vector<std::string> NativeSession::sessionCapabilities() const {
+    if (format_ == Format::MATROSKA) {
+        return {"MATROSKA_AUDIO_PROPERTIES_READ"};
+    }
     // These operations are available in an open session. The Kotlin model
     // intersects this set with formatCapabilities() before exposing them.
     std::vector<std::string> result;
@@ -310,6 +320,7 @@ bool NativeSession::supportsArtworkMutation() const {
         case Format::IT:
         case Format::S3M:
         case Format::XM:
+        case Format::MATROSKA:
             return false;
     }
     return false;
@@ -344,6 +355,7 @@ std::vector<std::string> NativeSession::availableTagTypes() const {
         case Format::IT:
         case Format::S3M:
         case Format::XM: return {"TRACKER_METADATA"};
+        case Format::MATROSKA: return {};
     }
     return {};
 }
@@ -371,7 +383,8 @@ std::vector<std::string> NativeSession::strippableTagTypes() const {
         case Format::MOD:
         case Format::IT:
         case Format::S3M:
-        case Format::XM: return {};
+        case Format::XM:
+        case Format::MATROSKA: return {};
     }
     return {};
 }
@@ -498,6 +511,8 @@ TagLib::Tag *NativeSession::tagForType(
             if (file != nullptr && typeName == "TRACKER_METADATA" && !create) return file->tag();
             break;
         }
+        case Format::MATROSKA:
+            break;
         case Format::SHORTEN: {
             auto *file = dynamic_cast<TagLib::Shorten::File *>(file_.get());
             if (file != nullptr && typeName == "SHORTEN_TAG" && !create) {
@@ -729,6 +744,7 @@ void NativeSession::stripTag(const std::string &typeName) {
             case Format::IT:
             case Format::S3M:
             case Format::XM:
+            case Format::MATROSKA:
                 throw std::runtime_error("Unsupported selective strip operation");
         }
         verifyStream("stripTag");

@@ -1,0 +1,68 @@
+# Phase 4.16.1 — Matroska File, Segment, and Info
+
+## Scope
+
+This phase admits `Matroska::File` and exposes the technical properties that TagLib 2.3.2 makes available through its public `Matroska::Properties` API. It also introduces public read-style and write-style selectors while keeping metadata and nested Matroska mutations disabled until their dedicated phases.
+
+## Parser admission
+
+- The native parser checks `Matroska::File::isSupported(IOStream*)` before constructing the parser.
+- The detected native format is `MATROSKA`, with MIME type `application/x-matroska`.
+- The existing `WITH_MATROSKA` build gate was already enabled; no dependency, toolchain, or upstream source changes are required.
+- The parser still validates `isOpen()`, `isValid()`, and a non-null common `AudioProperties` object before publishing a session.
+
+## Read style
+
+`OpenOptions.matroskaReadStyle` captures one of the TagLib `AudioProperties::ReadStyle` values:
+
+| Kotlin value | TagLib value | Behavior |
+|---|---|---|
+| `FAST` | `Fast` | Bounded initial scan (TagLib's Matroska implementation limits the scan to 512 KiB). This is the default. |
+| `AVERAGE` | `Average` | Scans the Segment for general audio properties. |
+| `ACCURATE` | `Accurate` | Performs the additional SeekHead and Cues position validation required by TagLib. |
+
+The selected style is retained by `NativeSession` and reused when saved-copy validation reparses a file. The checked descriptor stream's single-read and cumulative scan budgets remain active. These budgets do not claim to cap every allocation internal to TagLib.
+
+## Public properties
+
+`TagSession.matroskaAudioProperties` returns a detached `MatroskaAudioProperties` snapshot:
+
+- `docType`: EBML document type, commonly `matroska` or `webm`.
+- `docTypeVersion`: EBML document type version.
+- `codecName`: TagLib's CodecID string for the first audio track whose properties it recognizes.
+- `segmentTitle`: the general Segment name; it is not the Matroska tag `TITLE` value.
+- `bitsPerSample`: bit depth reported for that recognized audio track.
+
+Common duration, bitrate, sample rate, and channels continue to be exposed by `TagSession.audioProperties`. Empty strings and unavailable/non-positive numeric fields become `null` in Kotlin.
+
+## Upstream API boundary
+
+TagLib 2.3.2 exposes no public accessor for its internal Segment or Info object, the raw `TimestampScale`, a track collection, or per-track property records. The `codecName()` and `bitsPerSample()` values are results of TagLib's aggregate audio-properties parsing, not a track inventory. No private EBML header is included in the Android wrapper and no parallel EBML parser is introduced.
+
+## Write style and save semantics
+
+The public `MatroskaWriteStyle` values preserve the order of TagLib's `WriteStyle` values. The JNI bridge reserves zero for a save without an explicit style and translates the public values to the matching upstream entry:
+
+- `COMPACT`
+- `DO_NOT_SHRINK`
+- `AVOID_INSERT`
+
+TagLib's `Matroska::File::save()` calls `loadAttachedFileData()` before serialization. That operation materializes every deferred attachment payload, including attachments the consumer did not request. Phase 4.16.1 exposes no Matroska mutation, so the native save checkpoint deliberately does not invoke TagLib's serializer. It validates the writable Working Copy, verifies the source is unchanged, and marks the byte-identical copy as saved. The `save(MatroskaWriteStyle)` overload validates the selected style but does not alter bytes or record a persistent setting in this phase; the style becomes active when later phases add supported writes.
+
+Publishing a saved, unchanged Matroska Working Copy remains available. The publish path is explicitly separated from metadata mutation checks and does not call `File::tag()` (which may lazily create an empty Matroska tag).
+
+## Capabilities and unavailable operations
+
+The only Matroska capability advertised at both format and session levels is `MATROSKA_AUDIO_PROPERTIES_READ`. Available, present, and strippable tag-family lists are empty. Common PropertyMap reads/writes, ID3v2, artwork, attachments, chapters, tracks, cues, SeekHead, and generic EBML element access remain unavailable in this phase.
+
+The follow-up work is intentionally split across roadmap phases:
+
+- 4.16.2 — tags and `SimpleTag`.
+- 4.16.3 — chapters.
+- 4.16.4 — attachments.
+- 4.16.5 — tracks, cues, and SeekHead.
+- 4.16.6 — bounded EBML element wrappers.
+
+## Verification boundary
+
+The implementation is statically checked against the supplied TagLib 2.3.2 headers and implementation. Android/NDK compilation and runtime tests against real Matroska files are performed by the project's GitHub Actions and subsequent regression work; this document does not claim those tests were run locally.

@@ -432,6 +432,11 @@ class TagSession internal constructor(
     val wavPackAudioProperties: WavPackAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::wavPackAudioProperties)
 
+    /** Returns Matroska-specific technical properties, or null for non-Matroska sessions. */
+    @get:Throws(TagLibException::class)
+    val matroskaAudioProperties: MatroskaAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::matroskaAudioProperties)
+
     /** Returns Shorten-specific technical properties, or null for other formats or an unavailable properties object. */
     @get:Throws(TagLibException::class)
     val shortenAudioProperties: ShortenAudioProperties?
@@ -1437,6 +1442,20 @@ class TagSession internal constructor(
     @Throws(TagLibException::class)
     fun save(version: Id3v2WriteVersion) {
         withNativeSession { handle -> NativeSessionAdapter.save(handle, version) }
+    }
+
+    /**
+     * Saves a Matroska Working Copy using the selected TagLib write style.
+     *
+     * In phase 4.16.1 no Matroska mutation APIs are enabled, so this operation
+     * validates the writable session and leaves the unchanged copy byte-identical.
+     * The style is validated but does not alter or serialize the file in this phase;
+     * it will govern serialization once Matroska write operations are introduced.
+     * Other formats reject this overload.
+     */
+    @Throws(TagLibException::class)
+    fun save(style: MatroskaWriteStyle) {
+        withNativeSession { handle -> NativeSessionAdapter.save(handle, style) }
     }
 
     /**

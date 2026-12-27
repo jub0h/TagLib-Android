@@ -59,7 +59,8 @@ final class NativeBridge {
             long maxTotalArtworkBytes,
             int maxArtworkMimeBytes,
             int maxArtworkDescriptionBytes,
-            NativeResourceBudgets resourceBudgets
+            NativeResourceBudgets resourceBudgets,
+            int matroskaReadStyle
     ) throws NativeTagLibException;
 
     static native NativeAudioProperties nativeGetAudioProperties(
@@ -209,6 +210,9 @@ final class NativeBridge {
             throws NativeTagLibException;
 
     static native NativeShortenAudioProperties nativeGetShortenAudioProperties(long handle)
+            throws NativeTagLibException;
+
+    static native NativeMatroskaAudioProperties nativeGetMatroskaAudioProperties(long handle)
             throws NativeTagLibException;
 
     static native NativeModAudioProperties nativeGetModAudioProperties(long handle)
@@ -431,7 +435,8 @@ final class NativeBridge {
 
     static native void nativeSave(
             long handle,
-            int id3v2Version
+            int id3v2Version,
+            int matroskaWriteStyle
     ) throws NativeTagLibException;
 
     static native void nativeInvalidateWriteState(

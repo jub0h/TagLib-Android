@@ -11,6 +11,7 @@
 #include "it/itfile.h"
 #include "s3m/s3mfile.h"
 #include "xm/xmfile.h"
+#include "matroska/matroskafile.h"
 
 namespace taglib_android::internal {
 namespace {
@@ -210,13 +211,15 @@ FormatDescription describeFormat(Format format) {
         case Format::IT: return {format, "IT", "audio/x-it"};
         case Format::S3M: return {format, "S3M", "audio/x-s3m"};
         case Format::XM: return {format, "XM", "audio/x-xm"};
+        case Format::MATROSKA: return {format, "MATROSKA", "application/x-matroska"};
     }
     throw NativeFailure(kNativeUnknown, "format", "Unknown native format.");
 }
 
 std::unique_ptr<TagLib::File> createParser(
         taglib_android::CheckedFdIOStream *stream,
-        Format *detectedFormat
+        Format *detectedFormat,
+        int matroskaReadStyle
 ) {
 #define STREAM_FAILED() (stream->hasError() || stream->resourceLimitExceeded())
 #define TRY_PARSER(formatValue, parserType) \
@@ -247,6 +250,24 @@ std::unique_ptr<TagLib::File> createParser(
             return parser; \
         } \
     } while (false)
+
+    // Matroska is checked before audio-only formats because it is a general
+    // EBML container and its signature is unambiguous.
+    if (matroskaReadStyle < 0 || matroskaReadStyle > 2) {
+        throw NativeFailure(kInvalidArgument, "open",
+                "The Matroska read style is outside the supported range.");
+    }
+    stream->seek(0, TagLib::IOStream::Beginning);
+    if (!STREAM_FAILED() && TagLib::Matroska::File::isSupported(stream)) {
+        stream->seek(0, TagLib::IOStream::Beginning);
+        if (STREAM_FAILED()) throwStreamFailure("open", *stream);
+        const auto readStyle = static_cast<TagLib::AudioProperties::ReadStyle>(
+                matroskaReadStyle);
+        auto parser = std::make_unique<TagLib::Matroska::File>(stream, true, readStyle);
+        if (STREAM_FAILED()) throwStreamFailure("open", *stream);
+        *detectedFormat = Format::MATROSKA;
+        return parser;
+    }
 
     // Strong container and format markers are checked before broader parsers.
     TRY_PROBED_PARSER(Format::DSDIFF, TagLib::DSDIFF::File, supportsDsdiff);

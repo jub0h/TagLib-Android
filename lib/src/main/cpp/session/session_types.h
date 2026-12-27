@@ -23,7 +23,8 @@ enum class Format {
     MOD,
     IT,
     S3M,
-    XM
+    XM,
+    MATROSKA
 };
 
 struct FormatDescription {

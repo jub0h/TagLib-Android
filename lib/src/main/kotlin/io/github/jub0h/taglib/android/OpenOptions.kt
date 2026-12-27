@@ -118,12 +118,15 @@ data class ResourceLimits @JvmOverloads constructor(
  * Immutable options captured when a native session is opened.
  *
  * Passing explicit [resourceLimits] overrides the selected profile's defaults.
- * The resulting limits are copied into the native session and cannot be
- * changed while that session is parsing.
+ * Matroska defaults to a bounded fast scan; callers can explicitly select a
+ * more exhaustive read style when they accept the additional I/O cost. The
+ * resulting options are captured by the native session and cannot be changed
+ * while that session is parsing.
  */
 class OpenOptions @JvmOverloads constructor(
     val profile: ResourceProfile = ResourceProfile.SAFE_DEFAULTS,
-    resourceLimits: ResourceLimits? = null
+    resourceLimits: ResourceLimits? = null,
+    val matroskaReadStyle: MatroskaReadStyle = MatroskaReadStyle.FAST
 ) {
     val resourceLimits: ResourceLimits =
         resourceLimits ?: ResourceLimitProfiles.forProfile(profile)

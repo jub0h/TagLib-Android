@@ -6,13 +6,41 @@
 
 namespace taglib_android::internal {
 
-void NativeSession::saveAndVerify(jint requestedId3v2Version) {
-    ensureWritable("save");
+void NativeSession::saveAndVerify(
+        jint requestedId3v2Version,
+        jint requestedMatroskaWriteStyle
+) {
+    ensureOpen("save");
     if (requestedId3v2Version != 0
             && requestedId3v2Version != 3 && requestedId3v2Version != 4) {
         throw NativeFailure(kInvalidArgument, "save",
                 "The requested ID3v2 version must be 3 or 4.");
     }
+    if (requestedMatroskaWriteStyle < 0 || requestedMatroskaWriteStyle > 3) {
+        throw NativeFailure(kInvalidArgument, "save",
+                "The Matroska write style is outside the supported range.");
+    }
+    if (requestedMatroskaWriteStyle != 0 && format_ != Format::MATROSKA) {
+        throw NativeFailure(kSaveRejected, "save",
+                "A Matroska write style can only be used with Matroska sessions.");
+    }
+    if (format_ == Format::MATROSKA) {
+        if (requestedId3v2Version != 0) {
+            throw NativeFailure(kSaveRejected, "save",
+                    "Matroska does not use the ID3v2 versioned-save operation.");
+        }
+        if (file_->readOnly() || stream_->readOnly()) {
+            throw NativeFailure(kReadOnly, "save",
+                    "Saving requires a Context-backed writable Working Copy.");
+        }
+        // No Matroska mutation API is enabled in phase 4.16.1. Calling
+        // Matroska::File::save() would eagerly materialize all deferred
+        // attachments, so retain the byte-identical Working Copy instead.
+        verifyStream("save");
+        saved_ = true;
+        return;
+    }
+    ensureWritable("save");
     if (requestedId3v2Version != 0
             && format_ != Format::MPEG && format_ != Format::WAV
             && format_ != Format::AIFF && format_ != Format::DSF
@@ -220,6 +248,9 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
                                 version);
                         break;
                     }
+                    case Format::MATROSKA:
+                        saveAccepted = false;
+                        break;
                     case Format::FLAC:
                     case Format::OGG_OPUS:
                     case Format::OGG_VORBIS:
@@ -339,7 +370,8 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
         {
             taglib_android::ScopedContainerBudget containerScope(validationContainer);
             taglib_android::ScopedCompressionBudget compressionScope(validationCompression);
-            validationFile = createParser(validationStream.get(), &validatedFormat);
+            validationFile = createParser(
+                    validationStream.get(), &validatedFormat, matroskaReadStyle_);
             if (validationFile != nullptr && validationFile->isOpen() && validationFile->isValid()) {
                 validatedAudioProperties = validationFile->audioProperties();
             }

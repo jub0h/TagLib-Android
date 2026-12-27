@@ -53,7 +53,8 @@ public:
             taglib_android::ContainerBudgetState containerBudget,
             taglib_android::CompressionBudgetState compressionBudget,
             taglib_android::ScanBudgetLimits scanLimits,
-            size_t maxSingleReadBytes
+            size_t maxSingleReadBytes,
+            jint matroskaReadStyle
     );
 
     ~NativeSession();
@@ -129,6 +130,8 @@ public:
     bool wavPackAudioProperties(NativeWavPackAudioPropertiesRecord *result);
 
     bool shortenAudioProperties(NativeShortenAudioPropertiesRecord *result);
+
+    bool matroskaAudioProperties(NativeMatroskaAudioPropertiesRecord *result);
 
     bool modAudioProperties(NativeModAudioPropertiesRecord *result);
 
@@ -263,7 +266,10 @@ public:
 
     void removeUnsupportedProperties(const TagLib::StringList &keys);
 
-    void saveAndVerify(jint requestedId3v2Version = 0);
+    void saveAndVerify(
+            jint requestedId3v2Version = 0,
+            jint requestedMatroskaWriteStyle = 0
+    );
     jint publishLocal(int directoryDescriptor, const std::string &destinationName,
                       const std::string &temporaryName,
                       const std::shared_ptr<std::mutex> &resourceMutex);
@@ -438,6 +444,7 @@ private:
     taglib_android::CompressionBudgetState compressionBudget_;
     taglib_android::ScanBudgetLimits scanLimits_;
     size_t maxSingleReadBytes_;
+    jint matroskaReadStyle_;
     bool saved_;
     uint64_t streamBytesReadBase_;
     uint64_t streamReadCallsBase_;

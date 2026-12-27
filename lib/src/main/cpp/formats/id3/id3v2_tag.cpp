@@ -58,6 +58,7 @@ TagLib::ID3v2::Tag *NativeSession::id3v2TagIfPresent() const {
         case Format::IT:
         case Format::S3M:
         case Format::XM:
+        case Format::MATROSKA:
             return nullptr;
     }
     return nullptr;

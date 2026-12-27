@@ -75,6 +75,8 @@
 #include "shorten/shortenfile.h"
 #include "trueaudio/trueaudiofile.h"
 #include "wavpack/wavpackfile.h"
+#include "matroska/matroskafile.h"
+#include "matroska/matroskaproperties.h"
 
 #include "common/checked_fd_io_stream.h"
 #include "common/taglib_android_compression_budget.h"
