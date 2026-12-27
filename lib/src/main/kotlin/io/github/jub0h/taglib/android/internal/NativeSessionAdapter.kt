@@ -34,6 +34,7 @@ import io.github.jub0h.taglib.android.ShortenAudioProperties
 import io.github.jub0h.taglib.android.MatroskaAudioProperties
 import io.github.jub0h.taglib.android.MatroskaReadStyle
 import io.github.jub0h.taglib.android.MatroskaWriteStyle
+import io.github.jub0h.taglib.android.MatroskaSimpleTag
 import io.github.jub0h.taglib.android.ModAudioProperties
 import io.github.jub0h.taglib.android.ItAudioProperties
 import io.github.jub0h.taglib.android.S3mAudioProperties
@@ -262,6 +263,59 @@ internal object NativeSessionAdapter {
                 bitsPerSample = native.bitsPerSample.takeIf { it > 0 }
             )
         }
+    }
+
+    fun matroskaSimpleTags(handle: Long, limits: ResourceLimits): List<MatroskaSimpleTag> = translate {
+        val tags = NativeBridge.nativeGetMatroskaSimpleTags(handle).map(::fromNativeMatroskaSimpleTag)
+        validateMatroskaSimpleTagSnapshot(tags, limits)
+        Collections.unmodifiableList(tags)
+    }
+
+    fun addMatroskaSimpleTag(
+        handle: Long,
+        tag: MatroskaSimpleTag,
+        limits: ResourceLimits
+    ): Boolean {
+        validateMatroskaSimpleTagInput(tag, limits)
+        if (AudioCapability.MATROSKA_SIMPLE_TAGS_WRITE !in formatInfo(handle).capabilities) {
+            return false
+        }
+        return translate {
+            NativeBridge.nativeAddMatroskaSimpleTag(handle, toNativeMatroskaSimpleTag(tag))
+        }
+    }
+
+    fun replaceMatroskaSimpleTag(
+        handle: Long,
+        index: Int,
+        tag: MatroskaSimpleTag,
+        limits: ResourceLimits
+    ): Boolean {
+        require(index >= 0) { "Matroska SimpleTag index must not be negative." }
+        validateMatroskaSimpleTagInput(tag, limits)
+        if (AudioCapability.MATROSKA_SIMPLE_TAGS_WRITE !in formatInfo(handle).capabilities) {
+            return false
+        }
+        return translate {
+            NativeBridge.nativeReplaceMatroskaSimpleTag(
+                handle, index, toNativeMatroskaSimpleTag(tag)
+            )
+        }
+    }
+
+    fun removeMatroskaSimpleTag(handle: Long, index: Int): Boolean {
+        require(index >= 0) { "Matroska SimpleTag index must not be negative." }
+        if (AudioCapability.MATROSKA_SIMPLE_TAGS_WRITE !in formatInfo(handle).capabilities) {
+            return false
+        }
+        return translate { NativeBridge.nativeRemoveMatroskaSimpleTag(handle, index) }
+    }
+
+    fun removeAllMatroskaSimpleTags(handle: Long): Boolean {
+        if (AudioCapability.MATROSKA_SIMPLE_TAGS_WRITE !in formatInfo(handle).capabilities) {
+            return false
+        }
+        return translate { NativeBridge.nativeRemoveAllMatroskaSimpleTags(handle) }
     }
 
     fun shortenAudioProperties(handle: Long): ShortenAudioProperties? = translate {
@@ -1413,6 +1467,134 @@ internal object NativeSessionAdapter {
             "APE item snapshots exceed maxMetadataBytes."
         }
     }
+
+    private fun validateMatroskaSimpleTagInput(
+        tag: MatroskaSimpleTag,
+        limits: ResourceLimits
+    ) {
+        require(tag.name.isNotEmpty() && '\u0000' !in tag.name) {
+            "Matroska SimpleTag name must be non-empty and must not contain NUL."
+        }
+        require(tag.targetTypeValue in setOf(0, 10, 20, 30, 40, 50, 60, 70)) {
+            "Matroska SimpleTag target type is not supported by TagLib 2.3.2."
+        }
+        val binary = tag.copyBinaryValue()
+        require((tag.value == null) != (binary == null)) {
+            "Exactly one of text value or binaryValue must be provided."
+        }
+        var metadataBytes = 0L
+        var textFields = 0L
+        fun addText(value: String, field: String) {
+            require('\u0000' !in value) { "Matroska SimpleTag $field must not contain NUL." }
+            val size = value.toByteArray(Charsets.UTF_8).size.toLong()
+            require(size <= limits.maxTextFieldBytes.toLong()) {
+                "Matroska SimpleTag $field exceeds maxTextFieldBytes."
+            }
+            require(size <= limits.maxMetadataBytes - metadataBytes) {
+                "Matroska SimpleTag exceeds maxMetadataBytes."
+            }
+            metadataBytes += size
+            textFields++
+        }
+        addText(tag.name, "name")
+        addText(tag.language, "language")
+        if (tag.value != null) {
+            addText(tag.value, "value")
+        } else {
+            val size = binary!!.size.toLong()
+            require(size <= limits.maxMetadataBytes - metadataBytes) {
+                "Matroska SimpleTag binary value exceeds maxMetadataBytes."
+            }
+            metadataBytes += size
+        }
+        require(textFields <= limits.maxTextFields.toLong()) {
+            "Matroska SimpleTag text fields exceed maxTextFields."
+        }
+    }
+
+    private fun validateMatroskaSimpleTagSnapshot(
+        tags: List<MatroskaSimpleTag>,
+        limits: ResourceLimits
+    ) {
+        require(tags.size <= limits.containerLimits.maxContainerItemsPerLevel
+            && tags.size <= limits.containerLimits.maxTotalContainerItems) {
+            "Matroska SimpleTag snapshot exceeds the configured item limits."
+        }
+        if (tags.isNotEmpty()) {
+            require(limits.containerLimits.maxContainerDepth >= 1) {
+                "Matroska SimpleTag snapshot exceeds maxContainerDepth."
+            }
+        }
+        var metadataBytes = 0L
+        var textFields = 0L
+        tags.forEach { tag ->
+            require(tag.name.toByteArray(Charsets.UTF_8).size <= limits.maxTextFieldBytes) {
+                "Matroska SimpleTag name exceeds maxTextFieldBytes."
+            }
+            require(tag.language.toByteArray(Charsets.UTF_8).size <= limits.maxTextFieldBytes) {
+                "Matroska SimpleTag language exceeds maxTextFieldBytes."
+            }
+            val nameSize = tag.name.toByteArray(Charsets.UTF_8).size.toLong()
+            val languageSize = tag.language.toByteArray(Charsets.UTF_8).size.toLong()
+            require(nameSize <= limits.maxMetadataBytes - metadataBytes) {
+                "Matroska SimpleTag snapshot exceeds maxMetadataBytes."
+            }
+            metadataBytes += nameSize
+            require(languageSize <= limits.maxMetadataBytes - metadataBytes) {
+                "Matroska SimpleTag snapshot exceeds maxMetadataBytes."
+            }
+            metadataBytes += languageSize
+            textFields += 2L
+            val binary = tag.copyBinaryValue()
+            if (tag.value != null) {
+                val valueSize = tag.value.toByteArray(Charsets.UTF_8).size.toLong()
+                require(valueSize <= limits.maxTextFieldBytes.toLong()
+                    && valueSize <= limits.maxMetadataBytes - metadataBytes) {
+                    "Matroska SimpleTag value exceeds configured metadata limits."
+                }
+                metadataBytes += valueSize
+                textFields++
+            } else {
+                val binarySize = binary?.size?.toLong() ?: 0L
+                require(binarySize <= limits.maxMetadataBytes - metadataBytes) {
+                    "Matroska SimpleTag binary value exceeds maxMetadataBytes."
+                }
+                metadataBytes += binarySize
+            }
+        }
+        require(textFields <= limits.maxTextFields.toLong()) {
+            "Matroska SimpleTag snapshot exceeds maxTextFields."
+        }
+    }
+
+    private fun toNativeMatroskaSimpleTag(tag: MatroskaSimpleTag): NativeMatroskaSimpleTag =
+        NativeMatroskaSimpleTag(
+            name = tag.name,
+            value = tag.value,
+            binaryValue = tag.copyBinaryValue(),
+            targetTypeValue = tag.targetTypeValue,
+            language = tag.language,
+            defaultLanguage = tag.defaultLanguage,
+            trackUid = tag.trackUid,
+            editionUid = tag.editionUid,
+            chapterUid = tag.chapterUid,
+            attachmentUid = tag.attachmentUid
+        )
+
+    private fun fromNativeMatroskaSimpleTag(
+        native: NativeMatroskaSimpleTag
+    ): MatroskaSimpleTag = MatroskaSimpleTag(
+        name = native.name,
+        value = native.value,
+        binaryValue = native.binaryValue,
+        targetTypeValue = native.targetTypeValue,
+        language = native.language,
+        defaultLanguage = native.defaultLanguage,
+        trackUid = native.trackUid,
+        editionUid = native.editionUid,
+        chapterUid = native.chapterUid,
+        attachmentUid = native.attachmentUid
+    )
 
     private fun toNativeApeItem(item: ApeItem): NativeApeItem {
         val textValues: Array<String>

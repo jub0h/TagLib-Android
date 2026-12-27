@@ -1,5 +1,7 @@
 #include "native_bridge_internal.h"
 
+#include "matroska/matroskatag.h"
+
 namespace taglib_android::internal {
 
 TagLib::AudioProperties *NativeSession::audioProperties(const char *operation) {
@@ -18,7 +20,10 @@ TagLib::StringList NativeSession::complexPropertyKeys(const char *operation) {
     taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
     taglib_android::ScopedContainerBudget containerScope(containerBudget_);
     verifyBudgetState(operation);
-    const TagLib::StringList keys = file_->complexPropertyKeys();
+    TagLib::StringList keys;
+    if (format_ != Format::MATROSKA) {
+        keys = file_->complexPropertyKeys();
+    }
     verifyStream(operation);
     TagLib::StringList filteredKeys;
     const TagLib::MP4::ItemMap *mp4Items = nullptr;
@@ -145,6 +150,10 @@ std::vector<NativeArtworkRecord> NativeSession::artworkSnapshot(
         int dataIndex
 ) {
     ensureOpen(operation);
+    if (format_ == Format::MATROSKA) {
+        throw NativeFailure(kUnsupportedFormat, operation,
+                "Matroska pictures are stored as attachments and are not exposed by the artwork adapter; attachment support is deferred to phase 4.16.4.");
+    }
     taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
     taglib_android::ScopedContainerBudget containerScope(containerBudget_);
     verifyBudgetState(operation);

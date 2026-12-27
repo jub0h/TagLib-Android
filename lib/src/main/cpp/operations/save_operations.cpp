@@ -33,12 +33,13 @@ void NativeSession::saveAndVerify(
             throw NativeFailure(kReadOnly, "save",
                     "Saving requires a Context-backed writable Working Copy.");
         }
-        // No Matroska mutation API is enabled in phase 4.16.1. Calling
-        // Matroska::File::save() would eagerly materialize all deferred
-        // attachments, so retain the byte-identical Working Copy instead.
-        verifyStream("save");
-        saved_ = true;
-        return;
+        if (!matroskaTagsModified_) {
+            // Keep unchanged Matroska Working Copies byte-identical. The
+            // upstream serializer is entered only after a guarded Tags write.
+            verifyStream("save");
+            saved_ = true;
+            return;
+        }
     }
     ensureWritable("save");
     if (requestedId3v2Version != 0
@@ -51,9 +52,13 @@ void NativeSession::saveAndVerify(
     try {
         saved_ = false;
         verifyBudgetState("save");
+        if (format_ == Format::MATROSKA) {
+            (void) matroskaSimpleTags();
+        }
         (void) tagSnapshot();
         if (format_ != Format::MOD && format_ != Format::IT
-                && format_ != Format::S3M && format_ != Format::XM) {
+                && format_ != Format::S3M && format_ != Format::XM
+                && format_ != Format::MATROSKA) {
             (void) artworkSnapshot("save");
         }
 
@@ -208,7 +213,22 @@ void NativeSession::saveAndVerify(
                 // tag so undeclared trailing bytes are not discarded.
                 saveAccepted = true;
             } else if (requestedId3v2Version == 0) {
-                saveAccepted = file_->save();
+                if (format_ == Format::MATROSKA) {
+                    auto *matroskaFile = dynamic_cast<TagLib::Matroska::File *>(file_.get());
+                    if (matroskaFile == nullptr) {
+                        throw NativeFailure(kInvalidFile, "save",
+                                "The Matroska parser is unavailable during serialization.");
+                    }
+                    if (requestedMatroskaWriteStyle == 0) {
+                        saveAccepted = matroskaFile->save();
+                    } else {
+                        const auto style = static_cast<TagLib::Matroska::WriteStyle>(
+                                requestedMatroskaWriteStyle - 1);
+                        saveAccepted = matroskaFile->save(style);
+                    }
+                } else {
+                    saveAccepted = file_->save();
+                }
             } else {
                 const TagLib::ID3v2::Version version = requestedId3v2Version == 3
                         ? TagLib::ID3v2::v3 : TagLib::ID3v2::v4;
@@ -416,6 +436,7 @@ void NativeSession::saveAndVerify(
         stream_ = std::move(validationStream);
         file_ = std::move(validationFile);
         saved_ = true;
+        matroskaTagsModified_ = false;
         dsfId3v2TagCreated_ = false;
         if (format_ == Format::DSF) {
             auto *savedDsfFile = dynamic_cast<TagLib::DSF::File *>(file_.get());

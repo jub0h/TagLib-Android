@@ -42,6 +42,8 @@ NativeSession::NativeSession(
           scanLimits_(scanLimits),
           maxSingleReadBytes_(maxSingleReadBytes),
           matroskaReadStyle_(matroskaReadStyle),
+          matroskaTagMutationSafe_(false),
+          matroskaTagsModified_(false),
           saved_(false),
           streamBytesReadBase_(0U),
           streamReadCallsBase_(0U),
@@ -54,6 +56,28 @@ NativeSession::NativeSession(
           mp4TagStripPending_(false),
           closed_(false) {
     sourcePresentTagTypes_ = detectPresentTagTypes();
+    if (format_ == Format::MATROSKA) {
+        auto *matroskaFile = dynamic_cast<TagLib::Matroska::File *>(file_.get());
+        const bool sourceHadTags = matroskaFile != nullptr && matroskaFile->tag(false) != nullptr;
+        // File::complexPropertyKeys() does not load deferred attachment bytes,
+        // but its base implementation lazily creates the common Tag object.
+        // Check source tag presence first, then use it only for attachment/
+        // chapter detection on an otherwise tag-free source.
+        const bool hasOtherComplexElements = matroskaFile != nullptr
+                && !matroskaFile->complexPropertyKeys().isEmpty();
+        // TagLib's FAST Matroska reader scans at most the first 512 KiB of the
+        // Segment. A Tags/Attachments/Chapters element beyond that boundary
+        // would be invisible to the eligibility probe, so large FAST sessions
+        // must not enter the serializer. AVERAGE and ACCURATE scan the Segment.
+        constexpr uint64_t kMatroskaFastScanLimitBytes = 512ULL * 1024ULL;
+        const bool fastScanMayBeIncomplete = matroskaFile != nullptr
+                && matroskaReadStyle_ == 0
+                && static_cast<uint64_t>(matroskaFile->length())
+                        > kMatroskaFastScanLimitBytes;
+        matroskaTagMutationSafe_ = matroskaFile != nullptr
+                && !sourceHadTags && !hasOtherComplexElements
+                && !fastScanMayBeIncomplete;
+    }
     if (format_ == Format::DSF) {
         auto *dsfFile = dynamic_cast<TagLib::DSF::File *>(file_.get());
         dsfHasPersistedId3v2Frames_ = dsfFile != nullptr && dsfFile->tag() != nullptr
@@ -206,8 +230,12 @@ uint64_t NativeSession::ioSeekCalls() const {
 
 
 bool NativeSession::hasWritableTagSession() const {
+    if (format_ == Format::MATROSKA) {
+        return matroskaTagMutationSafe_
+                && file_ != nullptr && stream_ != nullptr
+                && !file_->readOnly() && !stream_->readOnly();
+    }
     return format_ != Format::SHORTEN
-            && format_ != Format::MATROSKA
             && file_ != nullptr
             && stream_ != nullptr
             && file_->tag() != nullptr
@@ -231,13 +259,17 @@ void NativeSession::ensureWritable(const char *operation, bool invalidateAtomSna
     ensureOpen(operation);
     if (format_ == Format::MATROSKA) {
         const std::string operationName(operation == nullptr ? "" : operation);
-        if (operationName != "publish" && operationName != "publishContentUri") {
-            throw NativeFailure(kReadOnly, operation,
-                    "Matroska metadata mutation is not enabled in this phase.");
-        }
+        const bool publishing = operationName == "publish"
+                || operationName == "publishContentUri";
         if (file_->readOnly() || stream_->readOnly()) {
             throw NativeFailure(kReadOnly, operation,
-                    "Publishing requires a Context-backed writable Working Copy.");
+                    publishing
+                            ? "Publishing requires a Context-backed writable Working Copy."
+                            : "Matroska metadata mutation requires a Context-backed writable Working Copy.");
+        }
+        if (!publishing && !matroskaTagMutationSafe_) {
+            throw NativeFailure(kReadOnly, operation,
+                    "Matroska metadata mutation is disabled because the source already contains a Tags block, attachments, chapters, or other complex elements that TagLib 2.3.2 cannot preserve through its public SimpleTag model.");
         }
         return;
     }
@@ -273,12 +305,7 @@ void NativeSession::ensureWritable(const char *operation, bool invalidateAtomSna
 
 
 
-void NativeSession::ensureCommonTagRead(const char *operation) const {
-    if (format_ == Format::MATROSKA) {
-        throw NativeFailure(kUnsupportedFormat, operation,
-                "Matroska tag operations are not enabled in this phase.");
-    }
-}
+void NativeSession::ensureCommonTagRead(const char *) const {}
 
 
 void NativeSession::validateTrackerNameMutation(

@@ -251,6 +251,7 @@ TagLib::PropertyMap NativeSession::applyProperties(
     TagLib::PropertyMap effective = properties;
     preserveDerivedTrackerName(effective);
     saved_ = false;
+    if (format_ == Format::MATROSKA) matroskaTagsModified_ = true;
     try {
         TagLib::PropertyMap unhandled = file_->setProperties(effective);
         verifyStream(operation);
@@ -288,6 +289,7 @@ void NativeSession::removeUnsupportedProperties(const TagLib::StringList &keys) 
     }
 
     saved_ = false;
+    if (format_ == Format::MATROSKA) matroskaTagsModified_ = true;
     try {
         file_->removeUnsupportedProperties(keys);
         const TagLib::PropertyMap updated = file_->properties();

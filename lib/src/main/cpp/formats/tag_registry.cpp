@@ -23,7 +23,9 @@ FormatDescription NativeSession::formatDescription() const {
 
 std::vector<std::string> NativeSession::formatCapabilities() const {
     if (format_ == Format::MATROSKA) {
-        return {"MATROSKA_AUDIO_PROPERTIES_READ"};
+        return {"COMMON_TAG_READ", "COMMON_TAG_WRITE", "MULTI_VALUE_PROPERTIES",
+                "MATROSKA_AUDIO_PROPERTIES_READ", "MATROSKA_SIMPLE_TAGS_READ",
+                "MATROSKA_SIMPLE_TAGS_WRITE"};
     }
     std::vector<std::string> result;
     switch (format_) {
@@ -186,7 +188,15 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
 
 std::vector<std::string> NativeSession::sessionCapabilities() const {
     if (format_ == Format::MATROSKA) {
-        return {"MATROSKA_AUDIO_PROPERTIES_READ"};
+        std::vector<std::string> result = {
+                "COMMON_TAG_READ", "MULTI_VALUE_PROPERTIES",
+                "MATROSKA_AUDIO_PROPERTIES_READ", "MATROSKA_SIMPLE_TAGS_READ"
+        };
+        if (hasWritableTagSession()) {
+            result.emplace_back("COMMON_TAG_WRITE");
+            result.emplace_back("MATROSKA_SIMPLE_TAGS_WRITE");
+        }
+        return result;
     }
     // These operations are available in an open session. The Kotlin model
     // intersects this set with formatCapabilities() before exposing them.

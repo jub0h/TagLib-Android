@@ -133,6 +133,19 @@ public:
 
     bool matroskaAudioProperties(NativeMatroskaAudioPropertiesRecord *result);
 
+    std::vector<NativeMatroskaSimpleTagRecord> matroskaSimpleTags();
+
+    bool addMatroskaSimpleTag(const NativeMatroskaSimpleTagRecord &tag);
+
+    bool replaceMatroskaSimpleTag(
+            unsigned int index,
+            const NativeMatroskaSimpleTagRecord &tag
+    );
+
+    bool removeMatroskaSimpleTag(unsigned int index);
+
+    bool removeAllMatroskaSimpleTags();
+
     bool modAudioProperties(NativeModAudioPropertiesRecord *result);
 
     bool itAudioProperties(NativeItAudioPropertiesRecord *result);
@@ -445,6 +458,8 @@ private:
     taglib_android::ScanBudgetLimits scanLimits_;
     size_t maxSingleReadBytes_;
     jint matroskaReadStyle_;
+    bool matroskaTagMutationSafe_;
+    bool matroskaTagsModified_;
     bool saved_;
     uint64_t streamBytesReadBase_;
     uint64_t streamReadCallsBase_;

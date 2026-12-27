@@ -219,6 +219,20 @@ struct NativeShortenAudioPropertiesRecord {
     jlong sampleFrames = -1;
 };
 
+struct NativeMatroskaSimpleTagRecord {
+    std::string name;
+    std::string value;
+    std::vector<uint8_t> binaryValue;
+    bool isBinary = false;
+    jint targetTypeValue = 0;
+    std::string language;
+    bool defaultLanguage = true;
+    uint64_t trackUid = 0U;
+    uint64_t editionUid = 0U;
+    uint64_t chapterUid = 0U;
+    uint64_t attachmentUid = 0U;
+};
+
 struct NativeMatroskaAudioPropertiesRecord {
     std::string docType;
     jint docTypeVersion = 0;

@@ -215,6 +215,23 @@ final class NativeBridge {
     static native NativeMatroskaAudioProperties nativeGetMatroskaAudioProperties(long handle)
             throws NativeTagLibException;
 
+    static native NativeMatroskaSimpleTag[] nativeGetMatroskaSimpleTags(long handle)
+            throws NativeTagLibException;
+
+    static native boolean nativeAddMatroskaSimpleTag(
+            long handle, NativeMatroskaSimpleTag tag
+    ) throws NativeTagLibException;
+
+    static native boolean nativeReplaceMatroskaSimpleTag(
+            long handle, int index, NativeMatroskaSimpleTag tag
+    ) throws NativeTagLibException;
+
+    static native boolean nativeRemoveMatroskaSimpleTag(long handle, int index)
+            throws NativeTagLibException;
+
+    static native boolean nativeRemoveAllMatroskaSimpleTags(long handle)
+            throws NativeTagLibException;
+
     static native NativeModAudioProperties nativeGetModAudioProperties(long handle)
             throws NativeTagLibException;
 

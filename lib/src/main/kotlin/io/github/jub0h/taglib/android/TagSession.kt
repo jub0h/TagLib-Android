@@ -437,6 +437,43 @@ class TagSession internal constructor(
     val matroskaAudioProperties: MatroskaAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::matroskaAudioProperties)
 
+
+    /**
+     * Returns a detached flat snapshot of the direct-child Matroska SimpleTags
+     * detected by the session's [MatroskaReadStyle]. A FAST scan of a large
+     * file may not reach a Tags element located beyond TagLib's 512 KiB scan
+     * window; use AVERAGE or ACCURATE when a complete Segment scan is required.
+     */
+    @Throws(TagLibException::class)
+    fun matroskaSimpleTags(): List<MatroskaSimpleTag> = withNativeSession { handle ->
+        NativeSessionAdapter.matroskaSimpleTags(handle, resourceLimits)
+    }
+
+    /** Adds a Matroska SimpleTag when the source can be safely rewritten; otherwise returns false. */
+    @Throws(TagLibException::class)
+    fun addMatroskaSimpleTag(tag: MatroskaSimpleTag): Boolean = withNativeSession { handle ->
+        NativeSessionAdapter.addMatroskaSimpleTag(handle, tag, resourceLimits)
+    }
+
+    /** Replaces the SimpleTag at [index] when the source can be safely rewritten. */
+    @Throws(TagLibException::class)
+    fun replaceMatroskaSimpleTag(index: Int, tag: MatroskaSimpleTag): Boolean =
+        withNativeSession { handle ->
+            NativeSessionAdapter.replaceMatroskaSimpleTag(handle, index, tag, resourceLimits)
+        }
+
+    /** Removes the SimpleTag at [index]; returns false when unsupported or absent. */
+    @Throws(TagLibException::class)
+    fun removeMatroskaSimpleTag(index: Int): Boolean = withNativeSession { handle ->
+        NativeSessionAdapter.removeMatroskaSimpleTag(handle, index)
+    }
+
+    /** Removes all direct-child SimpleTags; returns false when unsupported or already empty. */
+    @Throws(TagLibException::class)
+    fun removeAllMatroskaSimpleTags(): Boolean = withNativeSession { handle ->
+        NativeSessionAdapter.removeAllMatroskaSimpleTags(handle)
+    }
+
     /** Returns Shorten-specific technical properties, or null for other formats or an unavailable properties object. */
     @get:Throws(TagLibException::class)
     val shortenAudioProperties: ShortenAudioProperties?
@@ -1447,11 +1484,12 @@ class TagSession internal constructor(
     /**
      * Saves a Matroska Working Copy using the selected TagLib write style.
      *
-     * In phase 4.16.1 no Matroska mutation APIs are enabled, so this operation
-     * validates the writable session and leaves the unchanged copy byte-identical.
-     * The style is validated but does not alter or serialize the file in this phase;
-     * it will govern serialization once Matroska write operations are introduced.
-     * Other formats reject this overload.
+     * When a guarded SimpleTag or common-property mutation is pending, the
+     * selected style is passed to TagLib's Matroska serializer. Mutations are
+     * enabled only for writable sources with no pre-existing Tags block or
+     * reported complex elements and with a complete Segment scan. Unchanged
+     * copies retain the byte-identical save checkpoint. Other formats reject
+     * this overload.
      */
     @Throws(TagLibException::class)
     fun save(style: MatroskaWriteStyle) {

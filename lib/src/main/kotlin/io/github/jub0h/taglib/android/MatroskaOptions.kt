@@ -3,10 +3,12 @@ package io.github.jub0h.taglib.android
 /**
  * Controls how much of a Matroska file TagLib scans when opening a session.
  *
- * FAST scans a bounded initial portion, AVERAGE scans the Segment for general
- * audio properties, and ACCURATE additionally validates SeekHead and Cues
- * positions. [OpenOptions] defaults to FAST to bound initial Matroska scanning;
- * callers can opt into a more exhaustive style when appropriate.
+ * FAST scans at most the first 512 KiB of the Segment, AVERAGE scans the full
+ * Segment, and ACCURATE additionally validates SeekHead and Cues positions.
+ * [OpenOptions] defaults to FAST to bound initial scanning. Matroska metadata
+ * mutations are disabled for FAST sessions whose source exceeds that scan
+ * window, because unseen Tags, Attachments, or Chapters cannot be ruled out.
+ * Choose AVERAGE or ACCURATE when a large file may need metadata mutation.
  */
 enum class MatroskaReadStyle {
     FAST,
@@ -19,10 +21,10 @@ enum class MatroskaReadStyle {
  *
  * These values preserve the order of TagLib 2.3.2 WriteStyle. The native
  * bridge reserves zero for a save call without an explicit style and maps
- * these values to the corresponding upstream entries. In phase 4.16.1 no
- * Matroska metadata mutation is enabled, so saving a Matroska Working Copy is
- * a byte-preserving no-op and does not invoke TagLib's serializer. The style
- * becomes effective when the later Matroska write operations are introduced.
+ * these values to the corresponding upstream entries. TagLib's serializer is
+ * invoked only when the source was scanned completely and had no pre-existing
+ * Tags block, attachments, chapters, or other reported complex elements, so
+ * deferred attachment payloads and unmodelled tag children are not discarded.
  */
 enum class MatroskaWriteStyle {
     COMPACT,

@@ -74,9 +74,9 @@ data class ArtworkFormatDetails(
                 "No verified format-specific artwork adapter is enabled."
             )
             AudioFormat.SHORTEN, AudioFormat.DSDIFF, AudioFormat.MOD, AudioFormat.IT, AudioFormat.S3M,
-            AudioFormat.XM -> ArtworkFormatDetails(
+            AudioFormat.XM, AudioFormat.MATROSKA -> ArtworkFormatDetails(
                 ArtworkStorageFormat.UNSUPPORTED, "", false, false, false, false,
-                false, false, null, false, "The active parser does not expose a verified artwork adapter."
+                false, false, null, false, if (format == AudioFormat.MATROSKA) "Matroska pictures are stored as attachments; the bounded attachment adapter is deferred to phase 4.16.4." else "The active parser does not expose a verified artwork adapter."
             )
         }
     }
