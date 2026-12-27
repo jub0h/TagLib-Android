@@ -1,5 +1,11 @@
 #include "native_bridge_internal.h"
 
+#include "it/itfile.h"
+#include "mod/modfile.h"
+#include "mod/modtag.h"
+#include "s3m/s3mfile.h"
+#include "xm/xmfile.h"
+
 namespace taglib_android::internal {
 namespace {
 
@@ -89,7 +95,7 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         case Format::IT:
         case Format::S3M:
         case Format::XM:
-            // Tracker metadata capabilities are added in their dedicated phases.
+            result.emplace_back("COMMON_TAG_READ");
             break;
     }
 
@@ -147,14 +153,15 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
                 result.emplace_back("EMBEDDED_PICTURES_REMOVE");
             }
             break;
-        case Format::SHORTEN:
-            // TagLib's Shorten tag is a read-only stub without picture support.
-            break;
         case Format::MOD:
         case Format::IT:
         case Format::S3M:
         case Format::XM:
-            // Parser admission does not enable generic tag writes.
+            // TagLib's concrete tracker save() implementations write common header fields.
+            result.emplace_back("COMMON_TAG_WRITE");
+            break;
+        case Format::SHORTEN:
+            // TagLib's Shorten tag is a read-only stub without picture support.
             break;
     }
     return result;
@@ -165,8 +172,10 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
     // These operations are available in an open session. The Kotlin model
     // intersects this set with formatCapabilities() before exposing them.
     std::vector<std::string> result;
-    if (format_ != Format::MOD && format_ != Format::IT
-            && format_ != Format::S3M && format_ != Format::XM) {
+    if (format_ == Format::MOD || format_ == Format::IT
+            || format_ == Format::S3M || format_ == Format::XM) {
+        result.emplace_back("COMMON_TAG_READ");
+    } else {
         result = {
                 "COMMON_TAG_READ",
                 "MULTI_VALUE_PROPERTIES",
@@ -316,7 +325,7 @@ std::vector<std::string> NativeSession::availableTagTypes() const {
         case Format::MOD:
         case Format::IT:
         case Format::S3M:
-        case Format::XM: return {};
+        case Format::XM: return {"TRACKER_METADATA"};
     }
     return {};
 }
@@ -451,11 +460,26 @@ TagLib::Tag *NativeSession::tagForType(
             }
             break;
         }
-        case Format::MOD:
-        case Format::IT:
-        case Format::S3M:
-        case Format::XM:
+        case Format::MOD: {
+            auto *file = dynamic_cast<TagLib::Mod::File *>(file_.get());
+            if (file != nullptr && typeName == "TRACKER_METADATA" && !create) return file->tag();
             break;
+        }
+        case Format::IT: {
+            auto *file = dynamic_cast<TagLib::IT::File *>(file_.get());
+            if (file != nullptr && typeName == "TRACKER_METADATA" && !create) return file->tag();
+            break;
+        }
+        case Format::S3M: {
+            auto *file = dynamic_cast<TagLib::S3M::File *>(file_.get());
+            if (file != nullptr && typeName == "TRACKER_METADATA" && !create) return file->tag();
+            break;
+        }
+        case Format::XM: {
+            auto *file = dynamic_cast<TagLib::XM::File *>(file_.get());
+            if (file != nullptr && typeName == "TRACKER_METADATA" && !create) return file->tag();
+            break;
+        }
         case Format::SHORTEN: {
             auto *file = dynamic_cast<TagLib::Shorten::File *>(file_.get());
             if (file != nullptr && typeName == "SHORTEN_TAG" && !create) {
@@ -505,6 +529,10 @@ void NativeSession::createTag(const std::string &typeName) {
     if (std::find(available.begin(), available.end(), typeName) == available.end()) {
         throw NativeFailure(kInvalidArgument, "createTag",
                 "The requested tag family is not available for the detected format.");
+    }
+    if (typeName == "TRACKER_METADATA") {
+        throw NativeFailure(kInvalidArgument, "createTag",
+                "Tracker metadata is intrinsic to the module header and cannot be created as a separate tag family.");
     }
     if ((format_ == Format::OGG_OPUS || format_ == Format::OGG_VORBIS
             || format_ == Format::OGG_SPEEX) && file_->tag() == nullptr) {
@@ -751,6 +779,23 @@ std::vector<std::string> NativeSession::detectPresentTagTypes() {
     } else if (format_ == Format::OGG_SPEEX) {
         if (file_->tag() != nullptr && !file_->tag()->isEmpty()) {
             result.emplace_back("XIPH_COMMENT");
+        }
+    } else if (format_ == Format::MOD || format_ == Format::IT
+            || format_ == Format::S3M || format_ == Format::XM) {
+        auto *tag = dynamic_cast<TagLib::Mod::Tag *>(file_->tag());
+        if (tag != nullptr) {
+            bool hasCommentLine = false;
+            for (const TagLib::String &line : tag->comment().split("\n")) {
+                if (!line.isEmpty()) {
+                    hasCommentLine = true;
+                    break;
+                }
+            }
+            const bool hasPersistedTrackerName = format_ == Format::XM
+                    && !tag->trackerName().isEmpty();
+            if (!tag->title().isEmpty() || hasCommentLine || hasPersistedTrackerName) {
+                result.emplace_back("TRACKER_METADATA");
+            }
         }
     }
 

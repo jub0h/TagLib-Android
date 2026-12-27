@@ -125,6 +125,9 @@ TagLib::PropertyMap NativeSession::mutateTagProperties(
     taglib_android::ScopedContainerBudget containerScope(containerBudget_);
     verifyBudgetState(operation);
     TagLib::Tag *tag = tagForType(typeName, false, operation);
+    if (typeName == "TRACKER_METADATA") {
+        validateTrackerNameMutation(input, removeKeys, operation);
+    }
     if ((mode == 1 && input.isEmpty()) || (mode == 3 && removeKeys.isEmpty())) {
         return TagLib::PropertyMap();
     }
@@ -180,6 +183,9 @@ TagLib::PropertyMap NativeSession::mutateTagProperties(
         } else if (mode == 3) {
             for (const TagLib::String &key : removeKeys) updated.erase(key);
         }
+    }
+    if (typeName == "TRACKER_METADATA") {
+        preserveDerivedTrackerName(updated);
     }
     validatePropertyMap(updated, operation);
     if (typeName == "ID3V1") {

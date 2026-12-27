@@ -1,5 +1,7 @@
 #include "native_bridge_internal.h"
 
+#include "mod/modtag.h"
+
 namespace taglib_android::internal {
 
 NativeSession::NativeSession(
@@ -203,10 +205,6 @@ uint64_t NativeSession::ioSeekCalls() const {
 
 bool NativeSession::hasWritableTagSession() const {
     return format_ != Format::SHORTEN
-            && format_ != Format::MOD
-            && format_ != Format::IT
-            && format_ != Format::S3M
-            && format_ != Format::XM
             && file_ != nullptr
             && stream_ != nullptr
             && file_->tag() != nullptr
@@ -252,14 +250,6 @@ void NativeSession::ensureWritable(const char *operation, bool invalidateAtomSna
                 "The Shorten format does not support metadata mutation in TagLib 2.3.2."
         );
     }
-    if (format_ == Format::MOD || format_ == Format::IT
-            || format_ == Format::S3M || format_ == Format::XM) {
-        throw NativeFailure(
-                kReadOnly,
-                operation,
-                "Metadata mutation is not exposed for this format in the current API."
-        );
-    }
     if (invalidateAtomSnapshot && format_ == Format::MP4) {
         invalidateMp4AtomSnapshot();
     }
@@ -269,15 +259,61 @@ void NativeSession::ensureWritable(const char *operation, bool invalidateAtomSna
 
 
 void NativeSession::ensureCommonTagRead(const char *operation) const {
-    if (format_ == Format::MOD || format_ == Format::IT
-            || format_ == Format::S3M || format_ == Format::XM) {
-        throw NativeFailure(
-                kUnsupportedFormat,
-                operation,
-                "Metadata reads are not exposed for this format in the current API."
-        );
+    (void) operation;
+}
+
+
+void NativeSession::validateTrackerNameMutation(
+        const TagLib::PropertyMap &properties,
+        const TagLib::StringList &removeKeys,
+        const char *operation
+) const {
+    if (format_ != Format::MOD && format_ != Format::IT && format_ != Format::S3M) {
+        return;
+    }
+
+    auto *tag = dynamic_cast<TagLib::Mod::Tag *>(file_->tag());
+    if (tag == nullptr) {
+        throw NativeFailure(kInvalidFile, operation,
+                "The tracker parser did not expose its common Mod::Tag.");
+    }
+
+    for (const TagLib::String &key : removeKeys) {
+        if (key.upper() == "TRACKERNAME") {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "TRACKERNAME is derived from MOD/IT/S3M format data and cannot be removed.");
+        }
+    }
+    for (auto it = properties.cbegin(); it != properties.cend(); ++it) {
+        if (it->first.upper() != "TRACKERNAME") {
+            continue;
+        }
+        if (it->second.size() != 1U || it->second.front() != tag->trackerName()) {
+            throw NativeFailure(kInvalidArgument, operation,
+                    "TRACKERNAME is derived from MOD/IT/S3M format data and is read-only.");
+        }
     }
 }
+
+
+void NativeSession::preserveDerivedTrackerName(TagLib::PropertyMap &properties) const {
+    if (format_ != Format::MOD && format_ != Format::IT && format_ != Format::S3M) {
+        return;
+    }
+    auto *tag = dynamic_cast<TagLib::Mod::Tag *>(file_->tag());
+    if (tag == nullptr) {
+        return;
+    }
+    const TagLib::String trackerName = tag->trackerName();
+    if (trackerName.isEmpty()) {
+        properties.erase("TRACKERNAME");
+        return;
+    }
+    TagLib::StringList values;
+    values.append(trackerName);
+    properties.replace("TRACKERNAME", values);
+}
+
 
 void NativeSession::invalidateMp4AtomSnapshot() const {
     mp4AtomSnapshotValid_ = false;

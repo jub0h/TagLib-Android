@@ -115,6 +115,11 @@ interface AudioTag {
     /**
      * Gets or replaces the comment convenience property.
      *
+     * Tracker formats use this field as a newline-delimited view of module
+     * instrument/sample names (and, for IT, the message after those names).
+     * Writing or clearing it can therefore replace or erase those names; it is
+     * not an independent free-form comment field for MOD, IT, S3M, or XM.
+     *
      * Assigning null clears this property.
      */
     @get:Throws(TagLibException::class)

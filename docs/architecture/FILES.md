@@ -33,6 +33,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `docs/architecture/PHASE-4.14.4-WAVPACK.md` | Defines WavPack version, bit-depth, lossless/DSD mode and sample-frame snapshots, existing parallel APEv2/ID3v1 operations, and TagLib's save/preservation limitations. |
 | `docs/architecture/PHASE-4.14.5-SHORTEN.md` | Defines Shorten-specific technical-property snapshots, the read-only `Shorten::Tag` stub exposure, empty tag-family semantics, and TagLib 2.3.2 write/save limitations. |
 | `docs/architecture/PHASE-4.15.2-DSDIFF.md` | Defines DSDIFF DIIN/ID3v2 metadata operations, technical properties, bounded root/child chunk inspection and payload reads, save/strip behavior, and the no-generic-chunk-mutation boundary. |
+| `docs/architecture/PHASE-4.15.3-TRACKER-COMMON.md` | Documents the shared tracker tag contract, writable common fields, multiline COMMENT mapping, per-format save behavior, and unsupported metadata/strip/artwork operations. |
 
 ## Root Configuration
 
@@ -67,7 +68,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/consumer-rules.pro` | Preserves JNI bridge methods, native exception metadata, and transport DTO members accessed from C++, including APE/ASF/AIFF/DSF/DSDIFF/MPC/TTA/WavPack/Shorten/MP4, WAV broadcast, and RIFF/DSDIFF chunk DTOs. |
 | `lib/src/main/assets/third_party/taglib-notice.txt` | Packages the TagLib 2.3.2 MPL-1.1 attribution and source-availability notice with the Android library. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLib.kt` | Provides the public entry point for opening local files, filesystem paths, and supported Android URIs with immutable open options; Context-backed File/path and content URI sessions expose their respective publication paths, and MediaStore batch write-permission requests are created without launching UI. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android source descriptor, opaque native handle, optional private working copy, and local or content URI publication target; serializes session operations, executes grouped metadata, artwork, APE item, MP4 item, and chapter mutations with one save and no publication, exposes ID3v1/ID3v2 details and frame operations, typed APE and MP4 items, APE footer and Monkey's Audio file/property details, AIFF/AIFF-C, DSF, DSDIFF, Musepack, TrueAudio, WavPack, and Shorten technical properties, DSDIFF DIIN/ID3v2 families and bounded read-only chunk snapshots/payloads, MP4 cover-art, chapter, bounded atom-inspection, WAV RIFF chunk snapshots and bounded payload reads, live tag-presence, guarded strip operations, and FAST/VERIFIED content publication. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android source descriptor, opaque native handle, optional private working copy, and local or content URI publication target; serializes session operations, executes grouped metadata, artwork, APE item, MP4 item, and chapter mutations with one save and no publication, exposes ID3v1/ID3v2 details and frame operations, typed APE and MP4 items, APE footer and Monkey's Audio file/property details, AIFF/AIFF-C, DSF, DSDIFF, Musepack, TrueAudio, WavPack, and Shorten technical properties, DSDIFF DIIN/ID3v2 families and bounded read-only chunk snapshots/payloads, shared TRACKER_METADATA snapshots and common-property writes for MOD/IT/S3M/XM, MP4 cover-art, chapter, bounded atom-inspection, WAV RIFF chunk snapshots and bounded payload reads, live tag-presence, guarded strip operations, and FAST/VERIFIED content publication. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Defines immutable open options, resource profiles, and the source, read, text, artwork payload/count/aggregate/MIME/description, container, compression, and scan policy groups. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ResourceBudgets.kt` | Defines validated immutable container, compression, and scan budget groups with absolute ceilings. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the public exception hierarchy for source, parser, resource-limit, source-change, permission-recovery, publication-integrity, reason-coded publication, and cleanup failures. |
@@ -80,7 +81,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Artwork.kt` | Defines public embedded-picture metadata, standardized picture categories, detached picture-byte snapshots with owned JNI-byte adoption, and conversion between the common input model and TagLib PICTURE records. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkFormatDetails.kt` | Describes the native artwork storage adapter selected for a format and the picture metadata fields that representation can preserve. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkInput.kt` | Defines validated immutable input metadata and defensively owned non-empty image bytes for artwork mutation, including absolute MIME/description ceilings; it does not perform image decoding. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, granular operation-capability, and tag-family identifiers, together with an immutable format snapshot that separates format support, session availability, and their effective intersection. DSDIFF is appended to the format enum and now advertises its implemented DIIN/ID3v2, technical-property, artwork, and chunk-inspection operations; tracker parser admission still does not imply metadata capabilities. Existing capability identifiers retain their original ordinals; unimplemented operations are never advertised. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, granular operation-capability, and tag-family identifiers, together with an immutable format snapshot that separates format support, session availability, and their effective intersection. DSDIFF is appended to the format enum and advertises its implemented DIIN/ID3v2, technical-property, artwork, and chunk-inspection operations; MOD/IT/S3M/XM advertise the shared tracker metadata family and narrowly supported common read/write operations, without artwork, multivalue, create, or strip capabilities. Existing capability identifiers retain their original ordinals; unimplemented operations are never advertised. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v1TagInfo.kt` | Defines the detected ID3v1 version, raw genre byte, track number, default text encoding, and source/write field-width details. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v1Genres.kt` | Exposes TagLib's canonical ID3v1 genre table and case-sensitive name/index lookups without duplicating the upstream table. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v2TagInfo.kt` | Defines the immutable ID3v2 header, size, padding, and ordered frame-identifier snapshot. |
@@ -101,7 +102,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4Chapter.kt` | Defines the independent Nero/QuickTime chapter selector, detached chapter entry/list models, malformed/absent/present state, and derived duration field. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4Atom.kt` | Defines one immutable MP4 atom hierarchy entry with snapshot-relative path, byte offsets/sizes, container metadata, UUID user type, and private session/snapshot ownership tokens. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4AudioProperties.kt` | Defines the detached MP4 technical-properties snapshot and stable codec enum while retaining the raw codec FourCC. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Defines the common metadata read/write contract, including multi-value properties, explicit unsupported-data removal, and nullable convenience fields. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Defines the common metadata read/write contract, including multi-value properties, explicit unsupported-data removal, nullable convenience fields, and the destructive tracker COMMENT-to-module-name semantics. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteResult.kt` | Defines the immutable result of common metadata mutation, including values TagLib could not apply. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransaction.kt` | Defines the ordered write-transaction DSL for grouping common, family-scoped, unsupported-data, complex-property, artwork, MP4 item/cover-art/chapter, tag-family, and raw ID3v1 genre mutations before one save. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransactionResult.kt` | Defines immutable per-operation and transaction-level outcomes, including partial application, unattempted operations, save failure, and native-session invalidation. |
@@ -174,7 +175,7 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/cpp/operations/shorten_properties_operations.cpp` | Reads validated Shorten version, file-type code, bit depth, and unsigned sample-frame properties from the public `Shorten::Properties` API. |
 | `lib/src/main/cpp/operations/asf_attribute_operations.cpp` | Implements bounded ASF attribute enumeration, exact-name lookup, multivalue replacement/append/removal, verification, and resource-budget enforcement. |
 | `lib/src/main/cpp/transport/native_dtos.h` | Defines detached native APE item, footer, APE-file presence, Monkey's Audio, Musepack, TrueAudio, WavPack and Shorten properties, ASF attribute, AIFF, DSF and DSDIFF audio-properties, DSDIFF and RIFF chunk records, and WAV broadcast presence transported through JNI. |
-| `lib/src/main/cpp/session/native_session.h` | Declares APE item, footer, source-presence, Monkey's Audio, Musepack, TrueAudio, WavPack and Shorten properties, ASF attribute, AIFF, DSF and DSDIFF audio-properties, DSDIFF and RIFF chunk operations, WAV broadcast, and the tracker admission-only common-tag-read guard on the native session. |
+| `lib/src/main/cpp/session/native_session.h` | Declares APE item, footer, source-presence, Monkey's Audio, Musepack, TrueAudio, WavPack and Shorten properties, ASF attribute, AIFF, DSF and DSDIFF audio-properties, DSDIFF and RIFF chunk operations, WAV broadcast, and tracker metadata mutation guards for derived tracker-name values. |
 | `lib/src/main/cpp/jni/ape_items_jni.cpp` | Implements bounded JNI snapshots and mutations for APE items and footer information. |
 | `lib/src/main/cpp/jni/ape_file_jni.cpp` | Transports Monkey's Audio source tag-presence and technical-property snapshots through JNI. |
 | `lib/src/main/cpp/jni/wavpack_properties_jni.cpp` | Transports WavPack-specific technical properties through the detached JNI DTO. |
@@ -236,7 +237,7 @@ The native parser path currently supports parser admission for these concrete Ta
 
 Detection uses the concrete parsers' `isSupported(IOStream*)` checks and constructs the matching parser directly. The admission sequence resets the stream before each detector, checks sticky stream errors after detection, validates `isOpen()` and `isValid()`, and requires a non-null audio-properties object before publishing a session. It does not use `FileRef` as the sole format or validity check.
 
-Matroska is the only roadmap format not admitted by the native parser. Its TagLib 2.3.2 reader can load a complete segment into memory under the default read style, so it still requires dedicated bounded EBML admission. DSDIFF and MOD/IT/S3M/XM are admitted only after bounded signature/structure probes; DSDIFF metadata and read-only chunk inspection are implemented in phase 4.15.2, while tracker metadata remains deferred to phases 4.15.3–4.15.4.
+Matroska is the only roadmap format not admitted by the native parser. Its TagLib 2.3.2 reader can load a complete segment into memory under the default read style, so it still requires dedicated bounded EBML admission. DSDIFF and MOD/IT/S3M/XM are admitted only after bounded signature/structure probes; DSDIFF metadata and read-only chunk inspection are implemented in phase 4.15.2, tracker common metadata is implemented in phase 4.15.3, and format-specific module properties/structures remain in phase 4.15.4.
 
 A native session owns a duplicated descriptor through `CheckedFdIOStream`; TagLib's `File` object borrows that stream and is destroyed first. Opaque handles are resolved through a mutex-protected registry into `shared_ptr` session state. A per-session mutex serializes parser access and close. The registry removes handles before physical destruction, while outstanding operations retain safe shared ownership.
 
@@ -352,7 +353,7 @@ The following areas remain planned or incomplete:
 
 - Adversarial regression coverage for all resource-budget domains (phase 4.4.6); the policy plumbing and internal metrics integration are implemented in phase 4.4.5.
 - Matroska parser admission with bounded EBML segment, element, tag, chapter, and attachment handling (phase 4.16).
-- Tracker metadata and format-specific module structures for MOD, IT, S3M, and XM (phases 4.15.3–4.15.4).
+- Format-specific module properties and pattern/instrument/sample structures for MOD, IT, S3M, and XM (phase 4.15.4); common tracker metadata is implemented in phase 4.15.3.
 - A stable diagnostic API for exposing resource-policy snapshots, if required by the public contract.
 - Automated native regression fixtures for malformed files, source mutation, and every supported format.
 - Fuzzing and sanitizer CI for the complete `CheckedFdIOStream → parser` path.
@@ -572,7 +573,7 @@ TagLib patch and is not claimed by this phase.
 | `lib/src/main/cpp/operations/riff_chunk_operations.cpp` | Validates chunk IDs, order, offsets, effective sizes, padding and payload limits; restores the TagLib stream position after each payload read. |
 | `lib/src/main/cpp/jni/riff_chunk_jni.cpp` | Constructs bounded detached chunk DTOs and transports individual payloads as byte arrays. |
 | `lib/src/main/cpp/formats/tag_registry.cpp` | Advertises `RIFF_CHUNKS_READ` only for WAV sessions. |
-| `lib/src/main/cpp/session/native_session.cpp` | Exposes the configured single-read ceiling to format-specific operations, excludes non-persistent or admission-only formats from writable-session detection, enables DSDIFF common metadata operations, and continues to reject premature tracker metadata reads/mutations. |
+| `lib/src/main/cpp/session/native_session.cpp` | Exposes the configured single-read ceiling to format-specific operations, excludes non-persistent formats from writable-session detection, enables DSDIFF and tracker common metadata operations, and protects derived MOD/IT/S3M tracker-name values from mutation. |
 | `lib/src/main/cpp/CMakeLists.txt` | Adds the RIFF chunk operation and JNI translation units. |
 | `lib/consumer-rules.pro` | Preserves the RIFF chunk DTO constructors and fields accessed by JNI. |
 | `docs/architecture/PHASE-4.13.3-RIFF-CHUNKS.md` | Documents TagLib's protected API, actual offset and size semantics, resource behavior, RF64/BW64 limitations, and the lack of safe generic mutation. |
@@ -660,18 +661,18 @@ Shorten exposes no persisted tag family. `SHORTEN_TAG` is an addressable empty s
 |---|---|
 | `lib/src/main/cpp/session/parser_factory.cpp` | Orders native parser admission and performs bounded signature/structure probes for DSDIFF, IT, S3M, XM, and explicit-marker MOD files before constructing their TagLib parsers. |
 | `lib/src/main/cpp/session/session_types.h` | Appends stable native format identifiers for DSDIFF, MOD, IT, S3M, and XM. |
-| `lib/src/main/cpp/session/native_session.h` | Declares the tracker common-tag read guard while allowing the DSDIFF-specific metadata operations added in phase 4.15.2. |
-| `lib/src/main/cpp/session/native_session.cpp` | Keeps tracker parsers out of writable-tag detection and generic metadata operations; DSDIFF write/read operations are enabled in phase 4.15.2. |
-| `lib/src/main/cpp/formats/tag_registry.cpp` | Keeps format/session metadata capabilities disabled for tracker admission-only formats; phase 4.15.2 adds DSDIFF DIIN/ID3v2 families and read/write capabilities. |
-| `lib/src/main/cpp/formats/id3/id3v2_tag.cpp` | Routes DSDIFF ID3v2 frame operations to the embedded DSDIFF ID3v2 tag while continuing to reject tracker formats. |
-| `lib/src/main/cpp/operations/read_operations.cpp` | Rejects generic tag and complex-key reads for tracker admission-only formats while retaining common audio-property access. |
-| `lib/src/main/cpp/operations/complex_property_operations.cpp` | Scopes DSDIFF PICTURE reads/writes to embedded ID3v2 APIC frames; tracker complex metadata remains unsupported. |
-| `lib/src/main/cpp/operations/save_operations.cpp` | Enables DSDIFF ID3v2.3/2.4 serialization through the public `DSDIFF::File::save(tags, strip, version)` overload; tracker formats remain unsupported. |
+| `lib/src/main/cpp/session/native_session.h` | Declares session state and access boundaries used by DSDIFF metadata/chunk operations and tracker common metadata. |
+| `lib/src/main/cpp/session/native_session.cpp` | Implements writable tracker-session detection, common-tag access, and protection of derived MOD/IT/S3M tracker-name values; also owns DSDIFF session operations. |
+| `lib/src/main/cpp/formats/tag_registry.cpp` | Registers DSDIFF DIIN/ID3v2 families and tracker `TRACKER_METADATA`, with the corresponding format/session capabilities and source-presence rules. |
+| `lib/src/main/cpp/formats/id3/id3v2_tag.cpp` | Routes DSDIFF ID3v2 frame operations to the embedded DSDIFF tag; tracker modules do not advertise ID3v2. |
+| `lib/src/main/cpp/operations/read_operations.cpp` | Exposes tracker `Mod::Tag` common properties through the generic metadata snapshot; tracker complex properties remain unsupported. |
+| `lib/src/main/cpp/operations/complex_property_operations.cpp` | Scopes DSDIFF PICTURE reads/writes to embedded ID3v2 APIC frames; tracker artwork and complex metadata remain unsupported. |
+| `lib/src/main/cpp/operations/save_operations.cpp` | Enables DSDIFF ID3v2.3/2.4 serialization and skips unsupported tracker artwork preflight while retaining the normal concrete tracker `File::save()` route. |
 | `lib/src/main/cpp/jni/session_jni.cpp` | Propagates scan-budget exhaustion from probes and parser construction as a resource-limit failure. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Adds DSDIFF to the public format identity enum while retaining existing format ordinals and conservative capability reporting. |
 | `docs/architecture/PHASE-4.15.1-PARSER-ADMISSION.md` | Records bounded admission, parser ordering, detection limits, and the deliberate metadata-capability boundary. |
 
-After phase 4.15.2, DSDIFF exposes common metadata, DIIN/ID3v2 family operations, embedded ID3v2 artwork, DSDIFF properties, and bounded read-only chunk inspection. MOD, IT, S3M, and XM still expose format identity and common audio properties only; their tracker metadata and module structures remain scheduled for phases 4.15.3–4.15.4.
+After phase 4.15.2, DSDIFF exposes common metadata, DIIN/ID3v2 family operations, embedded ID3v2 artwork, DSDIFF properties, and bounded read-only chunk inspection. Phase 4.15.3 adds the shared `TRACKER_METADATA` family and limited common-property read/write operations to MOD, IT, S3M, and XM; format-specific module properties and structures remain scheduled for phase 4.15.4.
 
 ## DSDIFF Metadata and Chunk Inspection (Phase 4.15.2)
 
@@ -855,3 +856,17 @@ The specialized API reuses the phase 4.11.1 typed `CoverArtList` JNI transport. 
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/Id3v2TypedFrameCodec.kt` | Decodes and encodes typed ID3v2.3/2.4 frame representations, including nested frames and version-aware text encodings, without another JNI transport layer. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes typed frame snapshots, typed append and indexed typed replacement while reusing the generic frame mutation safeguards from phase 4.9.3. |
 | `docs/architecture/PHASE-4.9.4-TYPED-ID3V2-FRAMES.md` | Documents typed coverage, frame encoding rules, mutation behavior, resource budgets and preservation limitations. |
+
+## Tracker Common Metadata (Phase 4.15.3)
+
+| File | Responsibility |
+|---|---|
+| `lib/src/main/cpp/formats/tag_registry.cpp` | Registers the shared `TRACKER_METADATA` family for MOD, IT, S3M, and XM; reports source presence from persisted fields and advertises only common tag read/write capabilities. |
+| `lib/src/main/cpp/session/native_session.cpp` / `native_session.h` | Enables writable tracker sessions, removes the admission-only read guard, and preserves/rejects mutation of the derived MOD/IT/S3M `TRACKERNAME` value. |
+| `lib/src/main/cpp/operations/write_operations.cpp` | Routes generic common-property replacement, update, merge, and removal through the existing TagLib tracker property-map implementation while protecting derived tracker names. |
+| `lib/src/main/cpp/operations/tag_operations.cpp` | Enables the intrinsic `TRACKER_METADATA` family snapshot and family-scoped property mutations; separate tag creation remains rejected. |
+| `lib/src/main/cpp/operations/save_operations.cpp` | Uses the existing concrete MOD/IT/S3M/XM `File::save()` implementations and skips generic artwork preflight for formats without artwork support. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Documents that tracker `COMMENT` is a multiline mapping over instrument/sample names, not an independent free-form comment. |
+| `docs/architecture/PHASE-4.15.3-TRACKER-COMMON.md` | Records the supported `Mod::Tag` fields, per-format persistence behavior, source-presence rules, destructive COMMENT semantics, and unsupported capabilities. |
+
+MOD, IT, S3M, and XM expose one intrinsic `TRACKER_METADATA` family. `TITLE` and `COMMENT` are the only shared writable fields. `TRACKERNAME` is derived/read-only for MOD, IT, and S3M; XM persists it in its header. Artist, album, genre, year, and track are not implemented by `Mod::Tag`. `COMMENT` maps to newline-delimited instrument/sample names (and IT message text), so writing or clearing it can overwrite those module names. Tag creation, selective strip, artwork, multivalue properties, ID3v2 operations, and separate tag families remain unsupported.

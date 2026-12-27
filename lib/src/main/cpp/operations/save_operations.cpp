@@ -24,7 +24,10 @@ void NativeSession::saveAndVerify(jint requestedId3v2Version) {
         saved_ = false;
         verifyBudgetState("save");
         (void) tagSnapshot();
-        (void) artworkSnapshot("save");
+        if (format_ != Format::MOD && format_ != Format::IT
+                && format_ != Format::S3M && format_ != Format::XM) {
+            (void) artworkSnapshot("save");
+        }
 
         if (format_ == Format::OGG_VORBIS || format_ == Format::OGG_OPUS
                 || format_ == Format::OGG_SPEEX || format_ == Format::OGG_FLAC) {

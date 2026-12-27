@@ -240,6 +240,14 @@ public:
 
     void ensureUnambiguousPropertyView(const char *operation) const;
 
+    void validateTrackerNameMutation(
+            const TagLib::PropertyMap &properties,
+            const TagLib::StringList &removeKeys,
+            const char *operation
+    ) const;
+
+    void preserveDerivedTrackerName(TagLib::PropertyMap &properties) const;
+
     TagLib::PropertyMap applyProperties(
             const char *operation,
             const TagLib::PropertyMap &properties

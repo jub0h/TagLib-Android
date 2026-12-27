@@ -16,6 +16,7 @@ TagLib::PropertyMap NativeSession::updateProperties(const TagLib::PropertyMap &p
     taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
     taglib_android::ScopedContainerBudget containerScope(containerBudget_);
     verifyBudgetState("updateProperties");
+    validateTrackerNameMutation(properties, TagLib::StringList(), "updateProperties");
     if (properties.isEmpty()) return TagLib::PropertyMap();
     ensureUnambiguousPropertyView("updateProperties");
     TagLib::PropertyMap updated = file_->properties();
@@ -37,6 +38,7 @@ TagLib::PropertyMap NativeSession::mergeProperties(const TagLib::PropertyMap &pr
     taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
     taglib_android::ScopedContainerBudget containerScope(containerBudget_);
     verifyBudgetState("mergeProperties");
+    validateTrackerNameMutation(properties, TagLib::StringList(), "mergeProperties");
     bool hasValues = false;
     for (auto iterator = properties.cbegin(); iterator != properties.cend(); ++iterator) {
         if (!iterator->second.isEmpty()) {
@@ -63,6 +65,7 @@ TagLib::PropertyMap NativeSession::removeProperties(const TagLib::StringList &ke
     taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
     taglib_android::ScopedContainerBudget containerScope(containerBudget_);
     verifyBudgetState("removeProperties");
+    validateTrackerNameMutation(TagLib::PropertyMap(), keys, "removeProperties");
     if (keys.isEmpty()) return TagLib::PropertyMap();
     ensureUnambiguousPropertyView("removeProperties");
     TagLib::PropertyMap updated = file_->properties();
@@ -244,9 +247,12 @@ TagLib::PropertyMap NativeSession::applyProperties(
         const TagLib::PropertyMap &properties
 ) {
     // TagLib updates its in-memory tag model here; persistence is a separate phase.
+    validateTrackerNameMutation(properties, TagLib::StringList(), operation);
+    TagLib::PropertyMap effective = properties;
+    preserveDerivedTrackerName(effective);
     saved_ = false;
     try {
-        TagLib::PropertyMap unhandled = file_->setProperties(properties);
+        TagLib::PropertyMap unhandled = file_->setProperties(effective);
         verifyStream(operation);
         return unhandled;
     } catch (...) {
