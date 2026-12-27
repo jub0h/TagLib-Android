@@ -29,6 +29,8 @@ enum class ResourceProfile {
  * @property maxAttachmentBytes Maximum payload size of one Matroska attachment.
  * @property maxAttachmentCount Maximum number of Matroska attachments in one session snapshot.
  * @property maxTotalAttachmentBytes Maximum aggregate size of Matroska attachment payloads.
+ * @property maxEbmlBinaryElementBytes Maximum size of one explicitly requested EBML binary element.
+ * @property maxTotalEbmlBinaryBytes Maximum cumulative EBML binary bytes read by one session.
  */
 data class ResourceLimits @JvmOverloads constructor(
     val maxFileSizeBytes: Long?,
@@ -46,7 +48,11 @@ data class ResourceLimits @JvmOverloads constructor(
     val maxArtworkDescriptionBytes: Int = DEFAULT_MAX_ARTWORK_DESCRIPTION_BYTES,
     val maxAttachmentBytes: Long = DEFAULT_MAX_ATTACHMENT_BYTES,
     val maxAttachmentCount: Int = DEFAULT_MAX_ATTACHMENT_COUNT,
-    val maxTotalAttachmentBytes: Long = DEFAULT_MAX_TOTAL_ATTACHMENT_BYTES
+    val maxTotalAttachmentBytes: Long = DEFAULT_MAX_TOTAL_ATTACHMENT_BYTES,
+    val maxEbmlBinaryElementBytes: Long = minOf(
+        DEFAULT_MAX_EBML_BINARY_ELEMENT_BYTES, maxSingleReadBytes.toLong()
+    ),
+    val maxTotalEbmlBinaryBytes: Long = DEFAULT_MAX_TOTAL_EBML_BINARY_BYTES
 ) {
     init {
         require(
@@ -94,6 +100,18 @@ data class ResourceLimits @JvmOverloads constructor(
         require(maxAttachmentBytes <= maxTotalAttachmentBytes) {
             "maxAttachmentBytes must not exceed maxTotalAttachmentBytes."
         }
+        require(maxEbmlBinaryElementBytes in 1L..MAX_EBML_BINARY_ELEMENT_BYTES) {
+            "maxEbmlBinaryElementBytes must be within the supported absolute range."
+        }
+        require(maxTotalEbmlBinaryBytes in 1L..MAX_TOTAL_EBML_BINARY_BYTES) {
+            "maxTotalEbmlBinaryBytes must be within the supported absolute range."
+        }
+        require(maxEbmlBinaryElementBytes <= maxTotalEbmlBinaryBytes) {
+            "maxEbmlBinaryElementBytes must not exceed maxTotalEbmlBinaryBytes."
+        }
+        require(maxEbmlBinaryElementBytes <= maxSingleReadBytes.toLong()) {
+            "maxEbmlBinaryElementBytes must not exceed maxSingleReadBytes."
+        }
         require(
             containerLimits.maxContainerItemsPerLevel <= containerLimits.maxTotalContainerItems
         ) {
@@ -122,6 +140,8 @@ data class ResourceLimits @JvmOverloads constructor(
         private const val DEFAULT_MAX_ATTACHMENT_BYTES = 8L * 1024L * 1024L
         private const val DEFAULT_MAX_ATTACHMENT_COUNT = 16
         private const val DEFAULT_MAX_TOTAL_ATTACHMENT_BYTES = 24L * 1024L * 1024L
+        private const val DEFAULT_MAX_EBML_BINARY_ELEMENT_BYTES = 4L * 1024L * 1024L
+        private const val DEFAULT_MAX_TOTAL_EBML_BINARY_BYTES = 16L * 1024L * 1024L
         private const val MAX_ARTWORK_BYTES = 32L * 1024L * 1024L
         private const val MAX_ARTWORK_COUNT = 256
         private const val MAX_TOTAL_ARTWORK_BYTES = 64L * 1024L * 1024L
@@ -130,6 +150,8 @@ data class ResourceLimits @JvmOverloads constructor(
         private const val MAX_ATTACHMENT_BYTES = 32L * 1024L * 1024L
         private const val MAX_ATTACHMENT_COUNT = 256
         private const val MAX_TOTAL_ATTACHMENT_BYTES = 64L * 1024L * 1024L
+        private const val MAX_EBML_BINARY_ELEMENT_BYTES = 32L * 1024L * 1024L
+        private const val MAX_TOTAL_EBML_BINARY_BYTES = 64L * 1024L * 1024L
         private const val MAX_FILE_SIZE_BYTES = 64L * 1024L * 1024L * 1024L
         private const val MAX_SINGLE_READ_BYTES = 256 * 1024 * 1024
         private const val MAX_METADATA_BYTES = 512L * 1024L * 1024L
@@ -195,6 +217,8 @@ private object ResourceLimitProfiles {
                 maxAttachmentBytes = 32L * 1024L * 1024L,
                 maxAttachmentCount = 64,
                 maxTotalAttachmentBytes = 64L * 1024L * 1024L,
+                maxEbmlBinaryElementBytes = 32L * 1024L * 1024L,
+                maxTotalEbmlBinaryBytes = 64L * 1024L * 1024L,
                 containerLimits = ContainerLimits(128, 16_384, 65_536),
                 compressionLimits = CompressionLimits(
                     256L * 1024L * 1024L,

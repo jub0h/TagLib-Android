@@ -352,8 +352,12 @@ struct NativeMatroskaEbmlElementRecord {
     uint32_t depth = 0U;
     uint32_t parentElementId = 0U;
     uint32_t payloadKind = 7U;
+    uint32_t idLengthBytes = 0U;
+    uint32_t sizeLengthBytes = 0U;
     bool valueDecoded = false;
     bool payloadBytesExposed = false;
+    bool hasUnknownSize = false;
+    bool binaryPayloadReadable = false;
     uint64_t unsignedValue = 0U;
     bool hasUnsignedValue = false;
     double floatingValue = 0.0;

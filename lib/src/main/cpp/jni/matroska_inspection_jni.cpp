@@ -135,14 +135,17 @@ jobject newEbmlElement(JNIEnv *env, const NativeMatroskaEbmlElementRecord &r) {
     jclass cls = env->FindClass("io/github/jub0h/taglib/android/internal/NativeMatroskaEbmlElement");
     if (!cls || pending(env)) return nullptr;
     jmethodID ctor = env->GetMethodID(cls, "<init>",
-            "(IJJJJIIIZZJZDZLjava/lang/String;Z)V");
+            "(IJJJJIIIIIZZZZJZDZLjava/lang/String;Z)V");
     jstring stringValue = r.hasStringValue ? newUtf8String(env, r.stringValue) : nullptr;
     jobject result = ctor && (!r.hasStringValue || stringValue != nullptr)
             ? env->NewObject(cls, ctor, static_cast<jint>(r.elementId),
                     toBits(r.offset), toBits(r.headerSize), toBits(r.dataSize), toBits(r.totalSize),
                     static_cast<jint>(r.depth), static_cast<jint>(r.parentElementId),
-                    static_cast<jint>(r.payloadKind), r.valueDecoded ? JNI_TRUE : JNI_FALSE,
-                    r.payloadBytesExposed ? JNI_TRUE : JNI_FALSE, toBits(r.unsignedValue),
+                    static_cast<jint>(r.payloadKind), static_cast<jint>(r.idLengthBytes),
+                    static_cast<jint>(r.sizeLengthBytes), r.valueDecoded ? JNI_TRUE : JNI_FALSE,
+                    r.payloadBytesExposed ? JNI_TRUE : JNI_FALSE,
+                    r.hasUnknownSize ? JNI_TRUE : JNI_FALSE,
+                    r.binaryPayloadReadable ? JNI_TRUE : JNI_FALSE, toBits(r.unsignedValue),
                     r.hasUnsignedValue ? JNI_TRUE : JNI_FALSE, static_cast<jdouble>(r.floatingValue),
                     r.hasFloatingValue ? JNI_TRUE : JNI_FALSE, stringValue,
                     r.hasStringValue ? JNI_TRUE : JNI_FALSE) : nullptr;
@@ -222,4 +225,31 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaEbmlS
         env->DeleteLocalRef(elements); env->DeleteLocalRef(cls);
         return pending(env) ? nullptr : result;
     } catch (...) { throwCurrentException(env, "matroskaEbmlSnapshot"); return nullptr; }
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeReadMatroskaEbmlBinaryElement(
+        JNIEnv *env, jclass, jlong handle, jint index, jlong maxElementBytes, jlong maxTotalBytes) {
+    try {
+        if (pending(env)) return nullptr;
+        if (index < 0 || maxElementBytes <= 0 || maxTotalBytes <= 0) {
+            throw NativeFailure(kInvalidArgument, "readMatroskaEbmlBinaryElement", "The EBML binary read arguments are invalid.");
+        }
+        auto session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        const TagLib::ByteVector bytes = session->readMatroskaEbmlBinaryElement(
+                static_cast<unsigned int>(index), static_cast<uint64_t>(maxElementBytes),
+                static_cast<uint64_t>(maxTotalBytes));
+        if (bytes.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
+            throw NativeFailure(kResourceLimit, "readMatroskaEbmlBinaryElement", "The EBML binary payload exceeds the JNI array limit.");
+        }
+        jbyteArray result = env->NewByteArray(static_cast<jsize>(bytes.size()));
+        if (result == nullptr || pending(env)) return nullptr;
+        if (!bytes.isEmpty()) {
+            env->SetByteArrayRegion(result, 0, static_cast<jsize>(bytes.size()),
+                    reinterpret_cast<const jbyte *>(bytes.data()));
+        }
+        if (pending(env)) { env->DeleteLocalRef(result); return nullptr; }
+        return result;
+    } catch (...) { throwCurrentException(env, "readMatroskaEbmlBinaryElement"); return nullptr; }
 }

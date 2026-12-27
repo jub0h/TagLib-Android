@@ -58,6 +58,9 @@ include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_matroska_attachment_patch.cmake"
 # Add bounded, detached Matroska track/cue/SeekHead/EBML inspection snapshots.
 include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_matroska_inspection_patch.cmake")
 
+# Harden the pinned EBML parser and add separately budgeted single-binary reads.
+include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_matroska_ebml_safety_patch.cmake")
+
 # Compile the session-scoped decompression budget into TagLib so its ID3v2
 # frame parser can enforce limits before allocating expanded frame data.
 target_sources(

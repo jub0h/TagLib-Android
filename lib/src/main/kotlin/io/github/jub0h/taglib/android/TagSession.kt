@@ -519,6 +519,15 @@ class TagSession internal constructor(
         NativeSessionAdapter.matroskaEbmlSnapshot(handle, resourceLimits)
     }
 
+    /** Reads one selected EBML binary payload under per-element and cumulative session budgets. */
+    @Throws(TagLibException::class)
+    fun readMatroskaEbmlBinaryElement(index: Int): ByteArray {
+        require(index >= 0) { "Matroska EBML element index must not be negative." }
+        return withNativeSession { handle ->
+            NativeSessionAdapter.readMatroskaEbmlBinaryElement(handle, index, resourceLimits)
+        }
+    }
+
     /** Returns ordered Matroska attachment metadata without transferring payload bytes. */
     @Throws(TagLibException::class)
     fun matroskaAttachments(): List<MatroskaAttachment> = withNativeSession { handle ->

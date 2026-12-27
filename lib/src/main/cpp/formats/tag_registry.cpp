@@ -30,7 +30,8 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
                 "MATROSKA_ATTACHMENTS_WRITE", "MATROSKA_ATTACHMENTS_CREATE",
                 "MATROSKA_ATTACHMENTS_REMOVE", "MATROSKA_TRACKS_READ",
                 "MATROSKA_CUES_READ", "MATROSKA_SEEK_HEAD_READ",
-                "MATROSKA_EBML_ELEMENTS_READ", "EMBEDDED_PICTURES_READ"};
+                "MATROSKA_EBML_ELEMENTS_READ", "MATROSKA_EBML_BINARY_READ",
+                "EMBEDDED_PICTURES_READ"};
     }
     std::vector<std::string> result;
     switch (format_) {
@@ -198,7 +199,8 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
                 "MATROSKA_AUDIO_PROPERTIES_READ", "MATROSKA_SIMPLE_TAGS_READ",
                 "CHAPTERS_READ", "MATROSKA_ATTACHMENTS_READ", "EMBEDDED_PICTURES_READ",
                 "MATROSKA_TRACKS_READ", "MATROSKA_CUES_READ",
-                "MATROSKA_SEEK_HEAD_READ", "MATROSKA_EBML_ELEMENTS_READ"
+                "MATROSKA_SEEK_HEAD_READ", "MATROSKA_EBML_ELEMENTS_READ",
+                "MATROSKA_EBML_BINARY_READ"
         };
         if (hasWritableTagSession()) {
             result.emplace_back("COMMON_TAG_WRITE");

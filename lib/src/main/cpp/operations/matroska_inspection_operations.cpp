@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 #include <string>
+#include <unordered_map>
 
 #include "matroska/matroskafile.h"
 
@@ -46,13 +47,18 @@ uint64_t unsignedValue(const TagLib::VariantMap &map, const char *key, bool *pre
     return unsignedVariantValue(*value, "matroskaInspection");
 }
 
-double doubleValue(const TagLib::VariantMap &map, const char *key, bool *present = nullptr) {
+double doubleValue(const TagLib::VariantMap &map, const char *key, bool *present = nullptr,
+        bool allowNonFinite = false, bool allowNegative = false) {
     const TagLib::Variant *value = mapValue(map, key);
     if (present != nullptr) *present = value != nullptr;
     if (value == nullptr) return 0.0;
     bool ok = false;
     const double result = value->toDouble(&ok);
-    if (!ok || !std::isfinite(result) || result < 0.0) throw NativeFailure(kInvalidFile, "matroskaInspection", "A Matroska floating-point field is invalid.");
+    if (!ok || (!allowNonFinite && !std::isfinite(result))
+            || (!allowNegative && result < 0.0)) {
+        throw NativeFailure(kInvalidFile, "matroskaInspection",
+                "A Matroska floating-point field is invalid.");
+    }
     return result;
 }
 
@@ -226,33 +232,154 @@ bool NativeSession::matroskaEbmlSnapshot(
     auto *file = dynamic_cast<TagLib::Matroska::File *>(file_.get());
     if (file == nullptr) throw NativeFailure(kInvalidFile, operation, "The Matroska file object is unavailable.");
     const auto source = file->ebmlElementInfoList();
-    validateCount(source.size(), *this, operation);
-    if (source.size() > maxTotalContainerItems()) throw NativeFailure(kResourceLimit, operation, "The EBML snapshot exceeds maxTotalContainerItems.");
+    if (source.size() > maxTotalContainerItems()) {
+        throw NativeFailure(kResourceLimit, operation, "The EBML snapshot exceeds maxTotalContainerItems.");
+    }
     elements->reserve(source.size());
+    std::unordered_map<uint32_t, uint64_t> depthCounts;
     uint64_t metadataBytes = 0U;
     uint64_t textFields = 0U;
+    const TagLib::offset_t signedFileLength = file->length();
+    if (signedFileLength < 0) {
+        throw NativeFailure(kInvalidFile, operation, "The Matroska source length is invalid.");
+    }
+    const uint64_t fileLength = static_cast<uint64_t>(signedFileLength);
     for (const auto &item : source) {
         NativeMatroskaEbmlElementRecord record;
-        record.elementId = static_cast<uint32_t>(unsignedValue(item, "elementId"));
+        const uint64_t rawElementId = unsignedValue(item, "elementId");
+        const uint64_t rawDepth = unsignedValue(item, "depth");
+        const uint64_t rawParentElementId = unsignedValue(item, "parentElementId");
+        const uint64_t rawPayloadKind = unsignedValue(item, "payloadKind");
+        const uint64_t rawIdLengthBytes = unsignedValue(item, "idLengthBytes");
+        const uint64_t rawSizeLengthBytes = unsignedValue(item, "sizeLengthBytes");
+        if (rawElementId > std::numeric_limits<uint32_t>::max()
+                || rawDepth > std::numeric_limits<uint32_t>::max()
+                || rawParentElementId > std::numeric_limits<uint32_t>::max()
+                || rawPayloadKind > 7U || rawIdLengthBytes > 4U || rawSizeLengthBytes > 8U) {
+            throw NativeFailure(kInvalidFile, operation, "An EBML descriptor contains an out-of-range identifier, depth, kind, or VINT width.");
+        }
+        record.elementId = static_cast<uint32_t>(rawElementId);
         record.offset = unsignedValue(item, "offset");
         record.headerSize = unsignedValue(item, "headerSize");
         record.dataSize = unsignedValue(item, "dataSize");
         record.totalSize = unsignedValue(item, "totalSize");
-        record.depth = static_cast<uint32_t>(unsignedValue(item, "depth"));
-        record.parentElementId = static_cast<uint32_t>(unsignedValue(item, "parentElementId"));
-        record.payloadKind = static_cast<uint32_t>(unsignedValue(item, "payloadKind"));
+        record.depth = static_cast<uint32_t>(rawDepth);
+        record.parentElementId = static_cast<uint32_t>(rawParentElementId);
+        record.payloadKind = static_cast<uint32_t>(rawPayloadKind);
+        record.idLengthBytes = static_cast<uint32_t>(rawIdLengthBytes);
+        record.sizeLengthBytes = static_cast<uint32_t>(rawSizeLengthBytes);
         record.valueDecoded = boolValue(item, "valueDecoded", false);
         record.payloadBytesExposed = boolValue(item, "payloadBytesExposed", false);
+        record.hasUnknownSize = boolValue(item, "hasUnknownSize", false);
+        record.binaryPayloadReadable = boolValue(item, "binaryPayloadReadable", false);
         record.unsignedValue = unsignedValue(item, "unsignedValue", &record.hasUnsignedValue);
-        record.floatingValue = doubleValue(item, "floatingValue", &record.hasFloatingValue);
+        record.floatingValue = doubleValue(item, "floatingValue", &record.hasFloatingValue, true, true);
         record.stringValue = stringValue(item, "stringValue", *this, &metadataBytes, &textFields);
         record.hasStringValue = mapValue(item, "stringValue") != nullptr;
-        if (record.depth > maxContainerDepth()) throw NativeFailure(kResourceLimit, operation, "The EBML snapshot exceeds maxContainerDepth.");
-        elements->push_back(record);
+
+        if (record.depth > maxContainerDepth()) {
+            throw NativeFailure(kResourceLimit, operation, "The EBML snapshot exceeds maxContainerDepth.");
+        }
+        const uint64_t depthCount = ++depthCounts[record.depth];
+        if (depthCount > maxContainerItemsPerLevel()) {
+            throw NativeFailure(kResourceLimit, operation, "The EBML snapshot exceeds maxContainerItemsPerLevel.");
+        }
+        if (record.payloadKind > 7U || record.idLengthBytes < 1U || record.idLengthBytes > 4U
+                || record.sizeLengthBytes < 1U || record.sizeLengthBytes > 8U
+                || record.headerSize != static_cast<uint64_t>(record.idLengthBytes + record.sizeLengthBytes)
+                || record.dataSize > std::numeric_limits<uint64_t>::max() - record.headerSize
+                || record.totalSize != record.headerSize + record.dataSize
+                || record.offset > fileLength || record.totalSize > fileLength - record.offset
+                || record.offset > std::numeric_limits<uint64_t>::max() - record.totalSize) {
+            throw NativeFailure(kInvalidFile, operation, "An EBML element has an invalid VINT header or file range.");
+        }
+        if (record.hasUnknownSize && record.payloadKind != 0U) {
+            throw NativeFailure(kInvalidFile, operation, "An unknown-sized EBML element is not a Master element.");
+        }
+        if (record.binaryPayloadReadable && record.payloadKind != 4U && record.payloadKind != 5U) {
+            throw NativeFailure(kInvalidFile, operation, "A non-binary EBML element was marked as readable binary data.");
+        }
+        if (record.elementId == 0x465CU && record.binaryPayloadReadable) {
+            throw NativeFailure(kInvalidFile, operation, "Matroska attachment data must use the dedicated attachment reader.");
+        }
+        if (record.payloadBytesExposed) {
+            throw NativeFailure(kInvalidFile, operation, "The EBML structural snapshot must not expose binary payload bytes.");
+        }
+        elements->push_back(std::move(record));
     }
     *complete = file->ebmlElementSnapshotComplete();
     verifyStream(operation);
     return true;
+}
+
+TagLib::ByteVector NativeSession::readMatroskaEbmlBinaryElement(
+        unsigned int index, uint64_t maxElementBytes, uint64_t maxTotalBytes) {
+    constexpr const char *operation = "readMatroskaEbmlBinaryElement";
+    constexpr uint64_t kMaximumElementBytes = 32ULL * 1024ULL * 1024ULL;
+    constexpr uint64_t kMaximumTotalBytes = 64ULL * 1024ULL * 1024ULL;
+    ensureOpen(operation);
+    if (format_ != Format::MATROSKA) throw NativeFailure(kUnsupportedFormat, operation, "EBML binary reads require a Matroska session.");
+    if (maxElementBytes == 0U || maxElementBytes > kMaximumElementBytes
+            || maxTotalBytes == 0U || maxTotalBytes > kMaximumTotalBytes
+            || maxElementBytes > maxTotalBytes
+            || maxElementBytes > static_cast<uint64_t>(maxSingleReadBytes_)) {
+        throw NativeFailure(kInvalidArgument, operation, "The EBML binary read limits are invalid.");
+    }
+    taglib_android::ScopedContainerBudget scope(containerBudget_);
+    verifyBudgetState(operation);
+    auto *file = dynamic_cast<TagLib::Matroska::File *>(file_.get());
+    if (file == nullptr) throw NativeFailure(kInvalidFile, operation, "The Matroska file object is unavailable.");
+    const auto source = file->ebmlElementInfoList();
+    if (index >= source.size()) throw NativeFailure(kInvalidArgument, operation, "The EBML element index is outside the current snapshot.");
+    const auto &item = source[index];
+    const uint64_t elementId = unsignedValue(item, "elementId");
+    const uint64_t payloadKind = unsignedValue(item, "payloadKind");
+    const uint64_t offset = unsignedValue(item, "offset");
+    const uint64_t headerSize = unsignedValue(item, "headerSize");
+    const uint64_t dataSize = unsignedValue(item, "dataSize");
+    const uint64_t totalSize = unsignedValue(item, "totalSize");
+    const uint64_t idLengthBytes = unsignedValue(item, "idLengthBytes");
+    const uint64_t sizeLengthBytes = unsignedValue(item, "sizeLengthBytes");
+    const bool unknownSize = boolValue(item, "hasUnknownSize", false);
+    const TagLib::offset_t signedFileLength = file->length();
+    if (signedFileLength < 0) {
+        throw NativeFailure(kInvalidFile, operation, "The Matroska source length is invalid.");
+    }
+    const uint64_t fileLength = static_cast<uint64_t>(signedFileLength);
+    if (elementId > std::numeric_limits<uint32_t>::max()
+            || !boolValue(item, "binaryPayloadReadable", false)
+            || boolValue(item, "payloadBytesExposed", false) || unknownSize
+            || (payloadKind != 4U && payloadKind != 5U) || elementId == 0x465CU
+            || idLengthBytes < 1U || idLengthBytes > 4U
+            || sizeLengthBytes < 1U || sizeLengthBytes > 8U
+            || headerSize != idLengthBytes + sizeLengthBytes
+            || headerSize > std::numeric_limits<uint64_t>::max() - dataSize
+            || totalSize != headerSize + dataSize
+            || offset > fileLength || totalSize > fileLength - offset
+            || offset > std::numeric_limits<uint64_t>::max() - headerSize) {
+        throw NativeFailure(kUnsupportedFormat, operation, "The selected EBML element is not an eligible binary payload.");
+    }
+    if (dataSize > maxElementBytes) {
+        throw NativeFailure(kResourceLimit, operation, "The selected EBML binary payload exceeds maxEbmlBinaryElementBytes.",
+                0, "maxEbmlBinaryElementBytes", static_cast<jlong>(dataSize), static_cast<jlong>(maxElementBytes));
+    }
+    if (matroskaEbmlBinaryBytesRead_ > maxTotalBytes
+            || dataSize > maxTotalBytes - matroskaEbmlBinaryBytesRead_) {
+        const uint64_t attempted = dataSize > std::numeric_limits<uint64_t>::max() - matroskaEbmlBinaryBytesRead_
+                ? std::numeric_limits<uint64_t>::max()
+                : matroskaEbmlBinaryBytesRead_ + dataSize;
+        throw NativeFailure(kResourceLimit, operation, "Cumulative EBML binary reads exceed maxTotalEbmlBinaryBytes.",
+                0, "maxTotalEbmlBinaryBytes", static_cast<jlong>(attempted),
+                static_cast<jlong>(maxTotalBytes));
+    }
+    TagLib::ByteVector result;
+    const uint64_t payloadOffset = offset + headerSize;
+    if (!file->readEbmlBinaryPayload(payloadOffset, dataSize, maxElementBytes, &result)) {
+        throw NativeFailure(kInvalidFile, operation, "TagLib could not read and restore the selected EBML binary range.");
+    }
+    matroskaEbmlBinaryBytesRead_ += dataSize;
+    verifyStream(operation);
+    return result;
 }
 
 } // namespace taglib_android::internal

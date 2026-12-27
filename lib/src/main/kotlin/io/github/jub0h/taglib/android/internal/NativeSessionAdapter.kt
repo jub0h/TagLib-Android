@@ -384,36 +384,99 @@ internal object NativeSessionAdapter {
     fun matroskaEbmlSnapshot(handle: Long, limits: ResourceLimits): MatroskaEbmlSnapshot = translate {
         val native = NativeBridge.nativeGetMatroskaEbmlSnapshot(handle)
             ?: throw IllegalStateException("The native Matroska EBML snapshot is unavailable for this format.")
-        require(native.elements.size <= limits.containerLimits.maxTotalContainerItems &&
-            native.elements.size <= limits.containerLimits.maxContainerItemsPerLevel) {
-            "Matroska EBML element count exceeds the configured container limits."
+        require(native.elements.size <= limits.containerLimits.maxTotalContainerItems) {
+            "Matroska EBML element count exceeds maxTotalContainerItems."
         }
+        val elementsPerDepth = HashMap<Int, Int>()
+        val seenElements = HashSet<Pair<Long, Int>>()
+        val parentStack = ArrayList<MatroskaEbmlElement>()
         val elements = native.elements.map { item ->
             require(item.depth >= 0 && item.depth <= limits.containerLimits.maxContainerDepth) {
                 "A Matroska EBML element exceeds maxContainerDepth."
             }
-            require(item.offset >= 0L && item.headerSize >= 0L && item.dataSize >= 0L &&
-                item.totalSize >= 0L) {
+            val depthCount = (elementsPerDepth[item.depth] ?: 0) + 1
+            require(depthCount <= limits.containerLimits.maxContainerItemsPerLevel) {
+                "Matroska EBML elements exceed maxContainerItemsPerLevel at depth ${item.depth}."
+            }
+            elementsPerDepth[item.depth] = depthCount
+            require(item.offset >= 0L && item.headerSize in 2L..12L && item.dataSize >= 0L &&
+                item.totalSize >= item.headerSize &&
+                item.offset <= Long.MAX_VALUE - item.totalSize &&
+                item.totalSize - item.headerSize == item.dataSize) {
                 "A Matroska EBML element contains an invalid offset or size."
+            }
+            require(item.idLengthBytes in 1..4 && item.sizeLengthBytes in 1..8 &&
+                item.headerSize == item.idLengthBytes.toLong() + item.sizeLengthBytes.toLong()) {
+                "A Matroska EBML element contains an invalid VINT header."
+            }
+            require(!item.hasUnknownSize || item.payloadKind == 0) {
+                "Only EBML Master elements may use an unknown size."
+            }
+            require(!item.binaryPayloadReadable || item.payloadKind == 4 || item.payloadKind == 5) {
+                "Only binary EBML elements may expose bounded payload reads."
+            }
+            require(seenElements.add(item.offset to item.elementId)) {
+                "The Matroska EBML snapshot contains a duplicate element descriptor."
+            }
+            while (parentStack.isNotEmpty() && parentStack.last().depth >= item.depth) {
+                parentStack.removeAt(parentStack.lastIndex)
+            }
+            if (item.depth == 0) {
+                require(item.parentElementId == 0) {
+                    "A root EBML element cannot declare a parent element ID."
+                }
+            } else {
+                val parent = parentStack.lastOrNull()
+                require(parent != null && parent.depth == item.depth - 1 &&
+                    parent.elementId == item.parentElementId &&
+                    parent.payloadKind == MatroskaEbmlElementKind.MASTER &&
+                    parent.offset <= Long.MAX_VALUE - parent.headerSize &&
+                    item.offset >= parent.offset + parent.headerSize &&
+                    item.offset <= Long.MAX_VALUE - item.totalSize &&
+                    item.offset + item.totalSize <= parent.offset + parent.totalSize) {
+                    "A Matroska EBML descriptor has an invalid parent or child range."
+                }
             }
             val kind = MatroskaEbmlElementKind.entries.getOrElse(item.payloadKind) {
                 MatroskaEbmlElementKind.OPAQUE
             }
-            MatroskaEbmlElement(
+            val element = MatroskaEbmlElement(
                 elementId = item.elementId, offset = item.offset,
                 headerSize = item.headerSize, dataSize = item.dataSize,
                 totalSize = item.totalSize, depth = item.depth,
                 parentElementId = item.parentElementId, payloadKind = kind,
+                idLengthBytes = item.idLengthBytes, sizeLengthBytes = item.sizeLengthBytes,
+                hasUnknownSize = item.hasUnknownSize,
+                binaryPayloadReadable = item.binaryPayloadReadable,
                 valueDecoded = item.valueDecoded, payloadBytesExposed = item.payloadBytesExposed,
                 decodedUnsignedValue = item.unsignedValue.takeIf { item.hasUnsignedValue },
                 decodedFloatingValue = item.floatingValue.takeIf { item.hasFloatingValue },
                 decodedStringValue = item.stringValue.takeIf { item.hasStringValue }
             )
+            if (element.payloadKind == MatroskaEbmlElementKind.MASTER) {
+                parentStack.add(element)
+            }
+            element
         }
         require(elements.none { it.payloadBytesExposed }) {
             "The native Matroska EBML snapshot unexpectedly exposed payload bytes."
         }
         MatroskaEbmlSnapshot(Collections.unmodifiableList(elements), native.complete)
+    }
+
+    fun readMatroskaEbmlBinaryElement(
+        handle: Long,
+        index: Int,
+        limits: ResourceLimits
+    ): ByteArray = translate {
+        require(index >= 0) { "Matroska EBML element index must not be negative." }
+        val result = NativeBridge.nativeReadMatroskaEbmlBinaryElement(
+            handle, index, limits.maxEbmlBinaryElementBytes, limits.maxTotalEbmlBinaryBytes
+        ) ?: throw IllegalStateException("The selected Matroska EBML binary element is unavailable.")
+        require(result.size.toLong() <= limits.maxEbmlBinaryElementBytes) {
+            "The Matroska EBML binary element exceeds maxEbmlBinaryElementBytes."
+        }
+        result.copyOf()
     }
 
     fun matroskaSimpleTags(handle: Long, limits: ResourceLimits): List<MatroskaSimpleTag> = translate {

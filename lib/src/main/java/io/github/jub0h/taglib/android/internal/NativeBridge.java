@@ -227,6 +227,10 @@ final class NativeBridge {
     static native NativeMatroskaEbmlSnapshot nativeGetMatroskaEbmlSnapshot(long handle)
             throws NativeTagLibException;
 
+    static native byte[] nativeReadMatroskaEbmlBinaryElement(
+            long handle, int index, long maxElementBytes, long maxTotalBytes
+    ) throws NativeTagLibException;
+
     static native NativeMatroskaSimpleTag[] nativeGetMatroskaSimpleTags(long handle)
             throws NativeTagLibException;
 

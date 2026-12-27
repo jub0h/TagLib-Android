@@ -167,6 +167,7 @@ else()
         [=[#include "ebmlmksegment.h"
 
 #include <algorithm>
+#include <limits>
 #include <set>
 
 #include "ebmlelement.h"
@@ -224,6 +225,15 @@ int elementPayloadKind(const EBML::Element &element)
   return 7;
 }
 
+bool checkedOffsetAdd(offset_t left, offset_t right, offset_t *result)
+{
+  if(result == nullptr || left < 0 || right < 0
+     || right > std::numeric_limits<offset_t>::max() - left)
+    return false;
+  *result = left + right;
+  return true;
+}
+
 void appendElementTree(const EBML::Element &element, offset_t offset, int depth,
                        unsigned int parentId, bool childrenParsed,
                        List<VariantMap> *result,
@@ -237,18 +247,36 @@ void appendElementTree(const EBML::Element &element, offset_t offset, int depth,
     return;
   }
   const auto id = static_cast<unsigned int>(element.getId());
-  if(!seen->insert({offset, id}).second)
+  const offset_t headerSize = element.headSize();
+  const offset_t dataSize = element.getDataSize();
+  const offset_t totalSize = element.getSize();
+  offset_t elementEnd = 0;
+  if(offset < 0 || headerSize < 1 || dataSize < 0 || totalSize < headerSize
+     || !checkedOffsetAdd(offset, totalSize, &elementEnd)) {
+    *complete = false;
     return;
+  }
+  if(!seen->insert({offset, id}).second) {
+    *complete = false;
+    return;
+  }
 
+  const int payloadKind = elementPayloadKind(element);
+  const bool binaryPayloadReadable = (payloadKind == 4 || payloadKind == 5)
+      && id != static_cast<unsigned int>(EBML::Element::Id::MkAttachedFileData);
   VariantMap record;
   record.insert("elementId", id);
   record.insert("offset", static_cast<long long>(offset));
-  record.insert("headerSize", static_cast<long long>(element.headSize()));
-  record.insert("dataSize", static_cast<long long>(element.getDataSize()));
-  record.insert("totalSize", static_cast<long long>(element.getSize()));
+  record.insert("headerSize", static_cast<long long>(headerSize));
+  record.insert("dataSize", static_cast<long long>(dataSize));
+  record.insert("totalSize", static_cast<long long>(totalSize));
+  record.insert("idLengthBytes", EBML::idSize(element.getId()));
+  record.insert("sizeLengthBytes", element.getSizeLength());
+  record.insert("hasUnknownSize", element.hasUnknownSize());
+  record.insert("binaryPayloadReadable", binaryPayloadReadable);
   record.insert("depth", depth);
   record.insert("parentElementId", parentId);
-  record.insert("payloadKind", elementPayloadKind(element));
+  record.insert("payloadKind", payloadKind);
   const bool scalarDecoded = dynamic_cast<const EBML::UIntElement *>(&element) != nullptr
       || dynamic_cast<const EBML::FloatElement *>(&element) != nullptr
       || dynamic_cast<const EBML::StringElement *>(&element) != nullptr;
@@ -268,11 +296,25 @@ void appendElementTree(const EBML::Element &element, offset_t offset, int depth,
   const auto master = dynamic_cast<const EBML::MasterElement *>(&element);
   if(!master || !childrenParsed)
     return;
-  offset_t childOffset = offset + element.headSize();
-  for(const auto &child : *master) {
-    appendElementTree(*child, childOffset, depth + 1, id, true, result, seen, complete);
-    childOffset += child->getSize();
+  offset_t childOffset = 0;
+  if(!checkedOffsetAdd(offset, headerSize, &childOffset)) {
+    *complete = false;
+    return;
   }
+  for(const auto &child : *master) {
+    const offset_t childSize = child->getSize();
+    if(childSize < 0 || childOffset > elementEnd || childSize > elementEnd - childOffset) {
+      *complete = false;
+      return;
+    }
+    appendElementTree(*child, childOffset, depth + 1, id, true, result, seen, complete);
+    if(!checkedOffsetAdd(childOffset, childSize, &childOffset)) {
+      *complete = false;
+      return;
+    }
+  }
+  if(childOffset != elementEnd)
+    *complete = false;
 }
 
 template <EBML::Element::Id Id, typename ElementType>]=]

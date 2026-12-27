@@ -147,6 +147,10 @@ public:
             bool *complete
     );
 
+    TagLib::ByteVector readMatroskaEbmlBinaryElement(
+            unsigned int index, uint64_t maxElementBytes, uint64_t maxTotalBytes
+    );
+
     std::vector<NativeMatroskaSimpleTagRecord> matroskaSimpleTags();
 
     bool addMatroskaSimpleTag(const NativeMatroskaSimpleTagRecord &tag);
@@ -493,6 +497,7 @@ private:
     uint64_t maxAttachmentBytes_;
     uint64_t maxAttachmentCount_;
     uint64_t maxTotalAttachmentBytes_;
+    uint64_t matroskaEbmlBinaryBytesRead_ = 0U;
     taglib_android::ContainerBudgetState containerBudget_;
     taglib_android::CompressionBudgetState compressionBudget_;
     taglib_android::ScanBudgetLimits scanLimits_;
