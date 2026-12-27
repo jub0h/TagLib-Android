@@ -138,10 +138,21 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         const jlong scanBytes = readLong("maxScanBytes");
         const jlong scanReadOperations = readLong("maxScanReadOperations");
         const jlong scanSeekOperations = readLong("maxScanSeekOperations");
+        const jlong maxAttachmentBytes = readLong("maxAttachmentBytes");
+        const jint maxAttachmentCount = readInt("maxAttachmentCount");
+        const jlong maxTotalAttachmentBytes = readLong("maxTotalAttachmentBytes");
         environment->DeleteLocalRef(budgetClass);
         if (environment->ExceptionCheck()) return 0;
         constexpr jlong kMiB = 1024LL * 1024LL;
         constexpr jlong kGiB = 1024LL * kMiB;
+        if (maxAttachmentBytes <= 0 || maxAttachmentBytes > 32LL * kMiB
+                || maxAttachmentCount <= 0 || maxAttachmentCount > 256
+                || maxTotalAttachmentBytes <= 0 || maxTotalAttachmentBytes > 64LL * kMiB
+                || maxAttachmentBytes > maxTotalAttachmentBytes) {
+            throw NativeFailure(kInvalidArgument, "open",
+                    "The Matroska attachment resource budgets are invalid.");
+        }
+
         if (containerDepth < 1 || containerDepth > 256
                 || containerLevel < 1 || containerLevel > 65536
                 || containerTotal < 1 || containerTotal > 1000000
@@ -410,6 +421,9 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
                 maxTotalArtworkBytes,
                 maxArtworkMimeBytes,
                 maxArtworkDescriptionBytes,
+                maxAttachmentBytes,
+                maxAttachmentCount,
+                maxTotalAttachmentBytes,
                 std::move(containerState),
                 std::move(compressionState),
                 scanLimits,

@@ -18,6 +18,9 @@ NativeSession::NativeSession(
         jlong maxTotalArtworkBytes,
         jint maxArtworkMimeBytes,
         jint maxArtworkDescriptionBytes,
+        jlong maxAttachmentBytes,
+        jint maxAttachmentCount,
+        jlong maxTotalAttachmentBytes,
         taglib_android::ContainerBudgetState containerBudget,
         taglib_android::CompressionBudgetState compressionBudget,
         taglib_android::ScanBudgetLimits scanLimits,
@@ -37,6 +40,9 @@ NativeSession::NativeSession(
           maxTotalArtworkBytes_(static_cast<uint64_t>(maxTotalArtworkBytes)),
           maxArtworkMimeBytes_(static_cast<uint64_t>(maxArtworkMimeBytes)),
           maxArtworkDescriptionBytes_(static_cast<uint64_t>(maxArtworkDescriptionBytes)),
+          maxAttachmentBytes_(static_cast<uint64_t>(maxAttachmentBytes)),
+          maxAttachmentCount_(static_cast<uint64_t>(maxAttachmentCount)),
+          maxTotalAttachmentBytes_(static_cast<uint64_t>(maxTotalAttachmentBytes)),
           containerBudget_(std::move(containerBudget)),
           compressionBudget_(std::move(compressionBudget)),
           scanLimits_(scanLimits),
@@ -45,6 +51,7 @@ NativeSession::NativeSession(
           matroskaTagMutationSafe_(false),
           matroskaTagsModified_(false),
           matroskaChaptersModified_(false),
+          matroskaAttachmentsModified_(false),
           saved_(false),
           streamBytesReadBase_(0U),
           streamReadCallsBase_(0U),
@@ -65,7 +72,9 @@ NativeSession::NativeSession(
         // Check source tag presence first, then use it only for attachment/
         // chapter detection on an otherwise tag-free source.
         const bool hasOtherComplexElements = matroskaFile != nullptr
-                && !matroskaFile->complexPropertyKeys().isEmpty();
+                && (matroskaFile->hasAttachmentElement()
+                        || matroskaFile->hasChapterElement()
+                        || !matroskaFile->complexPropertyKeys().isEmpty());
         // TagLib's FAST Matroska reader scans at most the first 512 KiB of the
         // Segment. A Tags/Attachments/Chapters element beyond that boundary
         // would be invisible to the eligibility probe, so large FAST sessions
@@ -393,6 +402,9 @@ uint64_t NativeSession::maxTotalArtworkBytes() const { return maxTotalArtworkByt
 uint64_t NativeSession::maxArtworkMimeBytes() const { return maxArtworkMimeBytes_; }
 
 uint64_t NativeSession::maxArtworkDescriptionBytes() const { return maxArtworkDescriptionBytes_; }
+uint64_t NativeSession::maxAttachmentBytes() const { return maxAttachmentBytes_; }
+uint64_t NativeSession::maxAttachmentCount() const { return maxAttachmentCount_; }
+uint64_t NativeSession::maxTotalAttachmentBytes() const { return maxTotalAttachmentBytes_; }
 
 
 unsigned int NativeSession::maxContainerDepth() const { return containerBudget_.limits.maxContainerDepth; }

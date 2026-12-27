@@ -35,7 +35,7 @@ Once a new Tags block is created by this session, it contains only data authored
 
 Unchanged Matroska Working Copies continue to use a byte-identical save checkpoint. When a guarded metadata mutation is pending, `save()` calls `Matroska::File::save()` or the selected `save(WriteStyle)` overload, validates the saved copy by reopening it with the session's Matroska read style, and clears the dirty flag only after validation succeeds. The serializer's eager attachment-data loading is safe under the eligibility rule because the source had no reported attachments.
 
-Matroska pictures are attachments, not SimpleTags. `ArtworkFormatDetails` reports `UNSUPPORTED` for Matroska with an explicit note that the bounded attachment adapter is deferred to phase 4.16.4. The artwork read/save validation path deliberately does not call `Matroska::File::complexProperties("PICTURE")`, which would materialize deferred attachment payloads.
+At the time of phase 4.16.2, Matroska pictures were not connected to the artwork API. Phase 4.16.4 now exposes image MIME attachments through bounded, read-only generic artwork extraction and keeps generic `ArtworkInput` mutation disabled. Selected reads use the dedicated attachment adapter rather than `Matroska::File::complexProperties("PICTURE")` or the eager public `File::attachments()` accessor.
 
 ## Resource limits
 

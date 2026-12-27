@@ -157,7 +157,10 @@ internal object NativeSessionAdapter {
                     limits.compressionLimits.maxDecompressionOperations,
                     limits.scanLimits.maxScanBytes,
                     limits.scanLimits.maxScanReadOperations,
-                    limits.scanLimits.maxScanSeekOperations
+                    limits.scanLimits.maxScanSeekOperations,
+                    limits.maxAttachmentBytes,
+                    limits.maxAttachmentCount,
+                    limits.maxTotalAttachmentBytes
                 ),
                 options.matroskaReadStyle.ordinal
             )
@@ -345,6 +348,143 @@ internal object NativeSessionAdapter {
                 handle, editions.map(::toNativeMatroskaChapterEdition).toTypedArray()
             )
         }
+    }
+
+
+    fun matroskaAttachments(handle: Long, limits: ResourceLimits): List<MatroskaAttachment> =
+        translate {
+            val nativeItems = NativeBridge.nativeGetMatroskaAttachments(handle)
+            require(nativeItems.size <= limits.maxAttachmentCount) {
+                "The native Matroska attachment count exceeds maxAttachmentCount."
+            }
+            var totalBytes = 0L
+            val result = nativeItems.mapIndexed { index, native ->
+                require(native.index == index) { "Native Matroska attachment indexes are not contiguous." }
+                require(native.sizeBytes >= 0L) { "A native Matroska attachment has a negative size." }
+                require(native.fileName.toByteArray(Charsets.UTF_8).size <= limits.maxTextFieldBytes &&
+                    native.mediaType.toByteArray(Charsets.UTF_8).size <= limits.maxTextFieldBytes &&
+                    (native.description?.toByteArray(Charsets.UTF_8)?.size ?: 0) <= limits.maxTextFieldBytes) {
+                    "Native Matroska attachment metadata exceeds maxTextFieldBytes."
+                }
+                require(native.sizeBytes <= limits.maxTotalAttachmentBytes - totalBytes) {
+                    "Native Matroska attachment payloads exceed maxTotalAttachmentBytes."
+                }
+                totalBytes += native.sizeBytes
+                MatroskaAttachment(
+                    index = native.index,
+                    fileName = native.fileName,
+                    mediaType = native.mediaType,
+                    description = native.description?.takeIf { it.isNotEmpty() },
+                    uid = native.uid,
+                    sizeBytes = native.sizeBytes
+                )
+            }
+            Collections.unmodifiableList(result)
+        }
+
+    fun readMatroskaAttachment(
+        handle: Long,
+        index: Int,
+        limits: ResourceLimits
+    ): ByteArray {
+        require(index >= 0) { "Matroska attachment index must not be negative." }
+        val metadata = matroskaAttachments(handle, limits).getOrNull(index)
+            ?: throw IndexOutOfBoundsException("No Matroska attachment exists at index $index.")
+        require(metadata.sizeBytes <= limits.maxAttachmentBytes &&
+            metadata.sizeBytes <= limits.maxSingleReadBytes.toLong()) {
+            "The selected Matroska attachment exceeds the configured single-read limits."
+        }
+        return translate {
+            val payload = NativeBridge.nativeReadMatroskaAttachment(handle, index)
+                ?: throw IllegalStateException("TagLib returned no data for the selected attachment.")
+            require(payload.size.toLong() == metadata.sizeBytes) {
+                "The selected Matroska attachment payload size does not match its metadata snapshot."
+            }
+            payload.copyOf()
+        }
+    }
+
+    fun addMatroskaAttachment(
+        handle: Long,
+        attachment: MatroskaAttachmentInput,
+        limits: ResourceLimits
+    ): Boolean {
+        val payload = validateMatroskaAttachmentInput(attachment, limits)
+        val capabilities = formatInfo(handle).capabilities
+        if (AudioCapability.MATROSKA_ATTACHMENTS_CREATE !in capabilities ||
+            AudioCapability.MATROSKA_ATTACHMENTS_WRITE !in capabilities) return false
+        val current = matroskaAttachments(handle, limits)
+        require(current.size < limits.maxAttachmentCount) {
+            "Adding this attachment would exceed maxAttachmentCount."
+        }
+        val currentBytes = current.sumOf { it.sizeBytes }
+        require(payload.size.toLong() <= limits.maxTotalAttachmentBytes - currentBytes) {
+            "Adding this attachment would exceed maxTotalAttachmentBytes."
+        }
+        return translate {
+            NativeBridge.nativeAddMatroskaAttachment(
+                handle, attachment.fileName, attachment.mediaType,
+                attachment.description, attachment.uid, payload
+            )
+        }
+    }
+
+    fun replaceMatroskaAttachment(
+        handle: Long,
+        index: Int,
+        attachment: MatroskaAttachmentInput,
+        limits: ResourceLimits
+    ): Boolean {
+        require(index >= 0) { "Matroska attachment index must not be negative." }
+        val payload = validateMatroskaAttachmentInput(attachment, limits)
+        val capabilities = formatInfo(handle).capabilities
+        if (AudioCapability.MATROSKA_ATTACHMENTS_WRITE !in capabilities) return false
+        val current = matroskaAttachments(handle, limits)
+        val previous = current.getOrNull(index) ?: return false
+        val retainedBytes = current.sumOf { it.sizeBytes } - previous.sizeBytes
+        require(payload.size.toLong() <= limits.maxTotalAttachmentBytes - retainedBytes) {
+            "Replacing this attachment would exceed maxTotalAttachmentBytes."
+        }
+        return translate {
+            NativeBridge.nativeReplaceMatroskaAttachment(
+                handle, index, attachment.fileName, attachment.mediaType,
+                attachment.description, attachment.uid, payload
+            )
+        }
+    }
+
+    fun removeMatroskaAttachment(handle: Long, index: Int): Boolean {
+        require(index >= 0) { "Matroska attachment index must not be negative." }
+        if (AudioCapability.MATROSKA_ATTACHMENTS_REMOVE !in formatInfo(handle).capabilities) return false
+        return translate { NativeBridge.nativeRemoveMatroskaAttachment(handle, index) }
+    }
+
+    fun removeAllMatroskaAttachments(handle: Long): Boolean {
+        if (AudioCapability.MATROSKA_ATTACHMENTS_REMOVE !in formatInfo(handle).capabilities) return false
+        return translate { NativeBridge.nativeRemoveAllMatroskaAttachments(handle) }
+    }
+
+    private fun validateMatroskaAttachmentInput(
+        attachment: MatroskaAttachmentInput,
+        limits: ResourceLimits
+    ): ByteArray {
+        fun validateText(value: String?, field: String, required: Boolean) {
+            if (required) require(!value.isNullOrBlank()) { "Matroska attachment $field must not be blank." }
+            if (value == null) return
+            require('\u0000' !in value) { "Matroska attachment $field must not contain NUL." }
+            require(value.toByteArray(Charsets.UTF_8).size <= limits.maxTextFieldBytes) {
+                "Matroska attachment $field exceeds maxTextFieldBytes."
+            }
+        }
+        validateText(attachment.fileName, "file name", true)
+        validateText(attachment.mediaType, "MIME type", true)
+        validateText(attachment.description, "description", false)
+        val payload = attachment.copyData()
+        val size = payload.size.toLong()
+        require(size in 1L..limits.maxAttachmentBytes) {
+            "Matroska attachment data must be non-empty and within maxAttachmentBytes."
+        }
+        return payload
     }
 
     fun shortenAudioProperties(handle: Long): ShortenAudioProperties? = translate {

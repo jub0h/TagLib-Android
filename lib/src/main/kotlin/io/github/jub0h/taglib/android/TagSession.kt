@@ -494,6 +494,53 @@ class TagSession internal constructor(
             NativeSessionAdapter.setMatroskaChapterEditions(handle, editions, resourceLimits)
         }
 
+
+    /** Returns ordered Matroska attachment metadata without transferring payload bytes. */
+    @Throws(TagLibException::class)
+    fun matroskaAttachments(): List<MatroskaAttachment> = withNativeSession { handle ->
+        NativeSessionAdapter.matroskaAttachments(handle, resourceLimits)
+    }
+
+    /** Reads only the selected attachment payload, subject to the configured attachment limits. */
+    @Throws(TagLibException::class)
+    fun readMatroskaAttachment(index: Int): ByteArray {
+        require(index >= 0) { "Matroska attachment index must not be negative." }
+        return withNativeSession { handle ->
+            NativeSessionAdapter.readMatroskaAttachment(handle, index, resourceLimits)
+        }
+    }
+
+    /** Adds an attachment when the source can be safely rewritten; otherwise returns false. */
+    @Throws(TagLibException::class)
+    fun addMatroskaAttachment(attachment: MatroskaAttachmentInput): Boolean =
+        withNativeSession { handle ->
+            NativeSessionAdapter.addMatroskaAttachment(handle, attachment, resourceLimits)
+        }
+
+    /** Replaces one attachment at its current snapshot index. */
+    @Throws(TagLibException::class)
+    fun replaceMatroskaAttachment(index: Int, attachment: MatroskaAttachmentInput): Boolean {
+        require(index >= 0) { "Matroska attachment index must not be negative." }
+        return withNativeSession { handle ->
+            NativeSessionAdapter.replaceMatroskaAttachment(handle, index, attachment, resourceLimits)
+        }
+    }
+
+    /** Removes one attachment at its current snapshot index. */
+    @Throws(TagLibException::class)
+    fun removeMatroskaAttachment(index: Int): Boolean {
+        require(index >= 0) { "Matroska attachment index must not be negative." }
+        return withNativeSession { handle ->
+            NativeSessionAdapter.removeMatroskaAttachment(handle, index)
+        }
+    }
+
+    /** Removes all attachments when the source is eligible for safe mutation. */
+    @Throws(TagLibException::class)
+    fun removeAllMatroskaAttachments(): Boolean = withNativeSession { handle ->
+        NativeSessionAdapter.removeAllMatroskaAttachments(handle)
+    }
+
     /** Returns Shorten-specific technical properties, or null for other formats or an unavailable properties object. */
     @get:Throws(TagLibException::class)
     val shortenAudioProperties: ShortenAudioProperties?

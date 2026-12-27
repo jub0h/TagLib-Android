@@ -239,6 +239,28 @@ final class NativeBridge {
             long handle, NativeMatroskaChapterEdition[] editions
     ) throws NativeTagLibException;
 
+    static native NativeMatroskaAttachment[] nativeGetMatroskaAttachments(long handle)
+            throws NativeTagLibException;
+
+    static native byte[] nativeReadMatroskaAttachment(long handle, int index)
+            throws NativeTagLibException;
+
+    static native boolean nativeAddMatroskaAttachment(
+            long handle, String fileName, String mediaType, String description,
+            long uid, byte[] data
+    ) throws NativeTagLibException;
+
+    static native boolean nativeReplaceMatroskaAttachment(
+            long handle, int index, String fileName, String mediaType, String description,
+            long uid, byte[] data
+    ) throws NativeTagLibException;
+
+    static native boolean nativeRemoveMatroskaAttachment(long handle, int index)
+            throws NativeTagLibException;
+
+    static native boolean nativeRemoveAllMatroskaAttachments(long handle)
+            throws NativeTagLibException;
+
     static native NativeModAudioProperties nativeGetModAudioProperties(long handle)
             throws NativeTagLibException;
 

@@ -52,6 +52,9 @@ include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_container_patch.cmake")
 # 2.3.2 source. The script fails closed if upstream code differs.
 include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_scan_patch.cmake")
 
+# Add metadata-only enumeration and bounded single-attachment reads to the pinned Matroska parser.
+include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_matroska_attachment_patch.cmake")
+
 # Compile the session-scoped decompression budget into TagLib so its ID3v2
 # frame parser can enforce limits before allocating expanded frame data.
 target_sources(
@@ -102,6 +105,7 @@ add_library(
         operations/matroska_properties_operations.cpp
         operations/matroska_tag_operations.cpp
         operations/matroska_chapter_operations.cpp
+        operations/matroska_attachment_operations.cpp
         operations/wav_info_operations.cpp
         operations/wav_broadcast_operations.cpp
         operations/riff_chunk_operations.cpp
@@ -150,6 +154,7 @@ add_library(
         jni/matroska_properties_jni.cpp
         jni/matroska_tags_jni.cpp
         jni/matroska_chapters_jni.cpp
+        jni/matroska_attachments_jni.cpp
         jni/wav_info_jni.cpp
         jni/wav_broadcast_jni.cpp
         jni/riff_chunk_jni.cpp

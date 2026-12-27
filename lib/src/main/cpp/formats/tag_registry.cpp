@@ -26,7 +26,10 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         return {"COMMON_TAG_READ", "COMMON_TAG_WRITE", "MULTI_VALUE_PROPERTIES",
                 "MATROSKA_AUDIO_PROPERTIES_READ", "MATROSKA_SIMPLE_TAGS_READ",
                 "MATROSKA_SIMPLE_TAGS_WRITE", "CHAPTERS_READ", "CHAPTERS_WRITE",
-                "CHAPTERS_CREATE", "CHAPTERS_REMOVE"};
+                "CHAPTERS_CREATE", "CHAPTERS_REMOVE", "MATROSKA_ATTACHMENTS_READ",
+                "MATROSKA_ATTACHMENTS_WRITE", "MATROSKA_ATTACHMENTS_CREATE",
+                "MATROSKA_ATTACHMENTS_REMOVE",
+                "EMBEDDED_PICTURES_READ"};
     }
     std::vector<std::string> result;
     switch (format_) {
@@ -192,7 +195,7 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
         std::vector<std::string> result = {
                 "COMMON_TAG_READ", "MULTI_VALUE_PROPERTIES",
                 "MATROSKA_AUDIO_PROPERTIES_READ", "MATROSKA_SIMPLE_TAGS_READ",
-                "CHAPTERS_READ"
+                "CHAPTERS_READ", "MATROSKA_ATTACHMENTS_READ", "EMBEDDED_PICTURES_READ"
         };
         if (hasWritableTagSession()) {
             result.emplace_back("COMMON_TAG_WRITE");
@@ -200,6 +203,9 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
             result.emplace_back("CHAPTERS_WRITE");
             result.emplace_back("CHAPTERS_CREATE");
             result.emplace_back("CHAPTERS_REMOVE");
+            result.emplace_back("MATROSKA_ATTACHMENTS_WRITE");
+            result.emplace_back("MATROSKA_ATTACHMENTS_CREATE");
+            result.emplace_back("MATROSKA_ATTACHMENTS_REMOVE");
         }
         return result;
     }

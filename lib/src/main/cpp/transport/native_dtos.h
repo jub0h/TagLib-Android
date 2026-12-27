@@ -261,6 +261,23 @@ struct NativeMatroskaAudioPropertiesRecord {
     jint bitsPerSample = 0;
 };
 
+struct NativeMatroskaAttachmentRecord {
+    jint index = -1;
+    std::string fileName;
+    std::string mediaType;
+    std::string description;
+    uint64_t uid = 0U;
+    uint64_t sizeBytes = 0U;
+};
+
+struct NativeMatroskaAttachmentInputRecord {
+    std::string fileName;
+    std::string mediaType;
+    std::string description;
+    uint64_t uid = 0U;
+    std::vector<uint8_t> data;
+};
+
 struct NativeModAudioPropertiesRecord {
     jlong instrumentCount = 0;
     jint lengthInPatterns = 0;

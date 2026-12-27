@@ -17,15 +17,18 @@ enum class ResourceProfile {
  * A null [maxFileSizeBytes] disables only the source-size ceiling. Structural
  * validation and the per-read allocation ceiling remain mandatory.
  *
- * Text and artwork budgets constrain detached snapshots and mutation inputs
- * returned or transported through the public API. Artwork MIME and description
- * fields have additional byte ceilings. Container, compression, and scan
+ * Text, artwork, and attachment budgets constrain detached snapshots and mutation inputs
+ * returned or transported through the public API. Artwork MIME/description and
+ * attachment count, per-item bytes, and aggregate payload bytes have separate ceilings. Container, compression, and scan
  * groups additionally bound instrumented parser structures, compressed-frame
  * expansion, and cumulative source traversal. These controls do not provide a hard limit for every
  * allocation performed internally by TagLib while parsing.
  *
  * @property maxArtworkMimeBytes Maximum UTF-8 byte length of an artwork MIME field.
  * @property maxArtworkDescriptionBytes Maximum UTF-8 byte length of an artwork description.
+ * @property maxAttachmentBytes Maximum payload size of one Matroska attachment.
+ * @property maxAttachmentCount Maximum number of Matroska attachments in one session snapshot.
+ * @property maxTotalAttachmentBytes Maximum aggregate size of Matroska attachment payloads.
  */
 data class ResourceLimits @JvmOverloads constructor(
     val maxFileSizeBytes: Long?,
@@ -40,7 +43,10 @@ data class ResourceLimits @JvmOverloads constructor(
     val compressionLimits: CompressionLimits = CompressionLimits(),
     val scanLimits: ScanLimits = ScanLimits(),
     val maxArtworkMimeBytes: Int = DEFAULT_MAX_ARTWORK_MIME_BYTES,
-    val maxArtworkDescriptionBytes: Int = DEFAULT_MAX_ARTWORK_DESCRIPTION_BYTES
+    val maxArtworkDescriptionBytes: Int = DEFAULT_MAX_ARTWORK_DESCRIPTION_BYTES,
+    val maxAttachmentBytes: Long = DEFAULT_MAX_ATTACHMENT_BYTES,
+    val maxAttachmentCount: Int = DEFAULT_MAX_ATTACHMENT_COUNT,
+    val maxTotalAttachmentBytes: Long = DEFAULT_MAX_TOTAL_ATTACHMENT_BYTES
 ) {
     init {
         require(
@@ -76,6 +82,18 @@ data class ResourceLimits @JvmOverloads constructor(
         require(maxArtworkDescriptionBytes in 1..MAX_ARTWORK_DESCRIPTION_BYTES) {
             "maxArtworkDescriptionBytes must be within the supported absolute range."
         }
+        require(maxAttachmentBytes in 1L..MAX_ATTACHMENT_BYTES) {
+            "maxAttachmentBytes must be within the supported absolute range."
+        }
+        require(maxAttachmentCount in 1..MAX_ATTACHMENT_COUNT) {
+            "maxAttachmentCount must be within the supported absolute range."
+        }
+        require(maxTotalAttachmentBytes in 1L..MAX_TOTAL_ATTACHMENT_BYTES) {
+            "maxTotalAttachmentBytes must be within the supported absolute range."
+        }
+        require(maxAttachmentBytes <= maxTotalAttachmentBytes) {
+            "maxAttachmentBytes must not exceed maxTotalAttachmentBytes."
+        }
         require(
             containerLimits.maxContainerItemsPerLevel <= containerLimits.maxTotalContainerItems
         ) {
@@ -101,11 +119,17 @@ data class ResourceLimits @JvmOverloads constructor(
         private const val DEFAULT_MAX_TOTAL_ARTWORK_BYTES = 24L * 1024L * 1024L
         private const val DEFAULT_MAX_ARTWORK_MIME_BYTES = 127
         private const val DEFAULT_MAX_ARTWORK_DESCRIPTION_BYTES = 64 * 1024
+        private const val DEFAULT_MAX_ATTACHMENT_BYTES = 8L * 1024L * 1024L
+        private const val DEFAULT_MAX_ATTACHMENT_COUNT = 16
+        private const val DEFAULT_MAX_TOTAL_ATTACHMENT_BYTES = 24L * 1024L * 1024L
         private const val MAX_ARTWORK_BYTES = 32L * 1024L * 1024L
         private const val MAX_ARTWORK_COUNT = 256
         private const val MAX_TOTAL_ARTWORK_BYTES = 64L * 1024L * 1024L
         private const val MAX_ARTWORK_MIME_BYTES = 1024
         private const val MAX_ARTWORK_DESCRIPTION_BYTES = 1024 * 1024
+        private const val MAX_ATTACHMENT_BYTES = 32L * 1024L * 1024L
+        private const val MAX_ATTACHMENT_COUNT = 256
+        private const val MAX_TOTAL_ATTACHMENT_BYTES = 64L * 1024L * 1024L
         private const val MAX_FILE_SIZE_BYTES = 64L * 1024L * 1024L * 1024L
         private const val MAX_SINGLE_READ_BYTES = 256 * 1024 * 1024
         private const val MAX_METADATA_BYTES = 512L * 1024L * 1024L
@@ -168,6 +192,9 @@ private object ResourceLimitProfiles {
                 maxArtworkBytes = 32L * 1024L * 1024L,
                 maxArtworkCount = 64,
                 maxTotalArtworkBytes = 64L * 1024L * 1024L,
+                maxAttachmentBytes = 32L * 1024L * 1024L,
+                maxAttachmentCount = 64,
+                maxTotalAttachmentBytes = 64L * 1024L * 1024L,
                 containerLimits = ContainerLimits(128, 16_384, 65_536),
                 compressionLimits = CompressionLimits(
                     256L * 1024L * 1024L,

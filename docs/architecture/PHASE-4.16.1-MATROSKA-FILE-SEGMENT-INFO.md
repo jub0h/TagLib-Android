@@ -2,7 +2,7 @@
 
 ## Scope
 
-This phase admits `Matroska::File` and exposes the technical properties that TagLib 2.3.2 makes available through its public `Matroska::Properties` API. It also introduces public read-style and write-style selectors. Matroska metadata access and guarded flat SimpleTag operations were added in phase 4.16.2; direct chapter editions, chapters, and displays were added in phase 4.16.3. Attachments, tracks, and EBML elements remain deferred.
+This phase admits `Matroska::File` and exposes the technical properties that TagLib 2.3.2 makes available through its public `Matroska::Properties` API. It also introduces public read-style and write-style selectors. Matroska metadata access and guarded flat SimpleTag operations were added in phase 4.16.2; direct chapter editions, chapters, and displays were added in phase 4.16.3. Phase 4.16.4 subsequently adds metadata-only attachment enumeration, bounded selected-payload reads, guarded attachment mutations for eligible empty sources, and read-only artwork extraction for image MIME attachments. Tracks and generic EBML traversal remain deferred.
 
 ## Parser admission
 
@@ -21,7 +21,7 @@ This phase admits `Matroska::File` and exposes the technical properties that Tag
 | `AVERAGE` | `Average` | Scans the Segment for general audio properties. |
 | `ACCURATE` | `Accurate` | Performs the additional SeekHead and Cues position validation required by TagLib. |
 
-The selected style is retained by `NativeSession` and reused when saved-copy validation reparses a file. The checked descriptor stream's single-read and cumulative scan budgets remain active. These budgets do not claim to cap every allocation internal to TagLib. Because `FAST` can stop before Tags, Attachments, or Chapters later in a Segment, the 4.16.2 mutation eligibility check disables writes on FAST sessions whose source exceeds 512 KiB; use `AVERAGE` or `ACCURATE` when mutation of a large file is required.
+The selected style is retained by `NativeSession` and reused when saved-copy validation reparses a file. The checked descriptor stream's single-read and cumulative scan budgets remain active. These budgets do not claim to cap every allocation internal to TagLib. Because `FAST` can stop before Tags, Attachments, or Chapters later in a Segment, the Matroska mutation eligibility check (completed in 4.16.4) disables writes on FAST sessions whose source exceeds 512 KiB; use `AVERAGE` or `ACCURATE` when mutation of a large file is required.
 
 ## Public properties
 
@@ -47,13 +47,13 @@ The public `MatroskaWriteStyle` values preserve the order of TagLib's `WriteStyl
 - `DO_NOT_SHRINK`
 - `AVOID_INSERT`
 
-TagLib's `Matroska::File::save()` calls `loadAttachedFileData()` before serialization, materializing every deferred attachment payload. Phase 4.16.1 therefore retained a byte-identical no-op save for unchanged copies. Phases 4.16.2 and 4.16.3 enable serialization only after a guarded SimpleTag/common-tag or Chapters mutation on an eligible source with no original Tags block or reported complex elements; those files have no deferred attachments or original chapters for the serializer to materialize. All other Matroska files retain the byte-identical no-op save path. Explicit write styles now reach the upstream serializer only for eligible changed copies.
+TagLib's `Matroska::File::save()` calls `loadAttachedFileData()` before serialization, materializing every deferred attachment payload. Phase 4.16.1 therefore retained a byte-identical no-op save for unchanged copies. Phases 4.16.2–4.16.4 enable serialization only after a guarded SimpleTag/common-tag, Chapters, or attachment mutation on an eligible source with no pre-existing Tags, Chapters, Attachments, or other complex elements, including empty structural blocks; those files have no deferred source attachments or original chapters for the serializer to materialize. All other Matroska files retain the byte-identical no-op save path. Explicit write styles now reach the upstream serializer only for eligible changed copies.
 
 Publishing a saved Matroska Working Copy remains available. The publish path is explicitly separated from metadata mutation checks.
 
 ## Capabilities and unavailable operations
 
-The original phase 4.16.1 implementation advertised only `MATROSKA_AUDIO_PROPERTIES_READ`. Phase 4.16.2 adds `COMMON_TAG_READ`, `MULTI_VALUE_PROPERTIES`, `MATROSKA_SIMPLE_TAGS_READ`, and conditionally `COMMON_TAG_WRITE`/`MATROSKA_SIMPLE_TAGS_WRITE`. Phase 4.16.3 adds `CHAPTERS_READ` and conditionally `CHAPTERS_WRITE`, `CHAPTERS_CREATE`, and `CHAPTERS_REMOVE`. Tag-family lists remain empty because Matroska Tags are not an ID3/APEv2-style tag family. Artwork remains unavailable: Matroska pictures are attachments, and their bounded adapter is deferred to phase 4.16.4. Attachments, tracks, cues, SeekHead, and generic EBML element access remain unavailable.
+The original phase 4.16.1 implementation advertised only `MATROSKA_AUDIO_PROPERTIES_READ`. Phase 4.16.2 adds `COMMON_TAG_READ`, `MULTI_VALUE_PROPERTIES`, `MATROSKA_SIMPLE_TAGS_READ`, and conditionally `COMMON_TAG_WRITE`/`MATROSKA_SIMPLE_TAGS_WRITE`. Phase 4.16.3 adds `CHAPTERS_READ` and conditionally `CHAPTERS_WRITE`, `CHAPTERS_CREATE`, and `CHAPTERS_REMOVE`. Tag-family lists remain empty because Matroska Tags are not an ID3/APEv2-style tag family. Phase 4.16.4 now exposes image MIME attachments through the read-only generic artwork adapter and adds dedicated attachment metadata/payload operations. Generic artwork mutation remains unavailable. Tracks, cues, SeekHead, and generic EBML element access remain future work.
 
 The follow-up work is intentionally split across roadmap phases:
 

@@ -2,6 +2,8 @@
 
 #include "matroska/matroskatag.h"
 
+#include <cctype>
+
 namespace taglib_android::internal {
 
 TagLib::AudioProperties *NativeSession::audioProperties(const char *operation) {
@@ -151,8 +153,52 @@ std::vector<NativeArtworkRecord> NativeSession::artworkSnapshot(
 ) {
     ensureOpen(operation);
     if (format_ == Format::MATROSKA) {
-        throw NativeFailure(kUnsupportedFormat, operation,
-                "Matroska pictures are stored as attachments and are not exposed by the artwork adapter; attachment support is deferred to phase 4.16.4.");
+        const auto attachments = matroskaAttachments();
+        std::vector<NativeArtworkRecord> result;
+        uint64_t totalBytes = 0U;
+        for (const auto &attachment : attachments) {
+            if (attachment.mediaType.size() <= 6U) continue;
+            std::string mediaPrefix = attachment.mediaType.substr(0U, 6U);
+            std::transform(mediaPrefix.begin(), mediaPrefix.end(), mediaPrefix.begin(),
+                    [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+            if (mediaPrefix != "image/") continue;
+            if (result.size() >= maxArtworkCount_) {
+                throw NativeFailure(kResourceLimit, operation,
+                        "Matroska image attachment count exceeds maxArtworkCount.",
+                        0, "maxArtworkCount", static_cast<jlong>(result.size() + 1U),
+                        static_cast<jlong>(maxArtworkCount_));
+            }
+            if (attachment.sizeBytes > maxArtworkBytes_
+                    || attachment.sizeBytes > maxTotalArtworkBytes_ - std::min(totalBytes, maxTotalArtworkBytes_)) {
+                throw NativeFailure(kResourceLimit, operation,
+                        "Matroska image attachments exceed the configured artwork byte budgets.",
+                        0, "maxArtworkBytes", static_cast<jlong>(attachment.sizeBytes),
+                        static_cast<jlong>(maxArtworkBytes_));
+            }
+            totalBytes += attachment.sizeBytes;
+            if (attachment.mediaType.size() > maxArtworkMimeBytes_
+                    || attachment.description.size() > maxArtworkDescriptionBytes_) {
+                throw NativeFailure(kResourceLimit, operation,
+                        "Matroska image attachment metadata exceeds artwork text limits.");
+            }
+            NativeArtworkRecord record;
+            record.sizeBytes = attachment.sizeBytes;
+            record.mimeType = attachment.mediaType;
+            record.description = attachment.description;
+            record.pictureType = "Other";
+            if (dataIndex >= 0 && static_cast<size_t>(dataIndex) == result.size()) {
+                const TagLib::ByteVector payload = readMatroskaAttachment(
+                        static_cast<unsigned int>(attachment.index));
+                if (static_cast<uint64_t>(payload.size()) != attachment.sizeBytes) {
+                    throw NativeFailure(kInvalidFile, operation,
+                            "The selected Matroska image attachment changed size during extraction.");
+                }
+                record.data = payload;
+            }
+            result.push_back(std::move(record));
+        }
+        verifyStream(operation);
+        return result;
     }
     taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
     taglib_android::ScopedContainerBudget containerScope(containerBudget_);

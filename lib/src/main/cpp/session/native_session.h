@@ -50,6 +50,9 @@ public:
             jlong maxTotalArtworkBytes,
             jint maxArtworkMimeBytes,
             jint maxArtworkDescriptionBytes,
+            jlong maxAttachmentBytes,
+            jint maxAttachmentCount,
+            jlong maxTotalAttachmentBytes,
             taglib_android::ContainerBudgetState containerBudget,
             taglib_android::CompressionBudgetState compressionBudget,
             taglib_android::ScanBudgetLimits scanLimits,
@@ -152,6 +155,20 @@ public:
             const std::vector<NativeMatroskaChapterEditionRecord> &editions
     );
 
+    std::vector<NativeMatroskaAttachmentRecord> matroskaAttachments();
+
+    TagLib::ByteVector readMatroskaAttachment(unsigned int index);
+
+    bool addMatroskaAttachment(const NativeMatroskaAttachmentInputRecord &attachment);
+
+    bool replaceMatroskaAttachment(
+            unsigned int index, const NativeMatroskaAttachmentInputRecord &attachment
+    );
+
+    bool removeMatroskaAttachment(unsigned int index);
+
+    bool removeAllMatroskaAttachments();
+
     bool modAudioProperties(NativeModAudioPropertiesRecord *result);
 
     bool itAudioProperties(NativeItAudioPropertiesRecord *result);
@@ -230,6 +247,9 @@ public:
     uint64_t maxTotalArtworkBytes() const;
     uint64_t maxArtworkMimeBytes() const;
     uint64_t maxArtworkDescriptionBytes() const;
+    uint64_t maxAttachmentBytes() const;
+    uint64_t maxAttachmentCount() const;
+    uint64_t maxTotalAttachmentBytes() const;
     unsigned int maxContainerDepth() const;
     unsigned int maxContainerItemsPerLevel() const;
     unsigned int maxTotalContainerItems() const;
@@ -459,6 +479,9 @@ private:
     uint64_t maxTotalArtworkBytes_;
     uint64_t maxArtworkMimeBytes_;
     uint64_t maxArtworkDescriptionBytes_;
+    uint64_t maxAttachmentBytes_;
+    uint64_t maxAttachmentCount_;
+    uint64_t maxTotalAttachmentBytes_;
     taglib_android::ContainerBudgetState containerBudget_;
     taglib_android::CompressionBudgetState compressionBudget_;
     taglib_android::ScanBudgetLimits scanLimits_;
@@ -467,6 +490,7 @@ private:
     bool matroskaTagMutationSafe_;
     bool matroskaTagsModified_;
     bool matroskaChaptersModified_;
+    bool matroskaAttachmentsModified_;
     bool saved_;
     uint64_t streamBytesReadBase_;
     uint64_t streamReadCallsBase_;

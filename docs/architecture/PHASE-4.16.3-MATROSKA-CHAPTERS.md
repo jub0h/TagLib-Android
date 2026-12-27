@@ -26,7 +26,7 @@ The binding permits mutation only for an eligible source that had no pre-existin
 
 A chapter mutation marks the Matroska Working Copy dirty and enters the existing guarded `Matroska::File::save(WriteStyle)` path. The unchanged-copy byte-preserving save checkpoint remains in place. The safe-write eligibility check excludes sources with attachments, so the upstream serializer does not need to materialize deferred attachment payloads for a chapter write.
 
-This phase does not expose image extraction or attachment mutation. Matroska cover images remain deferred to phase 4.16.4, where their attachment representation can receive independent resource limits.
+At the time of phase 4.16.3, image extraction and attachment mutation were deferred. Phase 4.16.4 adds independent attachment count and byte limits, metadata-only enumeration, bounded selected-payload reads, and read-only image-artwork adaptation. Existing source Attachments blocks remain ineligible for mutation.
 
 ## Resource limits
 

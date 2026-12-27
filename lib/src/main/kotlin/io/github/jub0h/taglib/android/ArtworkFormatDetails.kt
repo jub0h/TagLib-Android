@@ -11,6 +11,7 @@ enum class ArtworkStorageFormat {
     ASF_WM_PICTURE,
     MP4_COVR,
     APE_COVER_ART,
+    MATROSKA_ATTACHMENTS,
     TAGLIB_COMPLEX_PROPERTY,
     UNSUPPORTED
 }
@@ -73,10 +74,15 @@ data class ArtworkFormatDetails(
                 false, false, false, false, false, false, null, false,
                 "No verified format-specific artwork adapter is enabled."
             )
+            AudioFormat.MATROSKA -> ArtworkFormatDetails(
+                ArtworkStorageFormat.MATROSKA_ATTACHMENTS, "Matroska::AttachedFile",
+                true, false, false, false, false, true, null, false,
+                "Matroska images are stored as Attachments. Use matroskaAttachments() and readMatroskaAttachment(); generic PictureType and artwork mutation are not represented."
+            )
             AudioFormat.SHORTEN, AudioFormat.DSDIFF, AudioFormat.MOD, AudioFormat.IT, AudioFormat.S3M,
-            AudioFormat.XM, AudioFormat.MATROSKA -> ArtworkFormatDetails(
+            AudioFormat.XM -> ArtworkFormatDetails(
                 ArtworkStorageFormat.UNSUPPORTED, "", false, false, false, false,
-                false, false, null, false, if (format == AudioFormat.MATROSKA) "Matroska pictures are stored as attachments; the bounded attachment adapter is deferred to phase 4.16.4." else "The active parser does not expose a verified artwork adapter."
+                false, false, null, false, "The active parser does not expose a verified artwork adapter."
             )
         }
     }

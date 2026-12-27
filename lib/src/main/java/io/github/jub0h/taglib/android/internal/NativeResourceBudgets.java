@@ -1,6 +1,6 @@
 package io.github.jub0h.taglib.android.internal;
 
-/** Flat JNI transport. Field order: container (3), compression (6), scan (3). */
+/** Flat JNI transport. Field order: container (3), compression (6), scan (3), attachments (3). */
 final class NativeResourceBudgets {
     final int maxContainerDepth;
     final int maxContainerItemsPerLevel;
@@ -14,13 +14,17 @@ final class NativeResourceBudgets {
     final long maxScanBytes;
     final long maxScanReadOperations;
     final long maxScanSeekOperations;
+    final long maxAttachmentBytes;
+    final int maxAttachmentCount;
+    final long maxTotalAttachmentBytes;
 
     NativeResourceBudgets(
             int maxContainerDepth, int maxContainerItemsPerLevel, int maxTotalContainerItems,
             long maxCompressedInputBytesPerFrame, long maxExpandedBytesPerFrame,
             int maxCompressionRatio, long maxTotalCompressedInputBytes,
             long maxTotalExpandedBytes, int maxDecompressionOperations,
-            long maxScanBytes, long maxScanReadOperations, long maxScanSeekOperations
+            long maxScanBytes, long maxScanReadOperations, long maxScanSeekOperations,
+            long maxAttachmentBytes, int maxAttachmentCount, long maxTotalAttachmentBytes
     ) {
         this.maxContainerDepth = maxContainerDepth;
         this.maxContainerItemsPerLevel = maxContainerItemsPerLevel;
@@ -34,5 +38,8 @@ final class NativeResourceBudgets {
         this.maxScanBytes = maxScanBytes;
         this.maxScanReadOperations = maxScanReadOperations;
         this.maxScanSeekOperations = maxScanSeekOperations;
+        this.maxAttachmentBytes = maxAttachmentBytes;
+        this.maxAttachmentCount = maxAttachmentCount;
+        this.maxTotalAttachmentBytes = maxTotalAttachmentBytes;
     }
 }

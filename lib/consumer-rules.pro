@@ -193,3 +193,5 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeMatroskaChapterDisplay { *; }
 -keep class io.github.jub0h.taglib.android.internal.NativeMatroskaChapter { *; }
 -keep class io.github.jub0h.taglib.android.internal.NativeMatroskaChapterEdition { *; }
+
+-keepclassmembers class io.github.jub0h.taglib.android.internal.NativeMatroskaAttachment { <fields>; <init>(...); }
