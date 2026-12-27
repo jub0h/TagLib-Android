@@ -74,65 +74,65 @@ It must be updated whenever the project structure or file responsibilities chang
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLib.kt` | Provides the public entry point for opening local files, filesystem paths, and supported Android URIs with immutable open options; Context-backed File/path and content URI sessions expose their respective publication paths, and MediaStore batch write-permission requests are created without launching UI. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Owns the Android source descriptor, opaque native handle, optional private working copy, and local or content URI publication target; serializes session operations, executes grouped metadata, artwork, APE item, MP4 item, chapter, Matroska SimpleTag, Matroska chapter-edition and attachment mutations with one save and no publication, exposes ID3v1/ID3v2 details and frame operations, typed APE and MP4 items, APE footer and Monkey's Audio file/property details, AIFF/AIFF-C, DSF, DSDIFF, Matroska, Musepack, TrueAudio, WavPack, and Shorten technical properties, Matroska read/write-style selection, chapter-edition access, metadata-only attachments, bounded attachment extraction/mutation, per-track snapshots, cue points, SeekHead entries, typed EBML snapshots and separately budgeted binary-element reads, DSDIFF DIIN/ID3v2 families and bounded read-only chunk snapshots/payloads, shared TRACKER_METADATA snapshots and common-property writes for MOD/IT/S3M/XM, MP4 cover-art, chapter, bounded atom-inspection, WAV RIFF chunk snapshots and bounded payload reads, live tag-presence, guarded strip operations, and FAST/VERIFIED content publication. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Defines immutable open options, resource profiles, source/read/text/artwork/attachment/EBML-binary/container/compression/scan policy groups, and the selected Matroska read style (bounded FAST by default). |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaOptions.kt` | Defines the public Matroska FAST/AVERAGE/ACCURATE read styles and COMPACT/DO_NOT_SHRINK/AVOID_INSERT write styles. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaAudioProperties.kt` | Defines a detached snapshot of Matroska document type/version, first recognized audio CodecID, Segment title, and bit depth; complete per-track enumeration is provided separately by `MatroskaTrack`. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaChapterDisplay.kt` | Defines one localized Matroska chapter display string. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaChapter.kt` | Defines one direct-child Matroska chapter with nanosecond timestamps, raw UID bits, hidden state, and immutable displays. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaChapterEdition.kt` | Defines one Matroska chapter edition with raw UID bits, default/ordered flags, and an immutable ordered list of direct chapters. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaAttachment.kt` | Defines detached Matroska attachment metadata, including ordered index, name, MIME, description, UID, and declared byte size. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaAttachmentInput.kt` | Defines a defensive-copy input payload for bounded Matroska attachment creation and replacement. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaTrack.kt` | Defines detached audio/video TrackEntry properties, preserving raw unsigned numeric fields and optional codec/name/language details. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaCuePoint.kt` | Defines detached CuePoint and CueTrackPositions records, including Segment ticks, cluster/relative positions, optional timing and reference-time values. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaSeekHeadEntry.kt` | Defines a detached SeekHead target with its Segment-relative position and a nullable resolved absolute file offset. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaEbmlSnapshot.kt` | Defines immutable EBML element descriptors, typed payload wrappers for Master/UInt/Float/String/Binary/DeferredBinary/Void/Opaque elements, VINT and unknown-size metadata, and bounded binary payload access through TagSession. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ResourceBudgets.kt` | Defines validated immutable container, compression, and scan budget groups with absolute ceilings. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaOptions.kt` | Defines the public Matroska FAST/AVERAGE/ACCURATE read styles and COMPACT/DO_NOT_SHRINK/AVOID_INSERT write styles. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaAudioProperties.kt` | Defines a detached snapshot of Matroska document type/version, first recognized audio CodecID, Segment title, and bit depth; complete per-track enumeration is provided separately by `MatroskaTrack`. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaChapterDisplay.kt` | Defines one localized Matroska chapter display string. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaChapter.kt` | Defines one direct-child Matroska chapter with nanosecond timestamps, raw UID bits, hidden state, and immutable displays. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaChapterEdition.kt` | Defines one Matroska chapter edition with raw UID bits, default/ordered flags, and an immutable ordered list of direct chapters. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaAttachment.kt` | Defines detached Matroska attachment metadata, including ordered index, name, MIME, description, UID, and declared byte size. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaAttachmentInput.kt` | Defines a defensive-copy input payload for bounded Matroska attachment creation and replacement. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaTrack.kt` | Defines detached audio/video TrackEntry properties, preserving raw unsigned numeric fields and optional codec/name/language details. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaCuePoint.kt` | Defines detached CuePoint and CueTrackPositions records, including Segment ticks, cluster/relative positions, optional timing and reference-time values. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaSeekHeadEntry.kt` | Defines a detached SeekHead target with its Segment-relative position and a nullable resolved absolute file offset. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaEbmlSnapshot.kt` | Defines immutable EBML element descriptors, typed payload wrappers for Master/UInt/Float/String/Binary/DeferredBinary/Void/Opaque elements, VINT and unknown-size metadata, and bounded binary payload access through TagSession. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/ResourceBudgets.kt` | Defines validated immutable container, compression, and scan budget groups with absolute ceilings. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagLibException.kt` | Defines the public exception hierarchy for source, parser, resource-limit, source-change, permission-recovery, publication-integrity, reason-coded publication, and cleanup failures. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioProperties.kt` | Defines the public immutable snapshot of common technical audio properties, including duration, bitrate, sample rate, and channel count. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AiffAudioProperties.kt` | Defines the detached AIFF/AIFF-C bit-depth, sample-frame, compression-identifier, and compression-name snapshot with defensive byte-array ownership. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/DsfAudioProperties.kt` | Defines the detached DSF format-version, format-ID, channel-type, bit-depth, sample-count, and per-channel block-size snapshot. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/DsdiffAudioProperties.kt` | Defines detached DSDIFF bit-depth and per-channel sample-count measurements. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/DsdiffChunkInfo.kt` | Defines one detached root or immediate child DSDIFF chunk record, including its parent index, opaque payload offset/size, padding, known-ID, and container flags. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/DsdiffChunkSnapshot.kt` | Defines an immutable flattened DSDIFF root/child chunk snapshot with root-level convenience access and a validated total count. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Artwork.kt` | Defines public embedded-picture metadata, standardized picture categories, detached picture-byte snapshots with owned JNI-byte adoption, and conversion between the common input model and TagLib PICTURE records. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkFormatDetails.kt` | Describes the native artwork storage adapter selected for a format and the picture metadata fields that representation can preserve. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkInput.kt` | Defines validated immutable input metadata and defensively owned non-empty image bytes for artwork mutation, including absolute MIME/description ceilings; it does not perform image decoding. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Defines public audio format, granular operation-capability, and tag-family identifiers, together with an immutable format snapshot that separates format support, session availability, and their effective intersection. Matroska advertises common PropertyMap, flat SimpleTag, chapter, attachment-metadata and image-artwork read operations; mutation capabilities are session-gated to complete writable sources without pre-existing Tags, Chapters, Attachments or other complex elements, including empty structural elements. Image attachments participate in generic artwork reads, while generic artwork mutation remains disabled. Existing capability identifiers retain their original ordinals; new Matroska identifiers are appended. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v1TagInfo.kt` | Defines the detected ID3v1 version, raw genre byte, track number, default text encoding, and source/write field-width details. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v1Genres.kt` | Exposes TagLib's canonical ID3v1 genre table and case-sensitive name/index lookups without duplicating the upstream table. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v2TagInfo.kt` | Defines the immutable ID3v2 header, size, padding, and ordered frame-identifier snapshot. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v2FrameInfo.kt` | Defines a detached immutable frame snapshot with flags, sizes, parsed ID, and defensive rendered bytes. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v2WriteVersion.kt` | Selects ID3v2.3 or ID3v2.4 for explicit versioned saves on supported formats. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ApeItem.kt` | Defines a detached APE item snapshot with its key, typed value, and read-only flag. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ApeItemValue.kt` | Defines immutable APE text, binary, locator, and reserved values with defensive byte ownership. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ApeTagInfo.kt` | Defines source-presence, footer, declared-item, parsed-item, and size measurements for APE tags. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ApeFileInfo.kt` | Defines original-source APE and ID3v1 presence flags reported by the Monkey's Audio parser. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ApeAudioProperties.kt` | Defines detached Monkey's Audio version, sample format, sample-frame, duration, bitrate, rate, and channel measurements. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MpcAudioProperties.kt` | Defines detached Musepack stream-version, frame-count, sample-count, and Q8.8 ReplayGain measurements. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/WavPackAudioProperties.kt` | Defines detached WavPack version, bit-depth, lossless/DSD mode, and sample-frame measurements. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ShortenAudioProperties.kt` | Defines detached Shorten version, file-type code, bit depth, and sample-frame measurements. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaAudioProperties.kt` | Defines detached Matroska document type/version, recognized audio CodecID, Segment title, and bit-depth measurements. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaOptions.kt` | Defines Matroska read and write style enums with bounded-read defaults and phase-specific no-op save semantics. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TtaAudioProperties.kt` | Defines detached TrueAudio version, bit-depth, and sample-frame measurements, preserving TagLib's TTA version-1 parsing boundary. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4Item.kt` | Defines one detached MP4 item snapshot with its key, typed value, atom data type, and TagLib handler. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4ItemType.kt` | Defines MP4 item value types, TagLib ItemFactory handler names, and MP4 cover-art encoding identifiers. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4ItemValue.kt` | Defines detached typed MP4 item values, including scalar/list values, binary payloads, cover-art entries, raw STEM bytes, and opaque unknown item bytes with defensive ownership. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4Chapter.kt` | Defines the independent Nero/QuickTime chapter selector, detached chapter entry/list models, malformed/absent/present state, and derived duration field. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4Atom.kt` | Defines one immutable MP4 atom hierarchy entry with snapshot-relative path, byte offsets/sizes, container metadata, UUID user type, and private session/snapshot ownership tokens. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4AudioProperties.kt` | Defines the detached MP4 technical-properties snapshot and stable codec enum while retaining the raw codec FourCC. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Defines the common metadata read/write contract, including multi-value properties, explicit unsupported-data removal, nullable convenience fields, and the destructive tracker COMMENT-to-module-name semantics. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteResult.kt` | Defines the immutable result of common metadata mutation, including values TagLib could not apply. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransaction.kt` | Defines the ordered write-transaction DSL for grouping common, family-scoped, unsupported-data, complex-property, artwork, MP4 item/cover-art/chapter, tag-family, and raw ID3v1 genre mutations before one save. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransactionResult.kt` | Defines immutable per-operation and transaction-level outcomes, including partial application, unattempted operations, save failure, and native-session invalidation. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagPublicationResult.kt` | Reports completed local atomic replacement or non-atomic content URI publication, including read-back verification and durability outcomes. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/PublishMode.kt` | Selects FAST content URI publication or VERIFIED publication with post-write SHA-256 read-back. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/FileSourceResolver.kt` | Resolves `File`, filesystem paths represented as files, `file://`, and `content://` sources into parcel descriptors; validates local publication candidates and opens their parent directory without retaining a Context. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/LocalPublicationTarget.kt` | Owns the retained parent-directory descriptor and destination entry name used by descriptor-relative atomic publication. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/ContentUriPublicationTarget.kt` | Retains only the application ContentResolver and source Uri, opens fresh `rw` and read-back descriptors, verifies complete provider content using bounded-buffer SHA-256, and translates recoverable API 29+ write permission requests. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/WorkingCopyManager.kt` | Creates exclusive private working-copy files, validates directory and source identity, checks available storage and source-size budgets, copies and verifies content with a fixed buffer, synchronizes the copy, acquires its exclusive advisory lock, and opportunistically removes only verified orphan copies while holding the directory coordination lock. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/WorkingCopy.kt` | Owns a session working-copy descriptor and lock; safely removes only the original file identity it created and releases the descriptor on session close. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeExceptionMapper.kt` | Maps stable internal JNI error codes into the public Kotlin exception hierarchy, including read-only metadata and ID3v1 genre writes, save, storage, source-change, and publication failures. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter, maps Matroska read/write styles and detached properties, SimpleTags, chapter editions, attachments, tracks, cues, SeekHead entries, and EBML snapshots, validates Matroska and other container structures/resource budgets, converts detached APE/ASF/AIFF/DSF/DSDIFF/MPC/TTA/WavPack/Shorten/Matroska/MP4/RIFF DTOs, validates atom, DSDIFF, RIFF and EBML snapshots and bounded payload reads, transports metadata mutation, save/publication, and file-lock operations, and converts native snapshots/results—including separate format and session capability sets—into public Kotlin models. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/IoMetricsSnapshot.kt` | Defines the internal detached snapshot of stream, container, decompression, and artwork-transfer counters. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/AudioProperties.kt` | Defines the public immutable snapshot of common technical audio properties, including duration, bitrate, sample rate, and channel count. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/riff/AiffAudioProperties.kt` | Defines the detached AIFF/AIFF-C bit-depth, sample-frame, compression-identifier, and compression-name snapshot with defensive byte-array ownership. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/DsfAudioProperties.kt` | Defines the detached DSF format-version, format-ID, channel-type, bit-depth, sample-count, and per-channel block-size snapshot. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/DsdiffAudioProperties.kt` | Defines detached DSDIFF bit-depth and per-channel sample-count measurements. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/DsdiffChunkInfo.kt` | Defines one detached root or immediate child DSDIFF chunk record, including its parent index, opaque payload offset/size, padding, known-ID, and container flags. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/DsdiffChunkSnapshot.kt` | Defines an immutable flattened DSDIFF root/child chunk snapshot with root-level convenience access and a validated total count. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/artwork/Artwork.kt` | Defines public embedded-picture metadata, standardized picture categories, detached picture-byte snapshots with owned JNI-byte adoption, and conversion between the common input model and TagLib PICTURE records. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/artwork/ArtworkFormatDetails.kt` | Describes the native artwork storage adapter selected for a format and the picture metadata fields that representation can preserve. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/artwork/ArtworkInput.kt` | Defines validated immutable input metadata and defensively owned non-empty image bytes for artwork mutation, including absolute MIME/description ceilings; it does not perform image decoding. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/AudioFormatInfo.kt` | Defines public audio format, granular operation-capability, and tag-family identifiers, together with an immutable format snapshot that separates format support, session availability, and their effective intersection. Matroska advertises common PropertyMap, flat SimpleTag, chapter, attachment-metadata and image-artwork read operations; mutation capabilities are session-gated to complete writable sources without pre-existing Tags, Chapters, Attachments or other complex elements, including empty structural elements. Image attachments participate in generic artwork reads, while generic artwork mutation remains disabled. Existing capability identifiers retain their original ordinals; new Matroska identifiers are appended. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/id3/v1/Id3v1TagInfo.kt` | Defines the detected ID3v1 version, raw genre byte, track number, default text encoding, and source/write field-width details. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/id3/v1/Id3v1Genres.kt` | Exposes TagLib's canonical ID3v1 genre table and case-sensitive name/index lookups without duplicating the upstream table. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/id3/v2/Id3v2TagInfo.kt` | Defines the immutable ID3v2 header, size, padding, and ordered frame-identifier snapshot. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/id3/v2/Id3v2FrameInfo.kt` | Defines a detached immutable frame snapshot with flags, sizes, parsed ID, and defensive rendered bytes. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/id3/v2/Id3v2WriteVersion.kt` | Selects ID3v2.3 or ID3v2.4 for explicit versioned saves on supported formats. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ape/ApeItem.kt` | Defines a detached APE item snapshot with its key, typed value, and read-only flag. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ape/ApeItemValue.kt` | Defines immutable APE text, binary, locator, and reserved values with defensive byte ownership. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ape/ApeTagInfo.kt` | Defines source-presence, footer, declared-item, parsed-item, and size measurements for APE tags. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ape/ApeFileInfo.kt` | Defines original-source APE and ID3v1 presence flags reported by the Monkey's Audio parser. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ape/ApeAudioProperties.kt` | Defines detached Monkey's Audio version, sample format, sample-frame, duration, bitrate, rate, and channel measurements. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/MpcAudioProperties.kt` | Defines detached Musepack stream-version, frame-count, sample-count, and Q8.8 ReplayGain measurements. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/WavPackAudioProperties.kt` | Defines detached WavPack version, bit-depth, lossless/DSD mode, and sample-frame measurements. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/ShortenAudioProperties.kt` | Defines detached Shorten version, file-type code, bit depth, and sample-frame measurements. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaAudioProperties.kt` | Defines detached Matroska document type/version, recognized audio CodecID, Segment title, and bit-depth measurements. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaOptions.kt` | Defines Matroska read and write style enums with bounded-read defaults and phase-specific no-op save semantics. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/TtaAudioProperties.kt` | Defines detached TrueAudio version, bit-depth, and sample-frame measurements, preserving TagLib's TTA version-1 parsing boundary. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/mp4/Mp4Item.kt` | Defines one detached MP4 item snapshot with its key, typed value, atom data type, and TagLib handler. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/mp4/Mp4ItemType.kt` | Defines MP4 item value types, TagLib ItemFactory handler names, and MP4 cover-art encoding identifiers. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/mp4/Mp4ItemValue.kt` | Defines detached typed MP4 item values, including scalar/list values, binary payloads, cover-art entries, raw STEM bytes, and opaque unknown item bytes with defensive ownership. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/mp4/Mp4Chapter.kt` | Defines the independent Nero/QuickTime chapter selector, detached chapter entry/list models, malformed/absent/present state, and derived duration field. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/mp4/Mp4Atom.kt` | Defines one immutable MP4 atom hierarchy entry with snapshot-relative path, byte offsets/sizes, container metadata, UUID user type, and private session/snapshot ownership tokens. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/mp4/Mp4AudioProperties.kt` | Defines the detached MP4 technical-properties snapshot and stable codec enum while retaining the raw codec FourCC. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/AudioTag.kt` | Defines the common metadata read/write contract, including multi-value properties, explicit unsupported-data removal, nullable convenience fields, and the destructive tracker COMMENT-to-module-name semantics. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/publication/TagWriteResult.kt` | Defines the immutable result of common metadata mutation, including values TagLib could not apply. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/publication/TagWriteTransaction.kt` | Defines the ordered write-transaction DSL for grouping common, family-scoped, unsupported-data, complex-property, artwork, MP4 item/cover-art/chapter, tag-family, and raw ID3v1 genre mutations before one save. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/publication/TagWriteTransactionResult.kt` | Defines immutable per-operation and transaction-level outcomes, including partial application, unattempted operations, save failure, and native-session invalidation. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/publication/TagPublicationResult.kt` | Reports completed local atomic replacement or non-atomic content URI publication, including read-back verification and durability outcomes. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/publication/PublishMode.kt` | Selects FAST content URI publication or VERIFIED publication with post-write SHA-256 read-back. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/publication/FileSourceResolver.kt` | Resolves `File`, filesystem paths represented as files, `file://`, and `content://` sources into parcel descriptors; validates local publication candidates and opens their parent directory without retaining a Context. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/publication/LocalPublicationTarget.kt` | Owns the retained parent-directory descriptor and destination entry name used by descriptor-relative atomic publication. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/publication/ContentUriPublicationTarget.kt` | Retains only the application ContentResolver and source Uri, opens fresh `rw` and read-back descriptors, verifies complete provider content using bounded-buffer SHA-256, and translates recoverable API 29+ write permission requests. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/publication/WorkingCopyManager.kt` | Creates exclusive private working-copy files, validates directory and source identity, checks available storage and source-size budgets, copies and verifies content with a fixed buffer, synchronizes the copy, acquires its exclusive advisory lock, and opportunistically removes only verified orphan copies while holding the directory coordination lock. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/publication/WorkingCopy.kt` | Owns a session working-copy descriptor and lock; safely removes only the original file identity it created and releases the descriptor on session close. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeExceptionMapper.kt` | Maps stable internal JNI error codes into the public Kotlin exception hierarchy, including read-only metadata and ID3v1 genre writes, save, storage, source-change, and publication failures. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Keeps package-private Java JNI classes behind a Kotlin adapter, maps Matroska read/write styles and detached properties, SimpleTags, chapter editions, attachments, tracks, cues, SeekHead entries, and EBML snapshots, validates Matroska and other container structures/resource budgets, converts detached APE/ASF/AIFF/DSF/DSDIFF/MPC/TTA/WavPack/Shorten/Matroska/MP4/RIFF DTOs, validates atom, DSDIFF, RIFF and EBML snapshots and bounded payload reads, transports metadata mutation, save/publication, and file-lock operations, and converts native snapshots/results—including separate format and session capability sets—into public Kotlin models. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/publication/IoMetricsSnapshot.kt` | Defines the internal detached snapshot of stream, container, decompression, and artwork-transfer counters. |
 
 ## Internal Java JNI Contract
 
@@ -433,11 +433,11 @@ TagLib patch and is not claimed by this phase.
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v1TagInfo.kt` | Defines the detected ID3v1 version, raw genre byte, track number, default text encoding, and source/write field-width details. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v1Genres.kt` | Exposes TagLib's canonical ID3v1 genre table and case-sensitive name/index lookups without duplicating the upstream table. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/id3/v1/Id3v1TagInfo.kt` | Defines the detected ID3v1 version, raw genre byte, track number, default text encoding, and source/write field-width details. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/id3/v1/Id3v1Genres.kt` | Exposes TagLib's canonical ID3v1 genre table and case-sensitive name/index lookups without duplicating the upstream table. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes nullable ID3v1 details, raw genre-number reads/writes, and existing family-scoped create/strip/property operations. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransaction.kt` | Performs ID3v1-specific validation during transaction preflight for family-scoped text mutations and includes raw genre-byte mutation in ordered transactions. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates Latin-1 representability, byte widths, numeric fields and canonical genre names before JNI; converts native ID3v1 details and genre table snapshots. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/publication/TagWriteTransaction.kt` | Performs ID3v1-specific validation during transaction preflight for family-scoped text mutations and includes raw genre-byte mutation in ordered transactions. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Validates Latin-1 representability, byte widths, numeric fields and canonical genre names before JNI; converts native ID3v1 details and genre table snapshots. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares detached ID3v1 info, raw genre-byte mutation, and canonical genre-table JNI operations. |
 | `lib/src/main/cpp/native_bridge.cpp` | Uses TagLib's ID3v1 tag and genre APIs, repeats write validation natively, and preserves unknown raw genre bytes. |
 | `docs/architecture/PHASE-4.9.1-ID3V1.md` | Documents ID3v1 version detection, write constraints, genre semantics, format coverage, and TagLib normalization behavior. |
@@ -446,10 +446,10 @@ TagLib patch and is not claimed by this phase.
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v2TagInfo.kt` | Defines the immutable ID3v2 header, size, padding, and ordered frame-identifier snapshot. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v2WriteVersion.kt` | Selects ID3v2.3 or ID3v2.4 for explicit versioned saves on supported formats. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/id3/v2/Id3v2TagInfo.kt` | Defines the immutable ID3v2 header, size, padding, and ordered frame-identifier snapshot. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/id3/v2/Id3v2WriteVersion.kt` | Selects ID3v2.3 or ID3v2.4 for explicit versioned saves on supported formats. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes nullable ID3v2 structural snapshots and explicit versioned save while keeping publication separate. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts the detached ID3v2 snapshot and maps public write versions to native version values. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Converts the detached ID3v2 snapshot and maps public write versions to native version values. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeId3v2Info.java` | Carries a detached ID3v2 structural snapshot across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares ID3v2 structural snapshot and versioned-save JNI operations. |
 | `lib/src/main/cpp/native_bridge.cpp` | Reads TagLib ID3v2 header/frame details, derives safe padding, rejects known lossy structural states, and dispatches versioned saves only to formats with upstream overloads. |
@@ -460,9 +460,9 @@ TagLib patch and is not claimed by this phase.
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v2FrameInfo.kt` | Exposes immutable frame identity, index, payload/header sizes, header flags, and a defensive copy of TagLib-rendered frame bytes. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/id3/v2/Id3v2FrameInfo.kt` | Exposes immutable frame identity, index, payload/header sizes, header flags, and a defensive copy of TagLib-rendered frame bytes. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes ordered frame snapshots and binary add, indexed replace/remove, and remove-by-ID operations. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Enforces frame input limits and maps JNI frame DTOs into detached public snapshots. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Enforces frame input limits and maps JNI frame DTOs into detached public snapshots. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeId3v2Frame.java` | Carries frame details and a defensive rendered-byte copy across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares ID3v2 frame snapshot and mutation JNI operations. |
 | `lib/src/main/cpp/native_bridge.cpp` | Uses TagLib `FrameFactory`, `Frame::render`, and `Tag::frameList/addFrame/removeFrame/removeFrames` with per-session metadata budgets. |
@@ -473,12 +473,12 @@ TagLib patch and is not claimed by this phase.
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ApeItem.kt` | Defines a detached APE item snapshot with its key, typed value, and read-only flag. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ApeItemValue.kt` | Defines immutable text, binary, locator, and reserved values with defensive byte ownership. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ApeTagInfo.kt` | Defines source-presence and footer-derived item-count/size details. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ape/ApeItem.kt` | Defines a detached APE item snapshot with its key, typed value, and read-only flag. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ape/ApeItemValue.kt` | Defines immutable text, binary, locator, and reserved values with defensive byte ownership. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ape/ApeTagInfo.kt` | Defines source-presence and footer-derived item-count/size details. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes APE item enumeration, case-insensitive lookup, footer information, item creation/replacement, and individual removal. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransaction.kt` | Adds APE item creation/replacement/removal to ordered write transactions with Kotlin preflight validation. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates APE keys, UTF-8 text and binary budgets, and converts detached APE DTOs to public Kotlin models. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/publication/TagWriteTransaction.kt` | Adds APE item creation/replacement/removal to ordered write transactions with Kotlin preflight validation. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Validates APE keys, UTF-8 text and binary budgets, and converts detached APE DTOs to public Kotlin models. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeApeItem.java` | Carries one typed APE item snapshot or mutation input across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeApeTagInfo.java` | Carries APE source/footer measurements across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares APE item snapshot, lookup, footer, mutation/removal, Monkey's Audio file-presence, and technical-property JNI operations. |
@@ -497,10 +497,10 @@ TagLib patch and is not claimed by this phase.
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ApeFileInfo.kt` | Defines original-source APE and ID3v1 presence for Monkey's Audio files. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ApeAudioProperties.kt` | Defines detached format-specific technical properties, preserving TagLib's zero defaults. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ape/ApeFileInfo.kt` | Defines original-source APE and ID3v1 presence for Monkey's Audio files. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ape/ApeAudioProperties.kt` | Defines detached format-specific technical properties, preserving TagLib's zero defaults. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes APE file presence and technical properties only for Monkey's Audio sessions. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts detached APE file and audio-properties JNI records into public Kotlin models. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Converts detached APE file and audio-properties JNI records into public Kotlin models. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeApeFileInfo.java` | Carries original-source APE and ID3v1 presence across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeApeAudioProperties.java` | Carries Monkey's Audio technical measurements across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares APE file-presence and APE-specific audio-properties JNI operations. |
@@ -515,11 +515,11 @@ TagLib patch and is not claimed by this phase.
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AsfAttribute.kt` | Defines one detached ASF attribute value with exact name, language selector, stream selector, and typed value. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AsfAttributeValue.kt` | Defines text, defensive binary/GUID bytes, boolean, unsigned Word/DWord, raw-bit QWord, and parsed WM/Picture values. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/asf/AsfAttribute.kt` | Defines one detached ASF attribute value with exact name, language selector, stream selector, and typed value. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/asf/AsfAttributeValue.kt` | Defines text, defensive binary/GUID bytes, boolean, unsigned Word/DWord, raw-bit QWord, and parsed WM/Picture values. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes ASF attribute enumeration, exact-name lookup/presence, single and multivalue replacement, append, and whole-key removal. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransaction.kt` | Adds ASF attribute replacement, append, and removal to ordered write transactions with Kotlin preflight validation. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates ASF UTF-8, selector ranges, typed values, picture metadata, and aggregate metadata/artwork budgets; converts detached ASF DTOs. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/publication/TagWriteTransaction.kt` | Adds ASF attribute replacement, append, and removal to ordered write transactions with Kotlin preflight validation. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Validates ASF UTF-8, selector ranges, typed values, picture metadata, and aggregate metadata/artwork budgets; converts detached ASF DTOs. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeAsfAttribute.java` | Carries one typed ASF attribute snapshot or mutation input across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares ASF attribute enumeration, exact-name lookup/presence, replacement, append, and removal JNI operations. |
 | `lib/src/main/cpp/transport/native_dtos.h` | Defines the detached native ASF attribute record and typed-value discriminator. |
@@ -536,9 +536,9 @@ TagLib patch and is not claimed by this phase.
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AsfAudioProperties.kt` | Defines the detached ASF-specific audio-properties snapshot and the codec enum corresponding to TagLib 2.3.2. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/asf/AsfAudioProperties.kt` | Defines the detached ASF-specific audio-properties snapshot and the codec enum corresponding to TagLib 2.3.2. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes `asfAudioProperties` for ASF sessions while returning null for other formats or when TagLib has no properties object. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts the JNI snapshot, normalizes unavailable measurements and empty codec strings, and maps unknown codec ordinals to `UNKNOWN`. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Converts the JNI snapshot, normalizes unavailable measurements and empty codec strings, and maps unknown codec ordinals to `UNKNOWN`. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeAsfAudioProperties.java` | Carries the immutable ASF technical-properties snapshot across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeAiffAudioProperties.java` | Carries the detached AIFF/AIFF-C technical-properties snapshot and raw compression identifier across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares ASF and AIFF-specific audio-properties read operations. |
@@ -560,10 +560,10 @@ TagLib patch and is not claimed by this phase.
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/WavInfoField.kt` | Defines a detached RIFF INFO field with its exact four-byte ASCII identifier and TagLib-decoded UTF-8 text. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/riff/WavInfoField.kt` | Defines a detached RIFF INFO field with its exact four-byte ASCII identifier and TagLib-decoded UTF-8 text. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes WAV INFO field enumeration, exact-ID lookup, create/replace, and removal without routing through the generic property map. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransaction.kt` | Adds ordered RIFF INFO field creation/replacement and removal with transaction preflight validation. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates four-byte INFO identifiers, Unicode text, field count, and aggregate metadata budgets; converts detached JNI fields. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/publication/TagWriteTransaction.kt` | Adds ordered RIFF INFO field creation/replacement and removal with transaction preflight validation. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Validates four-byte INFO identifiers, Unicode text, field count, and aggregate metadata budgets; converts detached JNI fields. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeWavInfoField.java` | Carries one immutable RIFF INFO field across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares RIFF INFO enumeration, lookup, create/replace, and removal JNI operations. |
 | `lib/src/main/cpp/transport/native_dtos.h` | Defines the detached native RIFF INFO field record. |
@@ -580,10 +580,10 @@ TagLib patch and is not claimed by this phase.
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/WavBroadcastInfo.kt` | Defines a detached snapshot of WAV BEXT and iXML chunk presence. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/riff/WavBroadcastInfo.kt` | Defines a detached snapshot of WAV BEXT and iXML chunk presence. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes BEXT as defensive raw bytes, iXML as TagLib-decoded UTF-8 text, and effective chunk presence including pending Working Copy mutations. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransaction.kt` | Adds ordered complete-payload BEXT/iXML replacements and removals with preflight resource validation. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates metadata/text/chunk ceilings and transports absent versus present-empty values without collapsing them. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/publication/TagWriteTransaction.kt` | Adds ordered complete-payload BEXT/iXML replacements and removals with preflight resource validation. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Validates metadata/text/chunk ceilings and transports absent versus present-empty values without collapsing them. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeWavBroadcastInfo.java` | Carries immutable BEXT/iXML presence flags across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares WAV broadcast-metadata presence, payload reads, and complete-payload mutations. |
 | `lib/src/main/cpp/transport/native_dtos.h` | Defines the detached WAV broadcast-metadata presence record. |
@@ -601,10 +601,10 @@ TagLib patch and is not claimed by this phase.
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/RiffChunkInfo.kt` | Defines one detached RIFF chunk entry with its four-byte identifier, payload size, payload offset, padding, and conservative known-identifier flag. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/RiffChunkSnapshot.kt` | Defines an immutable ordered snapshot of top-level WAV RIFF chunks. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/riff/RiffChunkInfo.kt` | Defines one detached RIFF chunk entry with its four-byte identifier, payload size, payload offset, padding, and conservative known-identifier flag. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/riff/RiffChunkSnapshot.kt` | Defines an immutable ordered snapshot of top-level WAV RIFF chunks. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes WAV-only chunk snapshots and individually bounded payload reads. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates detached chunk records and enforces container, metadata, and per-read budgets. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Validates detached chunk records and enforces container, metadata, and per-read budgets. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeRiffChunkInfo.java` / `NativeRiffChunkSnapshot.java` | Carry one chunk record and the complete detached chunk list across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares RIFF chunk snapshot and indexed payload-read JNI operations. |
 | `lib/src/main/cpp/formats/wav/inspectable_wav_file.h` | Derives from `RIFF::WAV::File` and publishes only TagLib's protected read-only chunk accessors; no generic chunk mutator is exposed. |
@@ -623,9 +623,9 @@ TagLib patch and is not claimed by this phase.
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AiffAudioProperties.kt` | Exposes detached AIFF/AIFF-C bit depth, sample-frame count, AIFF-C flag, raw compression identifier, and TagLib-decoded compression name. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/riff/AiffAudioProperties.kt` | Exposes detached AIFF/AIFF-C bit depth, sample-frame count, AIFF-C flag, raw compression identifier, and TagLib-decoded compression name. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes AIFF-specific audio properties while reusing existing ID3v2 tag, frame, presence, versioned-save, and strip APIs. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates the detached AIFF DTO and converts its measurements and copied compression identifier into the public snapshot. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Validates the detached AIFF DTO and converts its measurements and copied compression identifier into the public snapshot. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeAiffAudioProperties.java` | Carries the detached AIFF/AIFF-C technical-properties snapshot and raw compression identifier across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares the AIFF-specific audio-properties JNI operation. |
 | `lib/src/main/cpp/transport/native_dtos.h` | Defines the detached native AIFF audio-properties record. |
@@ -643,9 +643,9 @@ TagLib 2.3.2 does not expose AIFF INFO, BEXT, or iXML accessors. Those WAV-speci
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MpcAudioProperties.kt` | Exposes Musepack stream version, frame/sample counts, and signed Q8.8 ReplayGain measurements. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/MpcAudioProperties.kt` | Exposes Musepack stream version, frame/sample counts, and signed Q8.8 ReplayGain measurements. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes MPC-specific technical properties and reuses the generic APEv2/ID3v1 presence, create, snapshot, mutation, and strip operations. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts the detached MPC JNI record and maps an unavailable version/sample count to null. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Converts the detached MPC JNI record and maps an unavailable version/sample count to null. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMpcAudioProperties.java` | Carries the Musepack technical-properties snapshot across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares the MPC-specific audio-properties JNI operation. |
 | `lib/src/main/cpp/transport/native_dtos.h` | Defines the detached native MPC properties record. |
@@ -661,9 +661,9 @@ TagLib 2.3.2 does not expose AIFF INFO, BEXT, or iXML accessors. Those WAV-speci
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TtaAudioProperties.kt` | Exposes the TTA header version and version-1 bit-depth/sample-frame measurements; returns null for fields TagLib does not parse. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/TtaAudioProperties.kt` | Exposes the TTA header version and version-1 bit-depth/sample-frame measurements; returns null for fields TagLib does not parse. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes `ttaAudioProperties` and reuses the existing ID3v1/ID3v2 family, frame, presence, creation, mutation, and selective-strip APIs. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts the primitive TrueAudio JNI snapshot and maps unsupported values to null. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Converts the primitive TrueAudio JNI snapshot and maps unsupported values to null. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTtaAudioProperties.java` | Carries the detached TrueAudio property values across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares the TrueAudio-specific audio-properties JNI operation. |
 | `lib/src/main/cpp/transport/native_dtos.h` | Defines the detached native TrueAudio properties record. |
@@ -679,9 +679,9 @@ TagLib 2.3.2 does not expose AIFF INFO, BEXT, or iXML accessors. Those WAV-speci
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ShortenAudioProperties.kt` | Exposes the parsed Shorten version, raw file-type code, bit depth, and unsigned sample-frame count as detached Kotlin values. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/ShortenAudioProperties.kt` | Exposes the parsed Shorten version, raw file-type code, bit depth, and unsigned sample-frame count as detached Kotlin values. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes Shorten-specific technical properties and the upstream read-only `SHORTEN_TAG` stub through generic tag snapshots; no Shorten mutation or strip operation is added. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates the Shorten sample-frame sentinel and converts the detached JNI DTO into the public model. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Validates the Shorten sample-frame sentinel and converts the detached JNI DTO into the public model. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeShortenAudioProperties.java` | Carries the detached Shorten technical-properties snapshot across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares the Shorten-specific audio-properties JNI operation. |
 | `lib/src/main/cpp/transport/native_dtos.h` | Defines the detached native Shorten audio-properties record. |
@@ -710,7 +710,7 @@ Shorten exposes no persisted tag family. `SHORTEN_TAG` is an addressable empty s
 | `lib/src/main/cpp/operations/complex_property_operations.cpp` | Scopes DSDIFF PICTURE reads/writes to embedded ID3v2 APIC frames; tracker artwork and complex metadata remain unsupported. |
 | `lib/src/main/cpp/operations/save_operations.cpp` | Enables DSDIFF ID3v2.3/2.4 serialization and skips unsupported tracker artwork preflight while retaining the normal concrete tracker `File::save()` route. |
 | `lib/src/main/cpp/jni/session_jni.cpp` | Propagates scan-budget exhaustion from probes and parser construction as a resource-limit failure. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Adds DSDIFF to the public format identity enum while retaining existing format ordinals and conservative capability reporting. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/AudioFormatInfo.kt` | Adds DSDIFF to the public format identity enum while retaining existing format ordinals and conservative capability reporting. |
 | `docs/architecture/PHASE-4.15.1-PARSER-ADMISSION.md` | Records bounded admission, parser ordering, detection limits, and the deliberate metadata-capability boundary. |
 
 After phase 4.15.2, DSDIFF exposes common metadata, DIIN/ID3v2 family operations, embedded ID3v2 artwork, DSDIFF properties, and bounded read-only chunk inspection. Phase 4.15.3 adds the shared `TRACKER_METADATA` family and limited common-property read/write operations to MOD, IT, S3M, and XM. Phase 4.15.4 adds detached format-specific property snapshots; pattern, instrument, sample, and effect structures remain outside the current binding.
@@ -719,11 +719,11 @@ After phase 4.15.2, DSDIFF exposes common metadata, DIIN/ID3v2 family operations
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/DsdiffAudioProperties.kt` | Exposes detached DSDIFF bit-depth and sample-count measurements. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/DsdiffChunkInfo.kt` | Models a root or immediate child chunk with flattened index, parent, payload offset/size, padding, known-ID, and container state. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/DsdiffChunkSnapshot.kt` | Provides immutable root and child chunk collections with count validation. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/DsdiffAudioProperties.kt` | Exposes detached DSDIFF bit-depth and sample-count measurements. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/DsdiffChunkInfo.kt` | Models a root or immediate child chunk with flattened index, parent, payload offset/size, padding, known-ID, and container state. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/DsdiffChunkSnapshot.kt` | Provides immutable root and child chunk collections with count validation. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes DSDIFF properties, a depth-first chunk snapshot, indexed payload reads, and existing DIIN/ID3v2 family operations. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates DSDIFF DTO indexes, IDs, parent references, offsets, sizes, nesting, counts, and payload byte limits. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Validates DSDIFF DTO indexes, IDs, parent references, offsets, sizes, nesting, counts, and payload byte limits. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeDsdiffAudioProperties.java` | Carries detached DSDIFF technical properties across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeDsdiffChunkInfo.java` / `NativeDsdiffChunkSnapshot.java` | Carry individual DSDIFF chunk records and the complete detached snapshot across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares DSDIFF properties, chunk-snapshot, and indexed payload-read JNI operations. |
@@ -737,7 +737,7 @@ After phase 4.15.2, DSDIFF exposes common metadata, DIIN/ID3v2 family operations
 | `lib/src/main/cpp/operations/complex_property_operations.cpp` | Restricts DSDIFF artwork reads/writes to ID3v2 APIC frames, not DIIN. |
 | `lib/src/main/cpp/operations/save_operations.cpp` | Routes explicit ID3v2.3/2.4 saves through `DSDIFF::File::save(tags, strip, version)`. |
 | `lib/src/main/cpp/CMakeLists.txt` / `lib/consumer-rules.pro` | Register native translation units and preserve JNI DTO constructors/fields. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Adds the `DIIN` family and DSDIFF audio-property capability while retaining existing enum ordinals. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/AudioFormatInfo.kt` | Adds the `DIIN` family and DSDIFF audio-property capability while retaining existing enum ordinals. |
 | `docs/architecture/PHASE-4.15.2-DSDIFF.md` | Records the public API contract, DIIN limitations, chunk hierarchy and budgets, save/strip behavior, and mutation restrictions. |
 
 TagLib 2.3.2 keeps its generic root/child chunk mutation helpers private. The public binding therefore exposes validated read-only snapshots and bounded payload reads, not arbitrary chunk replacement/removal. Family-level ID3v2/DIIN strip remains available through TagLib's public `DSDIFF::File::strip()` API.
@@ -746,9 +746,9 @@ TagLib 2.3.2 keeps its generic root/child chunk mutation helpers private. The pu
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/DsfAudioProperties.kt` | Exposes detached DSF format version/ID, channel type, bit depth, sample count, and block size per channel. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/simpleformats/DsfAudioProperties.kt` | Exposes detached DSF format version/ID, channel type, bit depth, sample count, and block size per channel. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes DSF-specific technical properties and reuses the existing ID3v2 creation, frame, versioned-save, and strip APIs. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts the primitive DSF JNI record and maps negative signed measurements to null while preserving zero. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Converts the primitive DSF JNI record and maps negative signed measurements to null while preserving zero. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeDsfAudioProperties.java` | Carries the detached DSF technical-properties snapshot across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMpcAudioProperties.java` | Carries detached Musepack-specific technical properties across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares the DSF-specific audio-properties JNI operation. |
@@ -772,12 +772,12 @@ TagLib 2.3.2 has no DSF `hasID3v2Tag()` or dedicated strip method. A non-empty p
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4Item.kt` | Defines one detached MP4 item snapshot with its key, typed value, atom data type, and TagLib handler. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4ItemType.kt` | Defines MP4 item value types, stable TagLib ItemFactory handler identifiers, and MP4 cover-art encoding identifiers. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4ItemValue.kt` | Defines detached typed MP4 item values, including scalar/list values, binary payloads, cover-art entries, raw STEM bytes, and opaque unknown item bytes with defensive ownership. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/mp4/Mp4Item.kt` | Defines one detached MP4 item snapshot with its key, typed value, atom data type, and TagLib handler. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/mp4/Mp4ItemType.kt` | Defines MP4 item value types, stable TagLib ItemFactory handler identifiers, and MP4 cover-art encoding identifiers. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/mp4/Mp4ItemValue.kt` | Defines detached typed MP4 item values, including scalar/list values, binary payloads, cover-art entries, raw STEM bytes, and opaque unknown item bytes with defensive ownership. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes item-map snapshots, key lookup and handler inspection, and Working Copy create/replace/remove operations. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransaction.kt` | Adds MP4 item creation/replacement/removal to ordered write transactions with preflight resource validation. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates item keys, native value ranges, text/binary sizes and artwork budgets, and converts detached MP4 DTOs to public Kotlin models. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/publication/TagWriteTransaction.kt` | Adds MP4 item creation/replacement/removal to ordered write transactions with preflight resource validation. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Validates item keys, native value ranges, text/binary sizes and artwork budgets, and converts detached MP4 DTOs to public Kotlin models. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMp4Item.java` | Carries one typed MP4 item snapshot or mutation input across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMp4CoverArt.java` | Carries one MP4 cover-art encoding and detached payload across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares MP4 item snapshot, lookup, handler, mutation and removal JNI operations. |
@@ -797,11 +797,11 @@ TagLib 2.3.2 has no DSF `hasID3v2Tag()` or dedicated strip method. A non-empty p
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4CoverArt.kt` | Defines a detached MP4 cover-art value with the native format enum, derived conventional MIME type, defensive image bytes, and byte count; empty existing payloads remain readable while write validation rejects them. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/mp4/Mp4CoverArt.kt` | Defines a detached MP4 cover-art value with the native format enum, derived conventional MIME type, defensive image bytes, and byte count; empty existing payloads remain readable while write validation rejects them. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes ordered MP4 `covr` reads, complete collection replacement, append, indexed replacement/removal, and explicit removal of typed or opaque `covr` data. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransaction.kt` | Adds MP4 cover-art collection and indexed mutations to ordered transactions with preflight artwork-budget validation and explicit not-applied outcomes for opaque records. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Reuses typed MP4 item transport and validates MP4 cover-art count, payload sizes, and aggregate metadata limits before JNI. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ArtworkFormatDetails.kt` | Reports the MP4 `covr` native format enum, derived MIME limitation, and fields that the MP4 representation cannot store. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/publication/TagWriteTransaction.kt` | Adds MP4 cover-art collection and indexed mutations to ordered transactions with preflight artwork-budget validation and explicit not-applied outcomes for opaque records. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Reuses typed MP4 item transport and validates MP4 cover-art count, payload sizes, and aggregate metadata limits before JNI. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/artwork/ArtworkFormatDetails.kt` | Reports the MP4 `covr` native format enum, derived MIME limitation, and fields that the MP4 representation cannot store. |
 | `lib/src/main/cpp/operations/complex_property_operations.cpp` | Prevents common `PICTURE` writes from overwriting an opaque/uninterpretable MP4 `covr`; explicit empty collection writes remain an intentional removal. |
 | `docs/architecture/PHASE-4.11.2-MP4-COVER-ART.md` | Documents the MP4 `CoverArt` contract, ordered mutations, common artwork interoperability, opaque-data behavior, and resource limits. |
 
@@ -811,10 +811,10 @@ The specialized API reuses the phase 4.11.1 typed `CoverArtList` JNI transport. 
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4Chapter.kt` | Defines the chapter-system selector, detached chapter entry and list-state models; chapter durations are derived read metadata and are ignored on writes. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/mp4/Mp4Chapter.kt` | Defines the chapter-system selector, detached chapter entry and list-state models; chapter durations are derived read metadata and are ignored on writes. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes independent Nero/QuickTime chapter snapshots, selected-system replacement, and selected-system removal in the Working Copy. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagWriteTransaction.kt` | Adds selected-system chapter replacement/removal to ordered transactions with Kotlin preflight validation. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates UTF-8 title/time constraints, checks detached read snapshots against resource limits, and converts chapter DTOs to public models. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/publication/TagWriteTransaction.kt` | Adds selected-system chapter replacement/removal to ordered transactions with Kotlin preflight validation. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Validates UTF-8 title/time constraints, checks detached read snapshots against resource limits, and converts chapter DTOs to public models. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMp4ChapterList.java` | Carries chapter state, title array, start-time array, and duration array through JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares chapter-system snapshot, replacement, and removal JNI operations. |
 | `lib/src/main/cpp/transport/native_dtos.h` | Defines detached native APE item/footer, chapter/list, and MP4 atom snapshot records without retaining TagLib objects. |
@@ -833,9 +833,9 @@ The specialized API reuses the phase 4.11.1 typed `CoverArtList` JNI transport. 
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Mp4AudioProperties.kt` | Exposes MP4-specific technical properties, the codec classification, and the raw codec FourCC. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/mp4/Mp4AudioProperties.kt` | Exposes MP4-specific technical properties, the codec classification, and the raw codec FourCC. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes `mp4AudioProperties`, live `hasMp4Tag()`, and the existing guarded `stripTag(MP4_ITEM_LIST)` operation. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts the MP4 audio-properties JNI DTO into nullable detached Kotlin measurements and exposes the live tag-presence query. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Converts the MP4 audio-properties JNI DTO into nullable detached Kotlin measurements and exposes the live tag-presence query. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMp4AudioProperties.java` | Carries the MP4 audio-properties snapshot across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares MP4 properties and `hasMP4Tag()` JNI operations. |
 | `lib/src/main/cpp/operations/mp4_properties_operations.cpp` | Reads `MP4::Properties` and performs bounded atom-tree preflight/postcondition checks for the TagLib MP4 strip operation. |
@@ -850,9 +850,9 @@ The specialized API reuses the phase 4.11.1 typed `CoverArtList` JNI transport. 
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ComplexProperty.kt` | Public typed `ComplexValue` hierarchy matching every TagLib 2.3.2 `Variant` type, with defensive binary copies, owned JNI transport bytes, and immutable nested collections. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/ComplexProperty.kt` | Public typed `ComplexValue` hierarchy matching every TagLib 2.3.2 `Variant` type, with defensive binary copies, owned JNI transport bytes, and immutable nested collections. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes complex-property key enumeration, typed reads, and replacement writes while retaining session locking and Working Copy semantics. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates recursive values against existing text, metadata-byte, and container budgets and converts between public Kotlin values and JNI DTOs. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Validates recursive values against existing text, metadata-byte, and container budgets and converts between public Kotlin values and JNI DTOs. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeComplexValue.java` | Immutable recursive JNI transport for scalar, string, binary, list, and map `Variant` values. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeComplexProperty.java` | Immutable JNI transport for one `VariantMap` record. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares native complex-property key, read, and write operations. |
@@ -878,10 +878,10 @@ The specialized API reuses the phase 4.11.1 typed `CoverArtList` JNI transport. 
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Adds immutable available and selectively strippable tag-family sets while retaining the existing public constructor. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTagSnapshot.kt` | Public detached immutable snapshot for one tag family, including properties, unsupported-data identifiers, complex keys, and source-presence state. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/AudioFormatInfo.kt` | Adds immutable available and selectively strippable tag-family sets while retaining the existing public constructor. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/AudioTagSnapshot.kt` | Public detached immutable snapshot for one tag family, including properties, unsupported-data identifiers, complex keys, and source-presence state. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes family enumeration, presence, creation, selective stripping, and family-scoped common/complex property operations. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts family snapshots and validates family-scoped operations before JNI transport. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Converts family snapshots and validates family-scoped operations before JNI transport. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares JNI operations for family snapshots, presence, creation, stripping, and family-scoped property operations. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeFormatInfo.java` | Transports present, available, and selectively strippable tag-family identifiers. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeTagFamilySnapshot.java` | Immutable Java DTO for one concrete tag-family snapshot. |
@@ -893,8 +893,8 @@ The specialized API reuses the phase 4.11.1 typed `CoverArtList` JNI transport. 
 
 | File | Responsibility |
 |---|---|
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/Id3v2TypedFrame.kt` | Public immutable semantic models for all TagLib 2.3.2 ID3v2 frame classes, including nested chapter/table-of-contents frames and opaque unknown frames. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/Id3v2TypedFrameCodec.kt` | Decodes and encodes typed ID3v2.3/2.4 frame representations, including nested frames and version-aware text encodings, without another JNI transport layer. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame.kt` | Public immutable semantic models for all TagLib 2.3.2 ID3v2 frame classes, including nested chapter/table-of-contents frames and opaque unknown frames. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/Id3v2TypedFrameCodec.kt` | Decodes and encodes typed ID3v2.3/2.4 frame representations, including nested frames and version-aware text encodings, without another JNI transport layer. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes typed frame snapshots, typed append and indexed typed replacement while reusing the generic frame mutation safeguards from phase 4.9.3. |
 | `docs/architecture/PHASE-4.9.4-TYPED-ID3V2-FRAMES.md` | Documents typed coverage, frame encoding rules, mutation behavior, resource budgets and preservation limitations. |
 
@@ -907,7 +907,7 @@ The specialized API reuses the phase 4.11.1 typed `CoverArtList` JNI transport. 
 | `lib/src/main/cpp/operations/write_operations.cpp` | Routes generic common-property replacement, update, merge, and removal through the existing TagLib tracker property-map implementation while protecting derived tracker names. |
 | `lib/src/main/cpp/operations/tag_operations.cpp` | Enables the intrinsic `TRACKER_METADATA` family snapshot and family-scoped property mutations; separate tag creation remains rejected. |
 | `lib/src/main/cpp/operations/save_operations.cpp` | Uses the existing concrete MOD/IT/S3M/XM `File::save()` implementations and skips generic artwork preflight for formats without artwork support. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` | Documents that tracker `COMMENT` is a multiline mapping over instrument/sample names, not an independent free-form comment. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/AudioTag.kt` | Documents that tracker `COMMENT` is a multiline mapping over instrument/sample names, not an independent free-form comment. |
 | `docs/architecture/PHASE-4.15.3-TRACKER-COMMON.md` | Records the supported `Mod::Tag` fields, per-format persistence behavior, source-presence rules, destructive COMMENT semantics, and unsupported capabilities. |
 
 MOD, IT, S3M, and XM expose one intrinsic `TRACKER_METADATA` family. `TITLE` and `COMMENT` are the only shared writable fields. `TRACKERNAME` is derived/read-only for MOD, IT, and S3M; XM persists it in its header. Artist, album, genre, year, and track are not implemented by `Mod::Tag`. `COMMENT` maps to newline-delimited instrument/sample names (and IT message text), so writing or clearing it can overwrite those module names. Tag creation, selective strip, artwork, multivalue properties, ID3v2 operations, and separate tag families remain unsupported.
@@ -925,14 +925,14 @@ MOD, IT, S3M, and XM expose one intrinsic `TRACKER_METADATA` family. `TITLE` and
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeItAudioProperties.java` | Immutable JNI transport for IT counts, version fields, flags, stereo state, and playback-control values. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeS3mAudioProperties.java` | Immutable JNI transport for S3M counts, versions, flags, stereo state, and playback-control values. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeXmAudioProperties.java` | Immutable JNI transport for XM counts, version, restart position, flags, and playback-control values. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ModAudioProperties.kt` | Public immutable MOD-specific snapshot. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ItAudioProperties.kt` | Public immutable IT-specific snapshot and TagLib-compatible flag/special constants. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/S3mAudioProperties.kt` | Public immutable S3M-specific snapshot and TagLib-compatible flag constants. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/XmAudioProperties.kt` | Public immutable XM-specific snapshot and frequency-table flag constant. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/tracker/ModAudioProperties.kt` | Public immutable MOD-specific snapshot. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/tracker/ItAudioProperties.kt` | Public immutable IT-specific snapshot and TagLib-compatible flag/special constants. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/tracker/S3mAudioProperties.kt` | Public immutable S3M-specific snapshot and TagLib-compatible flag constants. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/tracker/XmAudioProperties.kt` | Public immutable XM-specific snapshot and frequency-table flag constant. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares the four native tracker-properties snapshot calls. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts the four detached tracker DTOs into public Kotlin snapshots and enforces their unsigned field-width ranges. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Converts the four detached tracker DTOs into public Kotlin snapshots and enforces their unsigned field-width ranges. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes `modAudioProperties`, `itAudioProperties`, `s3mAudioProperties`, and `xmAudioProperties`; common channel counts remain in `audioProperties`. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Adds the four tracker-specific audio-property read capability identifiers without changing existing enum ordinals. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/AudioFormatInfo.kt` | Adds the four tracker-specific audio-property read capability identifiers without changing existing enum ordinals. |
 | `lib/consumer-rules.pro` | Preserves the four JNI tracker DTO classes and their constructors/fields. |
 | `lib/src/main/cpp/CMakeLists.txt` | Compiles the shared tracker-specific property operation and JNI translation units. |
 | `docs/architecture/PHASE-4.15.4-TRACKER-PROPERTIES.md` | Documents per-format property fields, raw flag semantics, unsigned value transport, read-only constraints, and capability mapping. |
@@ -955,12 +955,12 @@ The snapshots expose every format-specific getter on the four TagLib `Properties
 | `lib/src/main/cpp/operations/save_operations.cpp` | Preserves unchanged Matroska copies byte-for-byte and invokes `Matroska::File::save(WriteStyle)` only after an eligible guarded Tags mutation, where the initial source had no attachments or other complex elements. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMatroskaAudioProperties.java` | Immutable JNI transport for Matroska document and audio properties. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares the Matroska property read and style-aware open/save JNI signatures. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaAudioProperties.kt` | Public immutable snapshot of Matroska document type/version, recognized audio CodecID, Segment title, and bit depth. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaOptions.kt` | Exposes `MatroskaReadStyle` and `MatroskaWriteStyle` as Kotlin enums. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaAudioProperties.kt` | Public immutable snapshot of Matroska document type/version, recognized audio CodecID, Segment title, and bit depth. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaOptions.kt` | Exposes `MatroskaReadStyle` and `MatroskaWriteStyle` as Kotlin enums. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Captures the Matroska read style per session and defaults to bounded `FAST` scanning. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes `matroskaAudioProperties` and a Matroska write-style save overload while retaining the regular publication contract. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Maps Matroska options to JNI values and converts the detached DTO to its public nullable snapshot. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Adds the Matroska format identity and granular audio-property, SimpleTag, attachment, and artwork-read capability identifiers. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Maps Matroska options to JNI values and converts the detached DTO to its public nullable snapshot. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/AudioFormatInfo.kt` | Adds the Matroska format identity and granular audio-property, SimpleTag, attachment, and artwork-read capability identifiers. |
 | `lib/src/main/cpp/formats/tag_registry.cpp` | Advertises Matroska common/SimpleTag/chapter/attachment/track/cue/SeekHead/EBML reads and read-only image-artwork access, with metadata mutation capabilities exposed only for eligible writable sessions; inspection operations remain read-only. |
 | `lib/src/main/cpp/CMakeLists.txt` | Adds the Matroska properties, inspection operations and JNI translation units without changing the existing `WITH_MATROSKA` gate. |
 | `lib/consumer-rules.pro` | Preserves the JNI Matroska properties, track, cue, SeekHead, and EBML inspection DTO constructors and fields. |
@@ -977,10 +977,10 @@ The snapshots expose every format-specific getter on the four TagLib `Properties
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMatroskaCuePoint.java` / `NativeMatroskaCueTrackPosition.java` | Carry CuePoint positions and their optional timing/reference values across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMatroskaSeekHeadEntry.java` | Carries a SeekHead target ID and its byte positions across JNI. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMatroskaEbmlElement.java` / `NativeMatroskaEbmlSnapshot.java` | Carry bounded Segment element descriptors, optional decoded scalar values, and snapshot completeness across JNI. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaTrack.kt` | Exposes detached audio/video track properties. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaCuePoint.kt` | Exposes CuePoint and CueTrackPositions snapshots. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaSeekHeadEntry.kt` | Exposes resolved and relative SeekHead positions. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaEbmlSnapshot.kt` | Exposes the bounded Segment element tree and decoded scalar values without binary payloads. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaTrack.kt` | Exposes detached audio/video track properties. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaCuePoint.kt` | Exposes CuePoint and CueTrackPositions snapshots. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaSeekHeadEntry.kt` | Exposes resolved and relative SeekHead positions. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaEbmlSnapshot.kt` | Exposes the bounded Segment element tree and decoded scalar values without binary payloads. |
 | `lib/src/main/cpp/CMakeLists.txt` | Applies the TagLib inspection patch and registers the Matroska inspection JNI/operation translation units. |
 | `lib/src/main/cpp/formats/tag_registry.cpp` / `AudioFormatInfo.kt` | Advertise the Matroska track, cue, SeekHead, EBML-structure, and separately budgeted EBML-binary read capabilities without changing existing capability ordinals. |
 
@@ -993,9 +993,9 @@ The snapshots expose every format-specific getter on the four TagLib `Properties
 | `lib/src/main/cpp/jni/matroska_tags_jni.cpp` | Transports text/binary values, target/language metadata, and unsigned 64-bit UID bit patterns through detached Java DTOs. |
 | `lib/src/main/cpp/transport/native_dtos.h` | Defines detached native Matroska SimpleTag records. |
 | `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeMatroskaSimpleTag.java` | Immutable JNI DTO for one flat SimpleTag value. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaSimpleTag.kt` | Exposes immutable text/binary SimpleTag values, target type, language/default flag, and raw 64-bit UID values. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaSimpleTag.kt` | Exposes immutable text/binary SimpleTag values, target type, language/default flag, and raw 64-bit UID values. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes flat SimpleTag snapshots and guarded add/replace/remove operations. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts DTOs, applies resource-limit checks, and gates mutations by session capabilities. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Converts DTOs, applies resource-limit checks, and gates mutations by session capabilities. |
 | `lib/src/main/cpp/session/native_session.h` / `native_session.cpp` | Tracks safe source eligibility and whether Matroska Tags have pending changes. |
 | `lib/src/main/cpp/formats/tag_registry.cpp` | Advertises Matroska common/SimpleTag/chapter/attachment reads and image-artwork reads, plus write capabilities only for eligible writable sessions. |
 | `lib/src/main/cpp/operations/save_operations.cpp` | Performs guarded Matroska serialization with the selected upstream WriteStyle after validating the flat SimpleTag snapshot. |
@@ -1014,8 +1014,8 @@ Matroska pictures are attachments, not SimpleTags. Phase 4.16.4 exposes image MI
 | `lib/src/main/cpp/operations/matroska_inspection_operations.cpp` | Validates detached EBML descriptors, checks parent/offset/size relationships, and enforces per-element and cumulative binary-transfer budgets. |
 | `lib/src/main/cpp/jni/matroska_inspection_jni.cpp` | Transports a selected bounded EBML binary payload as a fresh byte array without adding payload bytes to structural snapshots. |
 | `lib/src/main/cpp/transport/native_dtos.h` / `NativeMatroskaEbmlElement.java` | Carries VINT widths, unknown-size state, payload type, and explicit binary-read eligibility without retaining EBML objects or payload bytes. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/MatroskaEbmlSnapshot.kt` | Exposes detached typed payload wrappers for Master, unsigned integer, float, text, binary/deferred binary, Void, and opaque elements. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/matroska/MatroskaEbmlSnapshot.kt` | Exposes detached typed payload wrappers for Master, unsigned integer, float, text, binary/deferred binary, Void, and opaque elements. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/OpenOptions.kt` | Adds validated per-element and cumulative EBML binary-read limits to `ResourceLimits`. |
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes the explicitly budgeted `readMatroskaEbmlBinaryElement(index)` operation. |
-| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Validates native EBML descriptor structure and returns defensive copies of selected binary payloads. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/jni/NativeSessionAdapter.kt` | Validates native EBML descriptor structure and returns defensive copies of selected binary payloads. |
 | `docs/architecture/PHASE-4.16.6-MATROSKA-EBML-SAFETY.md` | Records parser hardening, typed snapshot contract, resource budgets, and the deliberate no-generic-write boundary. |

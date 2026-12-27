@@ -400,10 +400,10 @@ The audit uses the supplied TagLib 2.3.2 source archive. Relevant upstream imple
 - `lib/src/main/cpp/CMakeLists.txt` — enabled TagLib format-family build gates.
 - `lib/src/main/cpp/native_bridge.cpp` — native `Format`, `describeFormat()`, `createParser()`, `NativeSession::formatCapabilities()`, `NativeSession::sessionCapabilities()`, `presentTagTypes()`, common property snapshots/mutation, artwork extraction, and save preflight/validation.
 - `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` — actual JNI method declarations.
-- `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` — public format, capability, and tag-family enums.
-- `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioTag.kt` — common metadata read/write and unsupported-data removal contract.
-- `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioProperties.kt` — detached common audio-property model.
-- `lib/src/main/kotlin/io/github/jub0h/taglib/android/Artwork.kt` — detached artwork models.
+- `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/AudioFormatInfo.kt` — public format, capability, and tag-family enums.
+- `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/AudioTag.kt` — common metadata read/write and unsupported-data removal contract.
+- `lib/src/main/kotlin/io/github/jub0h/taglib/android/core/AudioProperties.kt` — detached common audio-property model.
+- `lib/src/main/kotlin/io/github/jub0h/taglib/android/artwork/Artwork.kt` — detached artwork models.
 - `docs/architecture/TAGLIB-2.3.2-PUBLIC-API-INVENTORY.md` — public upstream API catalogue and implementation/exposure decisions.
 
 ## 10. Verification status and limitations
