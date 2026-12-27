@@ -98,6 +98,7 @@ add_library(
         operations/tta_properties_operations.cpp
         operations/wavpack_properties_operations.cpp
         operations/shorten_properties_operations.cpp
+        operations/tracker_properties_operations.cpp
         operations/wav_info_operations.cpp
         operations/wav_broadcast_operations.cpp
         operations/riff_chunk_operations.cpp
@@ -142,6 +143,7 @@ add_library(
         jni/tta_properties_jni.cpp
         jni/wavpack_properties_jni.cpp
         jni/shorten_properties_jni.cpp
+        jni/tracker_properties_jni.cpp
         jni/wav_info_jni.cpp
         jni/wav_broadcast_jni.cpp
         jni/riff_chunk_jni.cpp

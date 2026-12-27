@@ -132,6 +132,23 @@
     *;
 }
 
+# Preserve the JNI tracker technical-properties DTO constructors and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeModAudioProperties {
+    *;
+}
+
+-keep class io.github.jub0h.taglib.android.internal.NativeItAudioProperties {
+    *;
+}
+
+-keep class io.github.jub0h.taglib.android.internal.NativeS3mAudioProperties {
+    *;
+}
+
+-keep class io.github.jub0h.taglib.android.internal.NativeXmAudioProperties {
+    *;
+}
+
 # Preserve the JNI DSDIFF technical-properties and chunk-inspection DTOs.
 -keep class io.github.jub0h.taglib.android.internal.NativeDsdiffAudioProperties {
     *;

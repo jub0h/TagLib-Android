@@ -31,6 +31,10 @@ import io.github.jub0h.taglib.android.MpcAudioProperties
 import io.github.jub0h.taglib.android.TtaAudioProperties
 import io.github.jub0h.taglib.android.WavPackAudioProperties
 import io.github.jub0h.taglib.android.ShortenAudioProperties
+import io.github.jub0h.taglib.android.ModAudioProperties
+import io.github.jub0h.taglib.android.ItAudioProperties
+import io.github.jub0h.taglib.android.S3mAudioProperties
+import io.github.jub0h.taglib.android.XmAudioProperties
 import io.github.jub0h.taglib.android.ApeFileInfo
 import io.github.jub0h.taglib.android.ApeItem
 import io.github.jub0h.taglib.android.ApeItemValue
@@ -254,6 +258,71 @@ internal object NativeSessionAdapter {
                 fileType = native.fileType,
                 bitsPerSample = native.bitsPerSample,
                 sampleFrames = native.sampleFrames.takeIf { it >= 0L }
+            )
+        }
+    }
+
+    fun modAudioProperties(handle: Long): ModAudioProperties? = translate {
+        NativeBridge.nativeGetModAudioProperties(handle)?.let { native ->
+            ModAudioProperties(
+                instrumentCount = native.instrumentCount,
+                lengthInPatterns = native.lengthInPatterns
+            )
+        }
+    }
+
+    fun itAudioProperties(handle: Long): ItAudioProperties? = translate {
+        NativeBridge.nativeGetItAudioProperties(handle)?.let { native ->
+            ItAudioProperties(
+                lengthInPatterns = native.lengthInPatterns,
+                stereo = native.stereo,
+                instrumentCount = native.instrumentCount,
+                sampleCount = native.sampleCount,
+                patternCount = native.patternCount,
+                version = native.version,
+                compatibleVersion = native.compatibleVersion,
+                flags = native.flags,
+                special = native.special,
+                globalVolume = native.globalVolume,
+                mixVolume = native.mixVolume,
+                tempo = native.tempo,
+                bpmSpeed = native.bpmSpeed,
+                panningSeparation = native.panningSeparation,
+                pitchWheelDepth = native.pitchWheelDepth
+            )
+        }
+    }
+
+    fun s3mAudioProperties(handle: Long): S3mAudioProperties? = translate {
+        NativeBridge.nativeGetS3mAudioProperties(handle)?.let { native ->
+            S3mAudioProperties(
+                lengthInPatterns = native.lengthInPatterns,
+                stereo = native.stereo,
+                sampleCount = native.sampleCount,
+                patternCount = native.patternCount,
+                flags = native.flags,
+                trackerVersion = native.trackerVersion,
+                fileFormatVersion = native.fileFormatVersion,
+                globalVolume = native.globalVolume,
+                masterVolume = native.masterVolume,
+                tempo = native.tempo,
+                bpmSpeed = native.bpmSpeed
+            )
+        }
+    }
+
+    fun xmAudioProperties(handle: Long): XmAudioProperties? = translate {
+        NativeBridge.nativeGetXmAudioProperties(handle)?.let { native ->
+            XmAudioProperties(
+                lengthInPatterns = native.lengthInPatterns,
+                version = native.version,
+                restartPosition = native.restartPosition,
+                patternCount = native.patternCount,
+                instrumentCount = native.instrumentCount,
+                sampleCount = native.sampleCount,
+                flags = native.flags,
+                tempo = native.tempo,
+                bpmSpeed = native.bpmSpeed
             )
         }
     }

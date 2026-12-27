@@ -130,6 +130,14 @@ public:
 
     bool shortenAudioProperties(NativeShortenAudioPropertiesRecord *result);
 
+    bool modAudioProperties(NativeModAudioPropertiesRecord *result);
+
+    bool itAudioProperties(NativeItAudioPropertiesRecord *result);
+
+    bool s3mAudioProperties(NativeS3mAudioPropertiesRecord *result);
+
+    bool xmAudioProperties(NativeXmAudioPropertiesRecord *result);
+
     std::vector<NativeWavInfoFieldRecord> wavInfoFields();
 
     bool wavInfoField(const std::string &id, NativeWavInfoFieldRecord *result);

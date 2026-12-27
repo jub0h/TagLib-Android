@@ -211,6 +211,18 @@ final class NativeBridge {
     static native NativeShortenAudioProperties nativeGetShortenAudioProperties(long handle)
             throws NativeTagLibException;
 
+    static native NativeModAudioProperties nativeGetModAudioProperties(long handle)
+            throws NativeTagLibException;
+
+    static native NativeItAudioProperties nativeGetItAudioProperties(long handle)
+            throws NativeTagLibException;
+
+    static native NativeS3mAudioProperties nativeGetS3mAudioProperties(long handle)
+            throws NativeTagLibException;
+
+    static native NativeXmAudioProperties nativeGetXmAudioProperties(long handle)
+            throws NativeTagLibException;
+
     static native NativeWavInfoField[] nativeGetWavInfoFields(long handle)
             throws NativeTagLibException;
 

@@ -2704,6 +2704,8 @@ The Android binding exposes `version()`, `bitsPerSample()`, `isLossless()`, `isD
 - `void setInstrumentCount(unsigned int instrumentCount);`
 - `void setLengthInPatterns(unsigned char lengthInPatterns);`
 
+**Binding decision:** `TagSession.modAudioProperties` exposes detached snapshots of `instrumentCount()` and `lengthInPatterns()`. The latter preserves TagLib's unsigned-byte value. `channels()` remains in the common `TagSession.audioProperties` snapshot. The setters are not exposed: `Mod::File::save()` writes tag title and instrument-name fields, not modified `Mod::Properties` values.
+
 ### `it/itfile.h`
 
 **`File` — `WRAPPER`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
@@ -2757,6 +2759,8 @@ The Android binding exposes `version()`, `bitsPerSample()`, `isLossless()`, `isD
 - `void setPanningSeparation(unsigned char panningSeparation);`
 - `void setPitchWheelDepth(unsigned char pitchWheelDepth);`
 
+**Binding decision:** `TagSession.itAudioProperties` exposes every format-specific getter, including the decoded `stereo()` value, raw flag/special masks, unsigned header counters/versions, and byte-sized volume/tempo/panning fields. `channels()` remains in the common audio-properties snapshot. The setters are not exposed because `IT::File::save()` does not serialize technical-property changes.
+
 ### `s3m/s3mfile.h`
 
 **`File` — `WRAPPER`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
@@ -2805,6 +2809,8 @@ The Android binding exposes `version()`, `bitsPerSample()`, `isLossless()`, `isD
 - `void setTempo(unsigned char tempo);`
 - `void setBpmSpeed(unsigned char bpmSpeed);`
 
+**Binding decision:** `TagSession.s3mAudioProperties` exposes every format-specific getter, including `stereo()`, raw flags/versions, counters, and byte-sized volume/tempo/speed values. `channels()` remains in the common audio-properties snapshot. The setters are not exposed because `S3M::File::save()` does not serialize technical-property changes.
+
 ### `xm/xmfile.h`
 
 **`File` — `WRAPPER`.** Class-level decision applies to the public members listed below; overloads are retained as separate declarations.
@@ -2848,6 +2854,8 @@ The Android binding exposes `version()`, `bitsPerSample()`, `isLossless()`, `isD
 - `void setFlags(unsigned short flags);`
 - `void setTempo(unsigned short tempo);`
 - `void setBpmSpeed(unsigned short bpmSpeed);`
+
+**Binding decision:** `TagSession.xmAudioProperties` exposes every format-specific getter. The unsigned 32-bit aggregate `sampleCount()` is widened to Kotlin `Long`; all unsigned 16-bit values remain non-negative `Int` values. `channels()` remains in the common audio-properties snapshot. The setters are not exposed because `XM::File::save()` does not serialize technical-property changes.
 
 ### `dsf/dsffile.h`
 
@@ -3307,7 +3315,7 @@ For each symbol, the evidence should be read in this order: (1) public declarati
 
 ### 6.1 Current public Kotlin surface
 
-The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` and `ArtworkFormatDetails` models, plus common picture mutation methods), ID3v1-specific `Id3v1TagInfo` and `Id3v1Genres`, Monkey's Audio `ApeFileInfo` and `ApeAudioProperties`, ASF `AsfAudioProperties`, `DsdiffAudioProperties`, `DsdiffChunkInfo`, `DsdiffChunkSnapshot`, `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets (including per-artwork MIME and description ceilings), exceptions and `PublishMode`. It provides a generic metadata contract for the existing admitted formats, completed ID3v1 and ID3v2 operations, typed APE/MP4 item surfaces, WAV RIFF INFO and BEXT/iXML operations, Monkey's Audio file/property snapshots, AIFF/DSF/MPC/TrueAudio/WavPack/Shorten/DSDIFF-specific technical-property snapshots, DSDIFF DIIN/ID3v2 family operations and bounded read-only chunk inspection, and common `AudioProperties` for tracker formats. MOD, IT, S3M and XM now expose their limited shared tracker tag map and TagLib-backed common save operations; format-specific module properties/structures remain in phase 4.15.4. Shorten continues to expose its empty read-only tag stub. Tracker COMMENT is a newline-delimited projection of instrument/sample names (and IT message text), not an independent free-form comment.
+The current Kotlin public surface is centered on `TagLib`, `TagSession`, `AudioTag`, `AudioProperties`, `AudioFormatInfo`, `Artwork` models (including the validated `ArtworkInput` and `ArtworkFormatDetails` models, plus common picture mutation methods), ID3v1-specific `Id3v1TagInfo` and `Id3v1Genres`, Monkey's Audio `ApeFileInfo` and `ApeAudioProperties`, ASF `AsfAudioProperties`, `DsdiffAudioProperties`, `DsdiffChunkInfo`, `DsdiffChunkSnapshot`, tracker `ModAudioProperties`, `ItAudioProperties`, `S3mAudioProperties`, and `XmAudioProperties` snapshots, `TagWriteResult`, `TagPublicationResult`, `OpenOptions`, resource budgets (including per-artwork MIME and description ceilings), exceptions and `PublishMode`. It provides a generic metadata contract for the existing admitted formats, completed ID3v1 and ID3v2 operations, typed APE/MP4 item surfaces, WAV RIFF INFO and BEXT/iXML operations, Monkey's Audio file/property snapshots, AIFF/DSF/MPC/TrueAudio/WavPack/Shorten/DSDIFF-specific technical-property snapshots, DSDIFF DIIN/ID3v2 family operations and bounded read-only chunk inspection, and common `AudioProperties` for tracker formats. MOD, IT, S3M and XM now expose their limited shared tracker tag map and TagLib-backed common save operations; format-specific MOD/IT/S3M/XM property snapshots are now exposed; pattern, instrument, sample, and effect structures remain unavailable. Shorten continues to expose its empty read-only tag stub. Tracker COMMENT is a newline-delimited projection of instrument/sample names (and IT message text), not an independent free-form comment.
 
 Current public Kotlin top-level files audited: `Artwork.kt`, `ArtworkInput.kt`, `ArtworkFormatDetails.kt`, `AudioFormatInfo.kt`, `AudioProperties.kt`, `AudioTag.kt`, `ApeItem.kt`, `ApeItemValue.kt`, `ApeTagInfo.kt`, `ApeFileInfo.kt`, `ApeAudioProperties.kt`, `AsfAudioProperties.kt`, `AiffAudioProperties.kt`, `DsfAudioProperties.kt`, `DsdiffAudioProperties.kt`, `DsdiffChunkInfo.kt`, `DsdiffChunkSnapshot.kt`, `MpcAudioProperties.kt`, `TtaAudioProperties.kt`, `WavPackAudioProperties.kt`, `ShortenAudioProperties.kt`, `WavInfoField.kt`, `WavBroadcastInfo.kt`, `Id3v1TagInfo.kt`, `Id3v1Genres.kt`, `OpenOptions.kt`, `PublishMode.kt`, `ResourceBudgets.kt`, `TagLib.kt`, `TagLibException.kt`, `TagPublicationResult.kt`, `TagSession.kt`, `TagWriteResult.kt`.
 
@@ -3423,7 +3431,7 @@ The bridge currently transports session open/close, common and format-specific a
 | MPC, WavPack, Shorten | Public parser/properties APIs and source implementations | MPC/WavPack expose their format-specific technical properties together with existing APEv2/ID3v1 details and mutation where their accessors exist; WavPack delegates parallel-tag saving to TagLib; Shorten exposes detached technical properties and an empty read-only tag stub while all writes remain unavailable upstream |
 | TrueAudio tags and technical properties | Public `TrueAudio::File` and `TrueAudio::Properties` APIs | Physical ID3v1/ID3v2 presence, generic creation/mutation/selective strip/default save are reused; detached TTA version and complete version-1 technical fields are exposed through Kotlin/JNI; explicit versioned save remains unsupported |
 | Matroska / EBML | Public Matroska API plus private EBML implementation headers | Not admitted |
-| MOD / IT / S3M / XM | Public parser/tag/properties APIs and source implementations | Bounded parser admission; shared `TRACKER_METADATA` snapshots and common title/comment writes through the concrete `File::save()` implementations; derived tracker name is read-only except XM; artwork, multivalue, create, and strip are unavailable; format-specific module properties remain in 4.15.4 |
+| MOD / IT / S3M / XM | Public parser/tag/properties APIs and source implementations | Bounded parser admission; shared `TRACKER_METADATA` snapshots and common title/comment writes through the concrete `File::save()` implementations; derived tracker name is read-only except XM; artwork, multivalue, create, and strip are unavailable; format-specific scalar property snapshots are exposed in 4.15.4; pattern, instrument, sample, and effect structures remain unavailable |
 | Low-level toolkit I/O | Public C++ toolkit interfaces | Internal checked descriptor stream is used; no public TagLib stream API |
 
 ## 7. Exposure decisions and Android safety contract
@@ -3467,7 +3475,7 @@ The bridge currently transports session open/close, common and format-specific a
 | APE and ASF | 4.12 | APE items and ASF attributes/pictures |
 | RIFF, WAV, AIFF, INFO, BEXT and iXML | 4.13 | WAV INFO, raw BEXT/iXML payload APIs, read-only WAV RIFF chunk inspection, and AIFF ID3v2/properties/selective strip; AIFF INFO/BEXT/iXML-specific access and AIFF chunk traversal remain unavailable because TagLib 2.3.2 has no suitable public API |
 | DSF, MPC, TrueAudio, WavPack and Shorten | 4.14 | Format-specific tags/properties, bounded admission and write limitations |
-| DSDIFF and Tracker modules | 4.15.1–4.15.4 | Bounded parser admission in 4.15.1; DSDIFF tags/properties/read-only chunks in 4.15.2; common `Mod::Tag` metadata and save semantics in 4.15.3; MOD/IT/S3M/XM format-specific properties and structures in 4.15.4 |
+| DSDIFF and Tracker modules | 4.15.1–4.15.4 | Bounded parser admission in 4.15.1; DSDIFF tags/properties/read-only chunks in 4.15.2; common `Mod::Tag` metadata and save semantics in 4.15.3; MOD/IT/S3M/XM format-specific scalar property snapshots in 4.15.4; structured pattern/instrument/sample/effect data remains unavailable |
 | Matroska and public Matroska structures | 4.16 | Bounded parser admission, tags, chapters, attachments, tracks and EBML-backed data |
 | AudioProperties and shared toolkit operations | 4.17 | Complete technical properties and remaining cross-format toolkit capabilities |
 | Cross-family integration and documentation | 4.18 | Capability truthfulness, API consistency and public documentation |

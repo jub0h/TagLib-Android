@@ -219,6 +219,55 @@ struct NativeShortenAudioPropertiesRecord {
     jlong sampleFrames = -1;
 };
 
+struct NativeModAudioPropertiesRecord {
+    jlong instrumentCount = 0;
+    jint lengthInPatterns = 0;
+};
+
+struct NativeItAudioPropertiesRecord {
+    jint lengthInPatterns = 0;
+    bool stereo = false;
+    jint instrumentCount = 0;
+    jint sampleCount = 0;
+    jint patternCount = 0;
+    jint version = 0;
+    jint compatibleVersion = 0;
+    jint flags = 0;
+    jint special = 0;
+    jint globalVolume = 0;
+    jint mixVolume = 0;
+    jint tempo = 0;
+    jint bpmSpeed = 0;
+    jint panningSeparation = 0;
+    jint pitchWheelDepth = 0;
+};
+
+struct NativeS3mAudioPropertiesRecord {
+    jint lengthInPatterns = 0;
+    bool stereo = false;
+    jint sampleCount = 0;
+    jint patternCount = 0;
+    jint flags = 0;
+    jint trackerVersion = 0;
+    jint fileFormatVersion = 0;
+    jint globalVolume = 0;
+    jint masterVolume = 0;
+    jint tempo = 0;
+    jint bpmSpeed = 0;
+};
+
+struct NativeXmAudioPropertiesRecord {
+    jint lengthInPatterns = 0;
+    jint version = 0;
+    jint restartPosition = 0;
+    jint patternCount = 0;
+    jint instrumentCount = 0;
+    jlong sampleCount = 0;
+    jint flags = 0;
+    jint tempo = 0;
+    jint bpmSpeed = 0;
+};
+
 struct NativeMp4CoverArtRecord {
     int format = 0;
     std::vector<uint8_t> data;

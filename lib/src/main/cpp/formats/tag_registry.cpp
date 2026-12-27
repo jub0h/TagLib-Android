@@ -96,6 +96,15 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         case Format::S3M:
         case Format::XM:
             result.emplace_back("COMMON_TAG_READ");
+            if (format_ == Format::MOD) {
+                result.emplace_back("MOD_AUDIO_PROPERTIES_READ");
+            } else if (format_ == Format::IT) {
+                result.emplace_back("IT_AUDIO_PROPERTIES_READ");
+            } else if (format_ == Format::S3M) {
+                result.emplace_back("S3M_AUDIO_PROPERTIES_READ");
+            } else {
+                result.emplace_back("XM_AUDIO_PROPERTIES_READ");
+            }
             break;
     }
 
@@ -175,6 +184,15 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
     if (format_ == Format::MOD || format_ == Format::IT
             || format_ == Format::S3M || format_ == Format::XM) {
         result.emplace_back("COMMON_TAG_READ");
+        if (format_ == Format::MOD) {
+            result.emplace_back("MOD_AUDIO_PROPERTIES_READ");
+        } else if (format_ == Format::IT) {
+            result.emplace_back("IT_AUDIO_PROPERTIES_READ");
+        } else if (format_ == Format::S3M) {
+            result.emplace_back("S3M_AUDIO_PROPERTIES_READ");
+        } else {
+            result.emplace_back("XM_AUDIO_PROPERTIES_READ");
+        }
     } else {
         result = {
                 "COMMON_TAG_READ",

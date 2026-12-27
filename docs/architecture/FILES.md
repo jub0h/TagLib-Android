@@ -237,7 +237,7 @@ The native parser path currently supports parser admission for these concrete Ta
 
 Detection uses the concrete parsers' `isSupported(IOStream*)` checks and constructs the matching parser directly. The admission sequence resets the stream before each detector, checks sticky stream errors after detection, validates `isOpen()` and `isValid()`, and requires a non-null audio-properties object before publishing a session. It does not use `FileRef` as the sole format or validity check.
 
-Matroska is the only roadmap format not admitted by the native parser. Its TagLib 2.3.2 reader can load a complete segment into memory under the default read style, so it still requires dedicated bounded EBML admission. DSDIFF and MOD/IT/S3M/XM are admitted only after bounded signature/structure probes; DSDIFF metadata and read-only chunk inspection are implemented in phase 4.15.2, tracker common metadata is implemented in phase 4.15.3, and format-specific module properties/structures remain in phase 4.15.4.
+Matroska is the only roadmap format not admitted by the native parser. Its TagLib 2.3.2 reader can load a complete segment into memory under the default read style, so it still requires dedicated bounded EBML admission. DSDIFF and MOD/IT/S3M/XM are admitted only after bounded signature/structure probes; DSDIFF metadata and read-only chunk inspection are implemented in phase 4.15.2, tracker common metadata is implemented in phase 4.15.3, and format-specific MOD/IT/S3M/XM property snapshots are implemented in phase 4.15.4; pattern, instrument, sample, and effect structures remain outside the current binding.
 
 A native session owns a duplicated descriptor through `CheckedFdIOStream`; TagLib's `File` object borrows that stream and is destroyed first. Opaque handles are resolved through a mutex-protected registry into `shared_ptr` session state. A per-session mutex serializes parser access and close. The registry removes handles before physical destruction, while outstanding operations retain safe shared ownership.
 
@@ -353,7 +353,7 @@ The following areas remain planned or incomplete:
 
 - Adversarial regression coverage for all resource-budget domains (phase 4.4.6); the policy plumbing and internal metrics integration are implemented in phase 4.4.5.
 - Matroska parser admission with bounded EBML segment, element, tag, chapter, and attachment handling (phase 4.16).
-- Format-specific module properties and pattern/instrument/sample structures for MOD, IT, S3M, and XM (phase 4.15.4); common tracker metadata is implemented in phase 4.15.3.
+- Pattern, instrument, sample, and effect structure adapters for MOD, IT, S3M, and XM remain future work; format-specific property snapshots are implemented in phase 4.15.4 and common tracker metadata in phase 4.15.3.
 - A stable diagnostic API for exposing resource-policy snapshots, if required by the public contract.
 - Automated native regression fixtures for malformed files, source mutation, and every supported format.
 - Fuzzing and sanitizer CI for the complete `CheckedFdIOStream → parser` path.
@@ -672,7 +672,7 @@ Shorten exposes no persisted tag family. `SHORTEN_TAG` is an addressable empty s
 | `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Adds DSDIFF to the public format identity enum while retaining existing format ordinals and conservative capability reporting. |
 | `docs/architecture/PHASE-4.15.1-PARSER-ADMISSION.md` | Records bounded admission, parser ordering, detection limits, and the deliberate metadata-capability boundary. |
 
-After phase 4.15.2, DSDIFF exposes common metadata, DIIN/ID3v2 family operations, embedded ID3v2 artwork, DSDIFF properties, and bounded read-only chunk inspection. Phase 4.15.3 adds the shared `TRACKER_METADATA` family and limited common-property read/write operations to MOD, IT, S3M, and XM; format-specific module properties and structures remain scheduled for phase 4.15.4.
+After phase 4.15.2, DSDIFF exposes common metadata, DIIN/ID3v2 family operations, embedded ID3v2 artwork, DSDIFF properties, and bounded read-only chunk inspection. Phase 4.15.3 adds the shared `TRACKER_METADATA` family and limited common-property read/write operations to MOD, IT, S3M, and XM. Phase 4.15.4 adds detached format-specific property snapshots; pattern, instrument, sample, and effect structures remain outside the current binding.
 
 ## DSDIFF Metadata and Chunk Inspection (Phase 4.15.2)
 
@@ -870,3 +870,30 @@ The specialized API reuses the phase 4.11.1 typed `CoverArtList` JNI transport. 
 | `docs/architecture/PHASE-4.15.3-TRACKER-COMMON.md` | Records the supported `Mod::Tag` fields, per-format persistence behavior, source-presence rules, destructive COMMENT semantics, and unsupported capabilities. |
 
 MOD, IT, S3M, and XM expose one intrinsic `TRACKER_METADATA` family. `TITLE` and `COMMENT` are the only shared writable fields. `TRACKERNAME` is derived/read-only for MOD, IT, and S3M; XM persists it in its header. Artist, album, genre, year, and track are not implemented by `Mod::Tag`. `COMMENT` maps to newline-delimited instrument/sample names (and IT message text), so writing or clearing it can overwrite those module names. Tag creation, selective strip, artwork, multivalue properties, ID3v2 operations, and separate tag families remain unsupported.
+
+## Tracker Module Properties (Phase 4.15.4)
+
+| File | Responsibility |
+|---|---|
+| `lib/src/main/cpp/operations/tracker_properties_operations.cpp` | Reads every format-specific getter from `Mod::Properties`, `IT::Properties`, `S3M::Properties`, and `XM::Properties` into detached native records; keeps each operation bound to its concrete parser and verifies the checked stream. |
+| `lib/src/main/cpp/jni/tracker_properties_jni.cpp` | Transports the four tracker property records through separate JNI constructors without retaining TagLib property objects. |
+| `lib/src/main/cpp/transport/native_dtos.h` | Defines detached MOD, IT, S3M, and XM technical-property records, widening unsigned 32-bit counters to `jlong`. |
+| `lib/src/main/cpp/session/native_session.h` | Declares format-specific tracker property snapshot operations. |
+| `lib/src/main/cpp/formats/tag_registry.cpp` | Advertises only the matching `MOD_AUDIO_PROPERTIES_READ`, `IT_AUDIO_PROPERTIES_READ`, `S3M_AUDIO_PROPERTIES_READ`, or `XM_AUDIO_PROPERTIES_READ` capability for each parser and session. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeModAudioProperties.java` | Immutable JNI transport for MOD instrument count and pattern-length values. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeItAudioProperties.java` | Immutable JNI transport for IT counts, version fields, flags, stereo state, and playback-control values. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeS3mAudioProperties.java` | Immutable JNI transport for S3M counts, versions, flags, stereo state, and playback-control values. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeXmAudioProperties.java` | Immutable JNI transport for XM counts, version, restart position, flags, and playback-control values. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ModAudioProperties.kt` | Public immutable MOD-specific snapshot. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/ItAudioProperties.kt` | Public immutable IT-specific snapshot and TagLib-compatible flag/special constants. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/S3mAudioProperties.kt` | Public immutable S3M-specific snapshot and TagLib-compatible flag constants. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/XmAudioProperties.kt` | Public immutable XM-specific snapshot and frequency-table flag constant. |
+| `lib/src/main/java/io/github/jub0h/taglib/android/internal/NativeBridge.java` | Declares the four native tracker-properties snapshot calls. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/internal/NativeSessionAdapter.kt` | Converts the four detached tracker DTOs into public Kotlin snapshots and enforces their unsigned field-width ranges. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/TagSession.kt` | Exposes `modAudioProperties`, `itAudioProperties`, `s3mAudioProperties`, and `xmAudioProperties`; common channel counts remain in `audioProperties`. |
+| `lib/src/main/kotlin/io/github/jub0h/taglib/android/AudioFormatInfo.kt` | Adds the four tracker-specific audio-property read capability identifiers without changing existing enum ordinals. |
+| `lib/consumer-rules.pro` | Preserves the four JNI tracker DTO classes and their constructors/fields. |
+| `lib/src/main/cpp/CMakeLists.txt` | Compiles the shared tracker-specific property operation and JNI translation units. |
+| `docs/architecture/PHASE-4.15.4-TRACKER-PROPERTIES.md` | Documents per-format property fields, raw flag semantics, unsigned value transport, read-only constraints, and capability mapping. |
+
+The snapshots expose every format-specific getter on the four TagLib `Properties` classes. Their `channels()` overrides remain available through the common audio-properties snapshot. Numeric fields preserve TagLib's zero values because the upstream getters do not expose per-field validity markers. The public `Properties` setters are intentionally not wrapped: the concrete tracker `File::save()` functions persist selected tag fields, not modifications to those technical-property objects. These are tracker/module structure descriptors, not measurements of a conventional compressed audio stream; pattern, instrument, sample, and effect structures are still not exposed.

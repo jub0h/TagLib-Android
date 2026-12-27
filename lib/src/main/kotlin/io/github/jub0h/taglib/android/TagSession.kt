@@ -437,6 +437,26 @@ class TagSession internal constructor(
     val shortenAudioProperties: ShortenAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::shortenAudioProperties)
 
+    /** Returns MOD-specific module properties, or null for non-MOD sessions. */
+    @get:Throws(TagLibException::class)
+    val modAudioProperties: ModAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::modAudioProperties)
+
+    /** Returns Impulse Tracker-specific module properties, or null for non-IT sessions. */
+    @get:Throws(TagLibException::class)
+    val itAudioProperties: ItAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::itAudioProperties)
+
+    /** Returns Scream Tracker 3-specific module properties, or null for non-S3M sessions. */
+    @get:Throws(TagLibException::class)
+    val s3mAudioProperties: S3mAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::s3mAudioProperties)
+
+    /** Returns Extended Module-specific properties, or null for non-XM sessions. */
+    @get:Throws(TagLibException::class)
+    val xmAudioProperties: XmAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::xmAudioProperties)
+
     /** Returns ASF-specific technical audio properties, or null for other formats. */
     @get:Throws(TagLibException::class)
     val asfAudioProperties: AsfAudioProperties?
