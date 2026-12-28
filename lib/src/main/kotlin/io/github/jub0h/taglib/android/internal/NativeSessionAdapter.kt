@@ -177,7 +177,8 @@ internal object NativeSessionAdapter {
                     limits.maxAttachmentCount,
                     limits.maxTotalAttachmentBytes
                 ),
-                options.matroskaReadStyle.ordinal
+                options.matroskaReadStyle.ordinal,
+                options.audioPropertiesReadStyle.ordinal
             )
         }
     }
@@ -186,10 +187,10 @@ internal object NativeSessionAdapter {
         return translate {
             val native = NativeBridge.nativeGetAudioProperties(handle)
             AudioProperties(
-                durationMillis = native.durationMillis.takeIf { it > 0L },
-                bitrateKbps = native.bitrateKbps.takeIf { it > 0 },
-                sampleRateHz = native.sampleRateHz.takeIf { it > 0 },
-                channels = native.channels.takeIf { it > 0 }
+                durationMillis = native.durationMillis.takeIf { it >= 0L },
+                bitrateKbps = native.bitrateKbps.takeIf { it >= 0 },
+                sampleRateHz = native.sampleRateHz.takeIf { it >= 0 },
+                channels = native.channels.takeIf { it >= 0 }
             )
         }
     }

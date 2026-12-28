@@ -57,7 +57,8 @@ public:
             taglib_android::CompressionBudgetState compressionBudget,
             taglib_android::ScanBudgetLimits scanLimits,
             size_t maxSingleReadBytes,
-            jint matroskaReadStyle
+            jint matroskaReadStyle,
+            jint audioPropertiesReadStyle
     );
 
     ~NativeSession();
@@ -65,6 +66,7 @@ public:
     std::mutex &mutex();
 
     const struct stat &sourceIdentity() const;
+    Format format() const;
 
     void ensureOpen(const char *operation) const;
 
@@ -503,6 +505,7 @@ private:
     taglib_android::ScanBudgetLimits scanLimits_;
     size_t maxSingleReadBytes_;
     jint matroskaReadStyle_;
+    jint audioPropertiesReadStyle_;
     bool matroskaTagMutationSafe_;
     bool matroskaTagsModified_;
     bool matroskaChaptersModified_;

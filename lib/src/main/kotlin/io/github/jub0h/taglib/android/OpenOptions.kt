@@ -1,5 +1,6 @@
 package io.github.jub0h.taglib.android
 
+import io.github.jub0h.taglib.android.core.AudioPropertiesReadStyle
 import io.github.jub0h.taglib.android.core.CompressionLimits
 import io.github.jub0h.taglib.android.core.ContainerLimits
 import io.github.jub0h.taglib.android.core.ScanLimits
@@ -170,14 +171,20 @@ data class ResourceLimits @JvmOverloads constructor(
  *
  * Passing explicit [resourceLimits] overrides the selected profile's defaults.
  * Matroska defaults to a bounded fast scan; callers can explicitly select a
- * more exhaustive read style when they accept the additional I/O cost. The
- * resulting options are captured by the native session and cannot be changed
- * while that session is parsing.
+ * more exhaustive Matroska scan when they accept the additional I/O cost.
+ * [audioPropertiesReadStyle] is passed to format parsers that accept TagLib's
+ * common AudioProperties::ReadStyle; some TagLib 2.3.2 stream parsers ignore
+ * that parameter. Matroska continues to use [matroskaReadStyle] because its
+ * setting also controls container scanning and mutation safety.
+ *
+ * The resulting options are captured by the native session and cannot be
+ * changed while that session is parsing.
  */
 class OpenOptions @JvmOverloads constructor(
     val profile: ResourceProfile = ResourceProfile.SAFE_DEFAULTS,
     resourceLimits: ResourceLimits? = null,
-    val matroskaReadStyle: MatroskaReadStyle = MatroskaReadStyle.FAST
+    val matroskaReadStyle: MatroskaReadStyle = MatroskaReadStyle.FAST,
+    val audioPropertiesReadStyle: AudioPropertiesReadStyle = AudioPropertiesReadStyle.AVERAGE
 ) {
     val resourceLimits: ResourceLimits =
         resourceLimits ?: ResourceLimitProfiles.forProfile(profile)

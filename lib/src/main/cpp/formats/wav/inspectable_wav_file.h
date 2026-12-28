@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "audioproperties.h"
 #include "riff/wav/wavfile.h"
 
 namespace taglib_android::internal {
@@ -12,8 +13,10 @@ namespace taglib_android::internal {
  */
 class InspectableWavFile final : public TagLib::RIFF::WAV::File {
 public:
-    explicit InspectableWavFile(TagLib::IOStream *stream)
-            : TagLib::RIFF::WAV::File(stream, true) {}
+    explicit InspectableWavFile(
+            TagLib::IOStream *stream,
+            TagLib::AudioProperties::ReadStyle propertiesStyle
+    ) : TagLib::RIFF::WAV::File(stream, true, propertiesStyle) {}
 
     unsigned int inspectedChunkCount() const { return chunkCount(); }
     TagLib::ByteVector inspectedChunkName(unsigned int index) const {

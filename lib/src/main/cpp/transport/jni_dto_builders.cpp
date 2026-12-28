@@ -280,21 +280,32 @@ jobject newId3v2Frame(JNIEnv *environment, const NativeId3v2FrameRecord &frame) 
 
 jobject newAudioProperties(
         JNIEnv *environment,
-        TagLib::AudioProperties *properties
+        TagLib::AudioProperties *properties,
+        Format format
 ) {
     jlong duration = -1;
-    jint bitrate = 0;
-    jint sampleRate = 0;
-    jint channels = 0;
+    jint bitrate = -1;
+    jint sampleRate = -1;
+    jint channels = -1;
 
     if (properties != nullptr) {
-        const int durationValue = properties->lengthInMilliseconds();
-        if (durationValue > 0) {
-            duration = static_cast<jlong>(durationValue);
+        const bool hasDuration = format != Format::MOD && format != Format::IT
+                && format != Format::S3M && format != Format::XM;
+        const bool hasBitrateAndSampleRate = format != Format::IT
+                && format != Format::S3M && format != Format::XM;
+
+        if (hasDuration) {
+            const int value = properties->lengthInMilliseconds();
+            duration = value >= 0 ? static_cast<jlong>(value) : -1;
         }
-        bitrate = std::max(0, properties->bitrate());
-        sampleRate = std::max(0, properties->sampleRate());
-        channels = std::max(0, properties->channels());
+        if (hasBitrateAndSampleRate) {
+            const int bitrateValue = properties->bitrate();
+            const int sampleRateValue = properties->sampleRate();
+            bitrate = bitrateValue >= 0 ? bitrateValue : -1;
+            sampleRate = sampleRateValue >= 0 ? sampleRateValue : -1;
+        }
+        const int channelsValue = properties->channels();
+        channels = channelsValue >= 0 ? channelsValue : -1;
     }
 
     jclass dtoClass = environment->FindClass(

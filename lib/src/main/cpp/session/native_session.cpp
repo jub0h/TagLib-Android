@@ -25,7 +25,8 @@ NativeSession::NativeSession(
         taglib_android::CompressionBudgetState compressionBudget,
         taglib_android::ScanBudgetLimits scanLimits,
         size_t maxSingleReadBytes,
-        jint matroskaReadStyle
+        jint matroskaReadStyle,
+        jint audioPropertiesReadStyle
 )
         : sourceDescriptor_(std::move(sourceDescriptor)),
           stream_(std::move(stream)),
@@ -48,6 +49,7 @@ NativeSession::NativeSession(
           scanLimits_(scanLimits),
           maxSingleReadBytes_(maxSingleReadBytes),
           matroskaReadStyle_(matroskaReadStyle),
+          audioPropertiesReadStyle_(audioPropertiesReadStyle),
           matroskaTagMutationSafe_(false),
           matroskaTagsModified_(false),
           matroskaChaptersModified_(false),
@@ -108,6 +110,11 @@ std::mutex &NativeSession::mutex() {
 
 const struct stat &NativeSession::sourceIdentity() const {
     return initialStatus_;
+}
+
+
+Format NativeSession::format() const {
+    return format_;
 }
 
 

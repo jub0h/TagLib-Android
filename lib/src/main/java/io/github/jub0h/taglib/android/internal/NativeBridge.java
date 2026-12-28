@@ -60,7 +60,8 @@ final class NativeBridge {
             int maxArtworkMimeBytes,
             int maxArtworkDescriptionBytes,
             NativeResourceBudgets resourceBudgets,
-            int matroskaReadStyle
+            int matroskaReadStyle,
+            int audioPropertiesReadStyle
     ) throws NativeTagLibException;
 
     static native NativeAudioProperties nativeGetAudioProperties(

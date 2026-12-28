@@ -3,6 +3,7 @@
 #include <jni.h>
 
 #include "tpropertymap.h"
+#include "session/session_types.h"
 #include "transport/native_dtos.h"
 
 namespace taglib_android::internal {
@@ -23,7 +24,8 @@ jobject newId3v2Info(JNIEnv *environment, const NativeId3v2Info &info);
 jobject newId3v2Frame(JNIEnv *environment, const NativeId3v2FrameRecord &frame);
 jobject newAudioProperties(
         JNIEnv *environment,
-        TagLib::AudioProperties *properties
+        TagLib::AudioProperties *properties,
+        Format format
 );
 jobject newFormatInfo(JNIEnv *environment, NativeSession &session);
 jobject newTagFamilySnapshot(JNIEnv *environment, const NativeTagFamilyRecord &record);

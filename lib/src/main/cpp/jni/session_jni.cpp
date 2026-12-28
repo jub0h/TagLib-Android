@@ -68,7 +68,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         jint maxArtworkMimeBytes,
         jint maxArtworkDescriptionBytes,
         jobject resourceBudgets,
-        jint matroskaReadStyle
+        jint matroskaReadStyle,
+        jint audioPropertiesReadStyle
 ) {
     (void) bridgeClass;
 
@@ -99,7 +100,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
                 || maxArtworkMimeBytes > 1024
                 || maxArtworkDescriptionBytes <= 0
                 || maxArtworkDescriptionBytes > 1024 * 1024
-                || matroskaReadStyle < 0 || matroskaReadStyle > 2) {
+                || matroskaReadStyle < 0 || matroskaReadStyle > 2
+                || audioPropertiesReadStyle < 0 || audioPropertiesReadStyle > 2) {
             throw NativeFailure(
                     kInvalidArgument,
                     "open",
@@ -344,7 +346,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         {
             taglib_android::ScopedCompressionBudget compressionBudget(compressionState);
             taglib_android::ScopedContainerBudget containerBudget(containerState);
-            parser = createParser(stream.get(), &format, matroskaReadStyle);
+            parser = createParser(
+                    stream.get(), &format, matroskaReadStyle, audioPropertiesReadStyle);
         }
         if (containerState.resourceLimitExceeded) {
             throw NativeFailure(kResourceLimit, "open", containerState.detail, 0,
@@ -428,7 +431,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
                 std::move(compressionState),
                 scanLimits,
                 static_cast<size_t>(maxSingleReadBytes),
-                matroskaReadStyle
+                matroskaReadStyle,
+                audioPropertiesReadStyle
         );
         session->verifySourceUnchanged("open");
         return registerSession(std::move(session));

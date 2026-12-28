@@ -12,7 +12,8 @@ namespace taglib_android::internal {
 std::unique_ptr<TagLib::File> createParser(
         taglib_android::CheckedFdIOStream *stream,
         Format *detectedFormat,
-        int matroskaReadStyle = 1
+        int matroskaReadStyle = 1,
+        int audioPropertiesReadStyle = 1
 );
 
 } // namespace taglib_android::internal

@@ -5,6 +5,7 @@
 #include <limits>
 #include <string>
 
+#include "audioproperties.h"
 #include "formats/wav/inspectable_wav_file.h"
 #include "dsdiff/dsdifffile.h"
 #include "mod/modfile.h"
@@ -219,7 +220,8 @@ FormatDescription describeFormat(Format format) {
 std::unique_ptr<TagLib::File> createParser(
         taglib_android::CheckedFdIOStream *stream,
         Format *detectedFormat,
-        int matroskaReadStyle
+        int matroskaReadStyle,
+        int audioPropertiesReadStyle
 ) {
 #define STREAM_FAILED() (stream->hasError() || stream->resourceLimitExceeded())
 #define TRY_PARSER(formatValue, parserType) \
@@ -231,7 +233,8 @@ std::unique_ptr<TagLib::File> createParser(
         if (supported) { \
             stream->seek(0, TagLib::IOStream::Beginning); \
             if (STREAM_FAILED()) break; \
-            auto parser = std::make_unique<parserType>(stream, true); \
+            auto parser = std::make_unique<parserType>(stream, true, \
+                    static_cast<TagLib::AudioProperties::ReadStyle>(audioPropertiesReadStyle)); \
             if (STREAM_FAILED()) throwStreamFailure("open", *stream); \
             *detectedFormat = formatValue; \
             return parser; \
@@ -244,7 +247,8 @@ std::unique_ptr<TagLib::File> createParser(
         if (supported) { \
             stream->seek(0, TagLib::IOStream::Beginning); \
             if (STREAM_FAILED()) break; \
-            auto parser = std::make_unique<parserType>(stream, true); \
+            auto parser = std::make_unique<parserType>(stream, true, \
+                    static_cast<TagLib::AudioProperties::ReadStyle>(audioPropertiesReadStyle)); \
             if (STREAM_FAILED()) throwStreamFailure("open", *stream); \
             *detectedFormat = formatValue; \
             return parser; \
@@ -256,6 +260,10 @@ std::unique_ptr<TagLib::File> createParser(
     if (matroskaReadStyle < 0 || matroskaReadStyle > 2) {
         throw NativeFailure(kInvalidArgument, "open",
                 "The Matroska read style is outside the supported range.");
+    }
+    if (audioPropertiesReadStyle < 0 || audioPropertiesReadStyle > 2) {
+        throw NativeFailure(kInvalidArgument, "open",
+                "The audio-properties read style is outside the supported range.");
     }
     stream->seek(0, TagLib::IOStream::Beginning);
     if (!STREAM_FAILED() && TagLib::Matroska::File::isSupported(stream)) {
@@ -286,7 +294,8 @@ std::unique_ptr<TagLib::File> createParser(
         stream->seek(0, TagLib::IOStream::Beginning);
         if (!STREAM_FAILED()) {
             auto parser = std::make_unique<TagLib::MP4::File>(
-                    stream, true, TagLib::MP4::Properties::Average,
+                    stream, true,
+                    static_cast<TagLib::MP4::Properties::ReadStyle>(audioPropertiesReadStyle),
                     &Mp4ItemFactory::instance());
             if (STREAM_FAILED()) throwStreamFailure("open", *stream);
             *detectedFormat = Format::MP4;
@@ -299,7 +308,9 @@ std::unique_ptr<TagLib::File> createParser(
     if (!STREAM_FAILED() && TagLib::RIFF::WAV::File::isSupported(stream)) {
         stream->seek(0, TagLib::IOStream::Beginning);
         if (!STREAM_FAILED()) {
-            auto parser = std::make_unique<InspectableWavFile>(stream);
+            auto parser = std::make_unique<InspectableWavFile>(
+                    stream, static_cast<TagLib::AudioProperties::ReadStyle>(
+                            audioPropertiesReadStyle));
             if (STREAM_FAILED()) throwStreamFailure("open", *stream);
             *detectedFormat = Format::WAV;
             return parser;

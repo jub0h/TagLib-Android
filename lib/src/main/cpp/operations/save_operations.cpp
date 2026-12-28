@@ -395,7 +395,8 @@ void NativeSession::saveAndVerify(
             taglib_android::ScopedContainerBudget containerScope(validationContainer);
             taglib_android::ScopedCompressionBudget compressionScope(validationCompression);
             validationFile = createParser(
-                    validationStream.get(), &validatedFormat, matroskaReadStyle_);
+                    validationStream.get(), &validatedFormat,
+                    matroskaReadStyle_, audioPropertiesReadStyle_);
             if (validationFile != nullptr && validationFile->isOpen() && validationFile->isValid()) {
                 validatedAudioProperties = validationFile->audioProperties();
             }

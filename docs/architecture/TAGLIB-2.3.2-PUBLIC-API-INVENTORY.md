@@ -1,7 +1,7 @@
 # TagLib 2.3.2 Public API Inventory
 
 > Phase 4.6.1 — source-level inventory and Android exposure decisions.
-> The upstream API inventory was originally audited against TagLib 2.3.2. This revision starts from the TagLib-Android 4.12.x implementation line and records binding coverage through phase 4.16.5, with TagLib pinned to upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f`.
+> The upstream API inventory was originally audited against TagLib 2.3.2. This revision records TagLib-Android binding coverage through phase 4.17.1, with TagLib pinned to upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f`.
 
 ## 1. Purpose and audit boundary
 
@@ -320,14 +320,16 @@ The following sections enumerate the public class/struct declarations and public
 - `virtual ~AudioProperties();`
 - `AudioProperties(const AudioProperties &) = delete;`
 - `AudioProperties &operator=(const AudioProperties &) = delete;`
-- `TAGLIB_DEPRECATED virtual int length() const;`
-- `virtual int lengthInSeconds() const;`
-- `virtual int lengthInMilliseconds() const;`
-- `virtual int bitrate() const;`
-- `virtual int sampleRate() const;`
-- `virtual int channels() const = 0;`
+- `TAGLIB_DEPRECATED virtual int length() const;` — deliberately not mirrored because `lengthInSeconds()` is the supported replacement.
+- `virtual int lengthInSeconds() const;` — exposed as `AudioProperties.lengthInSeconds`, derived from milliseconds; all supported TagLib 2.3.2 implementations that override it use the same integer division.
+- `virtual int lengthInMilliseconds() const;` — exposed as `AudioProperties.lengthInMilliseconds` and retained under the existing `durationMillis` Kotlin name.
+- `virtual int bitrate() const;` — exposed as nullable `bitrateKbps`.
+- `virtual int sampleRate() const;` — exposed as nullable `sampleRateHz`.
+- `virtual int channels() const = 0;` — exposed as nullable `channels`.
 
-**`enum ReadStyle` — `EXPOSE`.** Values: `Fast`, `Average`, `Accurate`. Map through Kotlin enums/value models; preserve unknown numeric/string values where forward compatibility requires it.
+**`enum ReadStyle` — `EXPOSE`.** Values: `Fast`, `Average`, `Accurate`. Kotlin exposes `AudioPropertiesReadStyle` through `OpenOptions.audioPropertiesReadStyle`. The enum values preserve upstream ordinal order. The requested value is passed to stream parser constructors, but TagLib 2.3.2 explicitly ignores it in several implementations; it is not a promise of exact measurements. Matroska uses its existing `matroskaReadStyle` option because that setting also controls bounded container scanning and write eligibility.
+
+**Value availability:** the JNI snapshot uses a negative transport sentinel for getters that the concrete format does not implement (MOD duration; IT/S3M/XM duration, bitrate and sample rate). A non-negative value, including zero, is preserved as reported by an implemented getter. This separates an unsupported getter from an explicit zero result without claiming that TagLib can prove the underlying measurement is exact.
 
 ### `toolkit/tstring.h`
 
@@ -3670,3 +3672,12 @@ The bridge currently transports session open/close, common and format-specific a
 - Binary payload reads restore the parser stream position and count against cumulative session bytes. `MkAttachedFileData` (`0x465C`) is excluded from the generic EBML reader to avoid bypassing attachment-specific count and byte budgets.
 - Void and unknown element types remain detached opaque descriptors. Their source ranges are not rewritten, and the public API exposes no arbitrary EBML mutation operation. Existing TagLib-controlled metadata mutations remain gated to safe Working Copies; the binding does not claim lossless rewriting of unknown or unparsed EBML elements.
 - `MATROSKA_EBML_ELEMENTS_READ` and `MATROSKA_EBML_BINARY_READ` are read-only capabilities. No raw native `Element`, `MasterElement`, or stream pointer escapes the native session.
+
+## Phase 4.17.1 — Complete common AudioProperties
+
+- `AudioProperties` retains its existing nullable `durationMillis`, `durationSeconds`, `bitrateKbps`, `sampleRateHz`, and `channels` properties and adds the explicit `lengthInMilliseconds` and `lengthInSeconds` names corresponding to TagLib's non-deprecated getters. The seconds view uses the same whole-second truncation as TagLib 2.3.2, including the TrueAudio and DSDIFF overrides.
+- The deprecated `AudioProperties::length()` alias is deliberately not mirrored. The common snapshot remains detached and does not imply that measurements are recomputed after tag edits.
+- Unknown values use a negative JNI sentinel only when a concrete TagLib format does not implement the corresponding getter: MOD duration; IT/S3M/XM duration, bitrate, and sample rate. The Kotlin boundary maps negative values to null and preserves zero from implemented getters. Some concrete getters also use zero when a measurement is not populated, so TagLib cannot always distinguish an unknown result from a genuine zero; the binding does not invent a distinction the upstream API does not provide.
+- `OpenOptions.audioPropertiesReadStyle` selects TagLib `Fast`, `Average`, or `Accurate` for stream parser constructors that accept the common `AudioProperties::ReadStyle`. The default remains `Average`, matching the previous constructor defaults. Several TagLib 2.3.2 stream implementations explicitly ignore the parameter; the option is a request, not an accuracy guarantee.
+- Matroska keeps its existing independent `matroskaReadStyle`, because it also controls bounded Segment scanning and mutation eligibility. The generic style is stored with the session and reused when reopening a saved Working Copy for validation.
+- Format-specific data such as sample width/count, codec details, version/layer, and channel mode remain in the pre-existing detached per-format models and their `TagSession` accessors. They are not fabricated or flattened into `AudioProperties`; their model audit remains the separate 4.17.2 scope.

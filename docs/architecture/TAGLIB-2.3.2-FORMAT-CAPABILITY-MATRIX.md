@@ -337,6 +337,43 @@ For Matroska, parser admission, detached technical audio properties, common Prop
 - **Detection caveat:** no common static `isSupported(IOStream*)` recognizer is declared on `XM::File`.
 - **Binding:** admitted through the bounded Extended Module/stripped-XM header probe. The shared `TRACKER_METADATA` family exposes `TITLE`, multiline `COMMENT`, and writable `TRACKERNAME`; `XM::File::save()` writes all three header/name surfaces. Comment lines map to instrument/sample names and can overwrite them. `XmAudioProperties` exposes order length, version, restart position, pattern/instrument/sample counts, raw flags, tempo, and speed. The sample count preserves the full unsigned 32-bit value in a Kotlin `Long`. The `Properties` setters are not exposed because `XM::File::save()` does not serialize technical property changes. Artwork, multivalue properties, create, strip, and pattern/sample editing remain unavailable.
 
+
+## Common AudioProperties contract (phase 4.17.1)
+
+All admitted parser families expose the shared `AudioProperties` snapshot through
+`TagSession.audioProperties`: nullable duration in milliseconds/seconds, bitrate
+in kb/s, sample rate in Hz, and channel count. The existing `durationMillis`,
+`durationSeconds`, `bitrateKbps`, `sampleRateHz`, and `channels` API remains
+available; `lengthInMilliseconds` and `lengthInSeconds` are direct naming aliases
+for the TagLib getter contract. The deprecated upstream `length()` alias is not
+mirrored.
+
+The JNI layer uses a negative sentinel only when a concrete format does not
+implement a common getter: MOD has no common duration; IT, S3M, and XM expose
+only common channel count. Implemented getter results are preserved including
+zero. A zero is TagLib's reported value, not proof of an exact or playable
+zero-length stream. Some concrete getters also use zero when a measurement was
+not populated, so TagLib does not always provide enough information to separate
+an unknown value from a genuine zero. Null means the getter is unavailable for
+that format or no properties object exists. The binding does not synthesize a
+zero for an unsupported getter.
+
+`OpenOptions.audioPropertiesReadStyle` exposes TagLib's `Fast`, `Average`, and
+`Accurate` request levels in upstream ordinal order. The request is passed to
+constructors that accept it, but TagLib 2.3.2 documents that many stream-based
+format implementations ignore the argument. No accuracy guarantee is inferred
+from the selected enum. Matroska retains its separate `matroskaReadStyle`, which
+also governs structural scan completeness and guarded mutation eligibility.
+
+Format-specific fields requested by the roadmap (sample width, sample/frame
+counts, codec/version/layer, channel mode, and container-specific details) are
+already exposed by the existing typed per-format snapshots and their dedicated
+`TagSession` accessors, including MPEG, FLAC, Ogg codecs, APE, ASF, DSF, DSDIFF,
+Matroska, tracker modules, MP4, MPC, WAV/AIFF, Shorten, TrueAudio, and WavPack.
+They are not flattened into the common model or fabricated for formats that do
+not provide them; phase 4.17.2 audits the completeness and nullability of these
+models as a separate surface.
+
 ## 7. Cross-format capability conclusions
 
 ### 7.1 What is genuinely implemented end-to-end today

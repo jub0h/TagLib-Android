@@ -3,8 +3,9 @@ package io.github.jub0h.taglib.android.internal;
 /**
  * Immutable Java transport snapshot for common technical audio properties.
  *
- * Non-positive numeric values represent unavailable measurements. The Kotlin
- * adapter converts those values to nullable public model properties.
+ * Negative numeric values represent unavailable measurements. Zero is
+ * preserved when a supported TagLib getter reports it. The Kotlin adapter
+ * converts negative values to nullable public model properties.
  */
 final class NativeAudioProperties {
 
