@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.internal;
 
 /** Detached EBML inspection result. */
-public final class NativeMatroskaEbmlSnapshot {
+final class NativeMatroskaEbmlSnapshot {
     public final boolean complete;
     public final NativeMatroskaEbmlElement[] elements;
 

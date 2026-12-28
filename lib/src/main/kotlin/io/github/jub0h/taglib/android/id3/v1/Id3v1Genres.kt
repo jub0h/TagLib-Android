@@ -15,15 +15,18 @@ object Id3v1Genres {
 
     /** Canonical genre names in their TagLib-defined numeric order. */
     @get:Throws(TagLibException::class)
+    @get:JvmStatic
     val all: List<String> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         NativeSessionAdapter.id3v1Genres()
     }
 
     /** Returns the canonical name for [index], or null when it is unknown. */
+    @JvmStatic
     @Throws(TagLibException::class)
     fun nameOf(index: Int): String? = all.getOrNull(index)
 
     /** Returns the canonical numeric index for [name], or null when unknown. */
+    @JvmStatic
     @Throws(TagLibException::class)
     fun indexOf(name: String): Int? = all.indexOf(name).takeIf { it >= 0 }
 }

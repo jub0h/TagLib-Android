@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.internal;
 
 /** Detached transport snapshot for one Matroska TrackEntry. */
-public final class NativeMatroskaTrack {
+final class NativeMatroskaTrack {
     public final long[] unsignedValues;
     public final boolean[] unsignedPresent;
     public final double[] floatingValues;

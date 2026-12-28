@@ -207,4 +207,21 @@
 -keep class io.github.jub0h.taglib.android.internal.NativeMatroskaEbmlElement { *; }
 -keep class io.github.jub0h.taglib.android.internal.NativeMatroskaEbmlSnapshot { *; }
 
--keepclassmembers class io.github.jub0h.taglib.android.internal.NativeMatroskaAttachment { <fields>; <init>(...); }
+-keep class io.github.jub0h.taglib.android.internal.NativeMatroskaAttachment { *; }
+
+# Preserve JNI DTOs resolved by native code using FindClass and constructor signatures.
+-keep class io.github.jub0h.taglib.android.internal.NativeComplexProperty { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeComplexValue { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeFlacAudioProperties { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeFlacMetadataBlock { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeFlacMetadataInfo { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeMpegAudioProperties { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeOggContainerInfo { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeOggLogicalStreamInfo { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeOggPageData { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeOggPageInfo { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeOpusAudioProperties { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeSpeexAudioProperties { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeTagFamilySnapshot { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeVorbisAudioProperties { *; }
+-keep class io.github.jub0h.taglib.android.internal.NativeXiphCommentInfo { *; }

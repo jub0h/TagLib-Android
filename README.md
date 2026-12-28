@@ -223,7 +223,12 @@ the provider has durably committed bytes beyond the guarantees it exposes.
 | NDK | *30.0.16248370* (r30)** |
 | CMake | **4.5.2** |
 | Binding version | `taglibAndroidVersion` Gradle property (default `0.0.0-dev`) |
-| ABIs | **arm64-v8a, armeabi-v7a** |
+| ABIs | **arm64-v8a, armeabi-v7a, x86_64, x86** |
+
+The native library forces 16 KiB ELF segment alignment for the 64-bit
+`arm64-v8a` and `x86_64` ABIs, and 4 KiB alignment for the 32-bit
+`armeabi-v7a` and `x86` ABIs. The 16 KiB-aligned binaries remain compatible
+with devices using 4 KiB pages.
 
 ## Runtime Versions and Session Diagnostics
 

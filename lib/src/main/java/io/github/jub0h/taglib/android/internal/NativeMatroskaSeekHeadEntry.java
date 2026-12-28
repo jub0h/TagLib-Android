@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.internal;
 
 /** Detached transport snapshot for one SeekHead entry. */
-public final class NativeMatroskaSeekHeadEntry {
+final class NativeMatroskaSeekHeadEntry {
     public final int elementId;
     public final long relativePosition;
     public final long absolutePosition;

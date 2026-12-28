@@ -436,11 +436,11 @@ The following areas remain planned or incomplete:
 - Automated native regression fixtures for malformed files, source mutation, and every supported format.
 - Fuzzing and sanitizer CI for the complete `CheckedFdIOStream → parser` path.
 - Native stress tests for concurrent close/read, resource conflicts across sessions, and source changes.
-- Integration tests against real Android `ParcelFileDescriptor` sources and both target ABIs.
+- Integration tests against real Android `ParcelFileDescriptor` sources and all four target ABIs.
 
 TagLib 2.3.2 is retrieved from the exact upstream commit `deadc2990767dfbda0701e0ab35fdeea653db08f` during the native build. This commit corresponds to the TagLib 2.3.2 source used for this project; its source is not vendored or modified by TagLib-Android. The project selects the MPL-1.1 option from TagLib's dual license.
 
-The native build targets `arm64-v8a` and `armeabi-v7a`. Host C++/JNI compilation and smoke checks do not replace Android NDK builds or physical-device validation.
+The native build targets `arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86`. ELF segment alignment is forced to 16 KiB for the 64-bit ABIs and 4 KiB for the 32-bit ABIs. Host C++/JNI compilation and smoke checks do not replace Android NDK builds or physical-device validation.
 
 ## Embedded Artwork API (Phase 4.4.1)
 

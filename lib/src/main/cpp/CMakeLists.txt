@@ -9,7 +9,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-# Android uses 64-bit file offsets on both supported ABIs.
+# Android uses 64-bit file offsets across all supported ABIs.
 add_compile_definitions(_FILE_OFFSET_BITS=64)
 
 # Build TagLib as a static dependency inside the Android JNI shared library.
@@ -216,6 +216,22 @@ target_link_libraries(
         taglib_android
         PRIVATE
         tag
+)
+
+# Force ELF PT_LOAD alignment for every supported Android ABI.
+# 64-bit ABIs must support 16 KiB page-size devices; 32-bit ABIs remain 4 KiB.
+if(ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64")
+    set(TAGLIB_ANDROID_MAX_PAGE_SIZE 16384)
+elseif(ANDROID_ABI STREQUAL "armeabi-v7a" OR ANDROID_ABI STREQUAL "x86")
+    set(TAGLIB_ANDROID_MAX_PAGE_SIZE 4096)
+else()
+    message(FATAL_ERROR "Unsupported Android ABI: ${ANDROID_ABI}")
+endif()
+
+target_link_options(
+        taglib_android
+        PRIVATE
+        "-Wl,-z,max-page-size=${TAGLIB_ANDROID_MAX_PAGE_SIZE}"
 )
 
 set_target_properties(

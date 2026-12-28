@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.internal;
 
 /** Detached structural descriptor for an EBML element; it never contains payload bytes. */
-public final class NativeMatroskaEbmlElement {
+final class NativeMatroskaEbmlElement {
     public final int elementId;
     public final long offset;
     public final long headerSize;

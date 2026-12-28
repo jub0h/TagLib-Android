@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.internal;
 
 /** Detached transport snapshot for one CueTrackPositions element. */
-public final class NativeMatroskaCueTrackPosition {
+final class NativeMatroskaCueTrackPosition {
     public final long[] values;
     public final boolean[] present;
     public final long[] referenceTimes;

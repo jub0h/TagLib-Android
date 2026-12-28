@@ -72,6 +72,12 @@ jobs:
             -Dorg.gradle.internal.repository.initial.backoff=5000
         run: ./gradlew :lib:assembleDebug --stacktrace
 
+      - name: Verify native ABI outputs and ELF page alignment
+        run: |
+          aar="$(find lib/build/outputs/aar -maxdepth 1 -type f -name '*debug.aar' -print -quit)"
+          test -n "$aar"
+          bash ./scripts/verify-native-abi-alignment.sh "$aar" "$ANDROID_HOME/ndk/$NDK_VERSION"
+
       - name: Run Android Lint
         env:
           GRADLE_OPTS: >-
