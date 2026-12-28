@@ -1,10 +1,9 @@
-package io.github.jub0h.taglib.android.internal
+package io.github.jub0h.taglib.android.internal.jni
 
-import io.github.jub0h.taglib.android.Id3v2FrameInfo
-import io.github.jub0h.taglib.android.Id3v2FrameKind
-import io.github.jub0h.taglib.android.Id3v2TypedFrame
 import io.github.jub0h.taglib.android.ResourceLimits
-
+import io.github.jub0h.taglib.android.id3.v2.Id3v2FrameInfo
+import io.github.jub0h.taglib.android.id3.v2.Id3v2FrameKind
+import io.github.jub0h.taglib.android.id3.v2.Id3v2TypedFrame
 import java.io.ByteArrayOutputStream
 import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets

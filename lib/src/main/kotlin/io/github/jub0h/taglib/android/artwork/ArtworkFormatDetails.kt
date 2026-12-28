@@ -1,4 +1,6 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.artwork
+
+import io.github.jub0h.taglib.android.core.AudioFormat
 
 /**
  * Identifies the native artwork representation selected by the active parser.

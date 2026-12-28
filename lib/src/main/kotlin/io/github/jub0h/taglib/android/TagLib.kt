@@ -7,10 +7,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
-import io.github.jub0h.taglib.android.internal.ContentUriPublicationTarget
-import io.github.jub0h.taglib.android.internal.FileSourceResolver
-import io.github.jub0h.taglib.android.internal.LocalPublicationTarget
-import io.github.jub0h.taglib.android.internal.WorkingCopyManager
+import io.github.jub0h.taglib.android.internal.publication.ContentUriPublicationTarget
+import io.github.jub0h.taglib.android.internal.publication.FileSourceResolver
+import io.github.jub0h.taglib.android.internal.publication.LocalPublicationTarget
+import io.github.jub0h.taglib.android.internal.publication.WorkingCopyManager
 import java.io.File
 
 /**

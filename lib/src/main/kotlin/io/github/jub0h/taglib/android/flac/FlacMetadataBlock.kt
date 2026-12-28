@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.flac
 
 /**
  * Immutable representation of a FLAC metadata block payload supported by

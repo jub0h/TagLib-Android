@@ -4,15 +4,93 @@ import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
-import io.github.jub0h.taglib.android.internal.ContentUriPublicationTarget
-import io.github.jub0h.taglib.android.internal.IoMetricsSnapshot
-import io.github.jub0h.taglib.android.internal.LocalPublicationTarget
+import io.github.jub0h.taglib.android.ape.ApeAudioProperties
+import io.github.jub0h.taglib.android.ape.ApeFileInfo
+import io.github.jub0h.taglib.android.ape.ApeItem
+import io.github.jub0h.taglib.android.ape.ApeTagInfo
+import io.github.jub0h.taglib.android.artwork.ArtworkFormatDetails
+import io.github.jub0h.taglib.android.artwork.ArtworkInfo
+import io.github.jub0h.taglib.android.artwork.ArtworkInput
+import io.github.jub0h.taglib.android.artwork.EmbeddedPicture
+import io.github.jub0h.taglib.android.artwork.toComplexProperty
+import io.github.jub0h.taglib.android.asf.AsfAttribute
+import io.github.jub0h.taglib.android.asf.AsfAudioProperties
+import io.github.jub0h.taglib.android.core.AudioCapability
+import io.github.jub0h.taglib.android.core.AudioFormatInfo
+import io.github.jub0h.taglib.android.core.AudioProperties
+import io.github.jub0h.taglib.android.core.AudioTag
+import io.github.jub0h.taglib.android.core.AudioTagSnapshot
+import io.github.jub0h.taglib.android.core.AudioTagType
+import io.github.jub0h.taglib.android.core.ComplexValue
+import io.github.jub0h.taglib.android.flac.FlacAudioProperties
+import io.github.jub0h.taglib.android.flac.FlacMetadataInfo
+import io.github.jub0h.taglib.android.id3.v1.Id3v1TagInfo
+import io.github.jub0h.taglib.android.id3.v1.Id3v1Version
+import io.github.jub0h.taglib.android.id3.v2.Id3v2FrameInfo
+import io.github.jub0h.taglib.android.id3.v2.Id3v2TagInfo
+import io.github.jub0h.taglib.android.id3.v2.Id3v2TypedFrame
+import io.github.jub0h.taglib.android.id3.v2.Id3v2WriteVersion
+import io.github.jub0h.taglib.android.internal.jni.Id3v2TypedFrameCodec
 import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
-import io.github.jub0h.taglib.android.internal.WorkingCopy
+import io.github.jub0h.taglib.android.internal.publication.ContentUriPublicationTarget
+import io.github.jub0h.taglib.android.internal.publication.IoMetricsSnapshot
+import io.github.jub0h.taglib.android.internal.publication.LocalPublicationTarget
+import io.github.jub0h.taglib.android.internal.publication.WorkingCopy
+import io.github.jub0h.taglib.android.matroska.MatroskaAttachment
+import io.github.jub0h.taglib.android.matroska.MatroskaAttachmentInput
+import io.github.jub0h.taglib.android.matroska.MatroskaAudioProperties
+import io.github.jub0h.taglib.android.matroska.MatroskaChapterEdition
+import io.github.jub0h.taglib.android.matroska.MatroskaCuePoint
+import io.github.jub0h.taglib.android.matroska.MatroskaEbmlSnapshot
+import io.github.jub0h.taglib.android.matroska.MatroskaReadStyle
+import io.github.jub0h.taglib.android.matroska.MatroskaSeekHeadEntry
+import io.github.jub0h.taglib.android.matroska.MatroskaSimpleTag
+import io.github.jub0h.taglib.android.matroska.MatroskaTrack
+import io.github.jub0h.taglib.android.matroska.MatroskaWriteStyle
+import io.github.jub0h.taglib.android.mp4.Mp4Atom
+import io.github.jub0h.taglib.android.mp4.Mp4AudioProperties
+import io.github.jub0h.taglib.android.mp4.Mp4Chapter
+import io.github.jub0h.taglib.android.mp4.Mp4ChapterList
+import io.github.jub0h.taglib.android.mp4.Mp4ChapterSystem
+import io.github.jub0h.taglib.android.mp4.Mp4CoverArt
+import io.github.jub0h.taglib.android.mp4.Mp4CoverArtValue
+import io.github.jub0h.taglib.android.mp4.Mp4Item
+import io.github.jub0h.taglib.android.mp4.Mp4ItemHandler
+import io.github.jub0h.taglib.android.mp4.Mp4ItemValue
+import io.github.jub0h.taglib.android.mpeg.MpegAudioProperties
+import io.github.jub0h.taglib.android.ogg.OggContainerInfo
+import io.github.jub0h.taglib.android.ogg.OggPageData
+import io.github.jub0h.taglib.android.publication.PublishMode
+import io.github.jub0h.taglib.android.publication.TagPublicationResult
+import io.github.jub0h.taglib.android.publication.TagWriteOperationResult
+import io.github.jub0h.taglib.android.publication.TagWriteOperationStatus
+import io.github.jub0h.taglib.android.publication.TagWriteResult
+import io.github.jub0h.taglib.android.publication.TagWriteTransaction
+import io.github.jub0h.taglib.android.publication.TagWriteTransactionResult
+import io.github.jub0h.taglib.android.riff.AiffAudioProperties
+import io.github.jub0h.taglib.android.riff.RiffChunkSnapshot
+import io.github.jub0h.taglib.android.riff.WavBroadcastInfo
+import io.github.jub0h.taglib.android.riff.WavInfoField
+import io.github.jub0h.taglib.android.simpleformats.DsdiffAudioProperties
+import io.github.jub0h.taglib.android.simpleformats.DsdiffChunkInfo
+import io.github.jub0h.taglib.android.simpleformats.DsdiffChunkSnapshot
+import io.github.jub0h.taglib.android.simpleformats.DsfAudioProperties
+import io.github.jub0h.taglib.android.simpleformats.MpcAudioProperties
+import io.github.jub0h.taglib.android.simpleformats.OpusAudioProperties
+import io.github.jub0h.taglib.android.simpleformats.ShortenAudioProperties
+import io.github.jub0h.taglib.android.simpleformats.SpeexAudioProperties
+import io.github.jub0h.taglib.android.simpleformats.TtaAudioProperties
+import io.github.jub0h.taglib.android.simpleformats.VorbisAudioProperties
+import io.github.jub0h.taglib.android.simpleformats.WavPackAudioProperties
+import io.github.jub0h.taglib.android.simpleformats.XiphCommentInfo
+import io.github.jub0h.taglib.android.tracker.ItAudioProperties
+import io.github.jub0h.taglib.android.tracker.ModAudioProperties
+import io.github.jub0h.taglib.android.tracker.S3mAudioProperties
+import io.github.jub0h.taglib.android.tracker.XmAudioProperties
 import java.io.Closeable
 import java.io.IOException
-import java.util.Collections
 import java.security.MessageDigest
+import java.util.Collections
 import java.util.UUID
 
 /**
@@ -940,7 +1018,7 @@ class TagSession internal constructor(
         val info = NativeSessionAdapter.id3v2TagInfo(handle)
             ?: return@withNativeSession emptyList()
         val typedFrames = NativeSessionAdapter.id3v2Frames(handle).map { frame ->
-            io.github.jub0h.taglib.android.internal.Id3v2TypedFrameCodec.decode(
+            Id3v2TypedFrameCodec.decode(
                 frame, info.majorVersion, resourceLimits
             )
         }
@@ -979,7 +1057,7 @@ class TagSession internal constructor(
                 frame, NativeSessionAdapter.id3v2Frames(handle), info.majorVersion,
                 replacingIndex = null
             )
-            val codec = io.github.jub0h.taglib.android.internal.Id3v2TypedFrameCodec
+            val codec = Id3v2TypedFrameCodec
             require(codec.estimatedFrameSize(frame, info.majorVersion) <= resourceLimits.maxMetadataBytes) {
                 "The encoded ID3v2 frame exceeds maxMetadataBytes."
             }
@@ -1006,7 +1084,7 @@ class TagSession internal constructor(
                 frame, NativeSessionAdapter.id3v2Frames(handle), info.majorVersion,
                 replacingIndex = index
             )
-            val codec = io.github.jub0h.taglib.android.internal.Id3v2TypedFrameCodec
+            val codec = Id3v2TypedFrameCodec
             require(codec.estimatedFrameSize(frame, info.majorVersion) <= resourceLimits.maxMetadataBytes) {
                 "The encoded ID3v2 frame exceeds maxMetadataBytes."
             }
@@ -1028,7 +1106,7 @@ class TagSession internal constructor(
         if (incomingSizes.isEmpty()) return
         val retainedSizes = ArrayList<Long>()
         existingFrames.filter { it.index != replacingIndex }.forEach { item ->
-            val decoded = io.github.jub0h.taglib.android.internal.Id3v2TypedFrameCodec
+            val decoded = Id3v2TypedFrameCodec
                 .decode(item, majorVersion, resourceLimits)
             retainedSizes += collectTypedArtworkSizes(decoded, 0)
         }

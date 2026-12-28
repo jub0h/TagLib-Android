@@ -1,5 +1,7 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.id3.v1
 
+import io.github.jub0h.taglib.android.TagLibException
+import io.github.jub0h.taglib.android.TagSession
 import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
 
 /**

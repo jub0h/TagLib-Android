@@ -7,7 +7,19 @@
 
 This document is the symbol-level planning baseline for exposing the public TagLib 2.3.2 API through TagLib-Android. It distinguishes upstream declarations, upstream implementation/build inclusion, current native binding use, and the proposed Android exposure route. It does not claim that every upstream declaration is already implemented by the Android binding.
 
-The audit uses the `tag_HDRS` list in `taglib/CMakeLists.txt`, the matching source groups in that same CMake file, the generated `taglib_config.h` template and configure step, the Android `lib/src/main/cpp/CMakeLists.txt`, `native_bridge.cpp`, `NativeBridge.java`, and the current public Kotlin package. The source version is fixed at TagLib 2.3.2. The Android CMake configuration enables: `WITH_APE`, `WITH_ASF`, `WITH_DSF`, `WITH_MATROSKA`, `WITH_MOD`, `WITH_MP4`, `WITH_RIFF`, `WITH_SHORTEN`, `WITH_TRUEAUDIO`, `WITH_VORBIS`, `WITH_ZLIB`. TagLib’s CMake source groups declare **147 `.cpp` translation units** in `tag_LIB_SRCS` across the enabled families.
+The audit uses the `tag_HDRS` list in `taglib/CMakeLists.txt`, the matching source groups in that same CMake file, the generated `taglib_config.h` template and configure step, the Android `lib/src/main/cpp/CMakeLists.txt`, `native_bridge.cpp`, `NativeBridge.java`, and the current public Kotlin package hierarchy. The source version is fixed at TagLib 2.3.2. The Android CMake configuration enables: `WITH_APE`, `WITH_ASF`, `WITH_DSF`, `WITH_MATROSKA`, `WITH_MOD`, `WITH_MP4`, `WITH_RIFF`, `WITH_SHORTEN`, `WITH_TRUEAUDIO`, `WITH_VORBIS`, `WITH_ZLIB`. TagLib’s CMake source groups declare **147 `.cpp` translation units** in `tag_LIB_SRCS` across the enabled families.
+
+The public Kotlin namespace is organized by API domain rather than placing all
+models in one package: the root package contains the `TagLib` façade, session,
+open options, and exception hierarchy; `core`, `artwork`, and `publication`
+contain common API models; and format-specific models live in their matching
+format packages (`ape`, `asf`, `flac`, `id3.v1`, `id3.v2`, `matroska`, `mp4`,
+`mpeg`, `ogg`, `riff`, `simpleformats`, and `tracker`). Kotlin package names
+must match their source-directory hierarchy. The Java JNI bridge and DTOs
+remain in the `.internal` package together with the Kotlin adapter/error mapper
+that must access their package-private declarations. The standalone Kotlin
+codec and publication implementations use `.internal.jni` and
+`.internal.publication` respectively.
 
 **Inventory counts:** **132 installed public header/template entries** (131 source-controlled entries plus generated `taglib_config.h`), **137 class/struct definitions with public declarations**, **45 enum declarations**, and **2240 semicolon-terminated public member/alias declaration records** captured from those headers. The last count is a declaration-record count, not a count of unique semantic operations; overloads remain separate.
 

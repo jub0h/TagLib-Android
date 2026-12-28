@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.matroska
 
 /** One Matroska cue point; timeTicks uses the Segment TimestampScale context. */
 data class MatroskaCuePoint internal constructor(

@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android.internal
+package io.github.jub0h.taglib.android.internal.publication
 
 /** Measured internal counters; these do not represent TagLib's total heap usage. */
 internal data class IoMetricsSnapshot(

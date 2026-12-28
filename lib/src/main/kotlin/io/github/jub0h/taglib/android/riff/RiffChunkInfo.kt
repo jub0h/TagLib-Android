@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.riff
 
 /**
  * Detached metadata for one RIFF chunk reported by TagLib's WAV parser.

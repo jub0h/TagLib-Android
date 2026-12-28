@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.id3.v2
 
 import java.util.Collections
 

@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.simpleformats
 
 /**
  * Detached information about the XiphComment exposed by the active parser.

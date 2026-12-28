@@ -1,5 +1,10 @@
 package io.github.jub0h.taglib.android
 
+import io.github.jub0h.taglib.android.core.CompressionLimits
+import io.github.jub0h.taglib.android.core.ContainerLimits
+import io.github.jub0h.taglib.android.core.ScanLimits
+import io.github.jub0h.taglib.android.matroska.MatroskaReadStyle
+
 /**
  * Selects a named resource policy for opening an audio source.
  *

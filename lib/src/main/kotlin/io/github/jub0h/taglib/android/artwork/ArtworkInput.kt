@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.artwork
 
 /**
  * Immutable input for adding or replacing an embedded picture.

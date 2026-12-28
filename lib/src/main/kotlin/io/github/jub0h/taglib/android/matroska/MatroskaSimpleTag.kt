@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.matroska
 
 /**
  * Detached snapshot or input for one direct-child Matroska SimpleTag.

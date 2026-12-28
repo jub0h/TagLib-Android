@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.flac
 
 import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
 

@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.matroska
 
 /** The structural kind of an EBML element payload. */
 enum class MatroskaEbmlElementKind {

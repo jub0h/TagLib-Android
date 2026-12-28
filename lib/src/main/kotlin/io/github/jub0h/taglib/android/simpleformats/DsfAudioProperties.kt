@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.simpleformats
 
 /**
  * Detached snapshot of the DSF-specific technical audio properties exposed by TagLib 2.3.2.

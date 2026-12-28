@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.ogg
 
 /**
  * Describes one physical Ogg page.

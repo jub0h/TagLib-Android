@@ -1,4 +1,7 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.core
+
+import io.github.jub0h.taglib.android.TagLibException
+import io.github.jub0h.taglib.android.publication.TagWriteResult
 
 /**
  * Public contract for common textual metadata exposed by an audio source.

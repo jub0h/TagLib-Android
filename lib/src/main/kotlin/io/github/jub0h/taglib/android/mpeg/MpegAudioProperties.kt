@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.mpeg
 
 /** MPEG-specific technical properties reported by TagLib. */
 data class MpegAudioProperties(

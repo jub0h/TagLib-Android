@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.mp4
 
 /** Codec families exposed by TagLib 2.3.2 for MP4 audio sample descriptions. */
 enum class Mp4AudioCodec {

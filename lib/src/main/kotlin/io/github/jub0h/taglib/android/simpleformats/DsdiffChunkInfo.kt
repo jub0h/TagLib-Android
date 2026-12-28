@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.simpleformats
 
 /**
  * Detached information about one root-level or immediate child DSDIFF chunk.

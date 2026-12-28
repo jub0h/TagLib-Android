@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android.internal
+package io.github.jub0h.taglib.android.internal.publication
 
 import android.content.Context
 import android.net.Uri

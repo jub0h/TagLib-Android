@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.ogg
 
 /** Aggregated structural information for one Ogg logical stream serial. */
 data class OggLogicalStreamInfo(

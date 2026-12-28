@@ -1,4 +1,6 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.tracker
+
+import io.github.jub0h.taglib.android.TagSession
 
 /**
  * Detached Extended Module-specific properties exposed by TagLib 2.3.2.

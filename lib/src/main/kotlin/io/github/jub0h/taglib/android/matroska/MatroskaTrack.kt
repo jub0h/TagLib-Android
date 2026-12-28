@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.matroska
 
 /** Detached properties decoded from one Matroska TrackEntry. */
 data class MatroskaTrack internal constructor(

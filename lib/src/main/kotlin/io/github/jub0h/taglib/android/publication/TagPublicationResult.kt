@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.publication
 
 /** Describes the visibility, verification, and durability outcome of a completed publication. */
 data class TagPublicationResult(

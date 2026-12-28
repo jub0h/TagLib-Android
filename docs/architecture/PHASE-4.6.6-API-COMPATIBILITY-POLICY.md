@@ -27,20 +27,47 @@ artifact by this document.
 
 ### 2.1 Package boundary
 
-The supported public Kotlin package is:
+The public Kotlin API uses the `io.github.jub0h.taglib.android` namespace and
+keeps only the library façade, session, open configuration, and exception types
+in the root package:
 
-`io.github.jub0h.taglib.android`
+- `io.github.jub0h.taglib.android`: `TagLib`, `TagSession`, `OpenOptions`, and
+  the `TagLibException` hierarchy.
+- `io.github.jub0h.taglib.android.core`: common audio properties, format and
+  capability descriptors, tag interfaces/snapshots, complex values, and
+  resource-budget groups.
+- `io.github.jub0h.taglib.android.artwork`: artwork inputs, snapshots, picture
+  types, and format-specific artwork details.
+- `io.github.jub0h.taglib.android.publication`: write, transaction, and
+  publication result/configuration models.
+- Format packages: `ape`, `asf`, `flac`, `id3.v1`, `id3.v2`, `matroska`,
+  `mp4`, `mpeg`, `ogg`, `riff`, `simpleformats`, and `tracker`.
 
-New consumer-facing types belong in this package unless a later API review
-establishes a clear, stable subpackage boundary. Implementation classes,
-transport DTOs, JNI declarations, native handles, resource managers, and
-platform adapters belong in `io.github.jub0h.taglib.android.internal` or the
-native implementation layer and must not become public API merely to simplify
-internal calls.
+Every Kotlin source package must match its directory below
+`lib/src/main/kotlin/io/github/jub0h/taglib/android/`. A type belonging to a
+format or API domain must remain in that domain package; do not move it back to
+the root package merely to avoid adding an explicit import.
+
+Kotlin implementation code is organized by responsibility. The
+`NativeSessionAdapter` and `NativeExceptionMapper` remain in
+`io.github.jub0h.taglib.android.internal` because they directly use package-private
+Java bridge and transport DTO declarations in that exact package. Standalone
+Kotlin JNI codecs use `io.github.jub0h.taglib.android.internal.jni`, and
+publication implementations use
+`io.github.jub0h.taglib.android.internal.publication`. This package boundary is
+intentional: Java package-private access does not extend to Kotlin subpackages.
+Do not widen Java visibility or change JNI class names to avoid this constraint.
+Implementation classes, transport DTOs, JNI declarations, native handles,
+resource managers, and platform adapters must not become public API merely to
+simplify internal calls.
 
 The Kotlin API is the consumer-facing contract. Java interoperability is
 supported through the JVM declarations generated from it, but implementation
 classes and JNI transport representations are not part of that contract.
+The package regrouping is an intentional pre-publication API organization
+change; consumers of earlier snapshots must update imports to the domain
+packages above. The project has not declared a released binary-compatibility
+baseline.
 
 ### 2.2 Naming conventions
 

@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.flac
 
 /**
  * Immutable technical properties exposed by TagLib for FLAC streams, including

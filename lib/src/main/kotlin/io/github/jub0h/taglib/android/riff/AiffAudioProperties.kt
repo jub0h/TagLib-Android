@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.riff
 
 /**
  * Detached snapshot of the AIFF-specific audio properties exposed by TagLib 2.3.2.

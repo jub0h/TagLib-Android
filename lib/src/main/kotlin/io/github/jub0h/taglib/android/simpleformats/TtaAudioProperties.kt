@@ -1,4 +1,6 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.simpleformats
+
+import io.github.jub0h.taglib.android.TagSession
 
 /**
  * Detached TrueAudio technical properties exposed by TagLib 2.3.2.

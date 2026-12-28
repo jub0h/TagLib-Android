@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.core
 
 /** Immutable limits for nested and repeated container elements. */
 data class ContainerLimits @JvmOverloads constructor(

@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.mp4
 
 /** Identifies the concrete value type stored by a TagLib MP4 item. */
 enum class Mp4ItemType {

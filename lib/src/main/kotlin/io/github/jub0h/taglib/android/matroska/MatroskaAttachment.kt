@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.matroska
 
 /** Detached metadata for one Matroska AttachedFile. Payload bytes are not included. */
 data class MatroskaAttachment(

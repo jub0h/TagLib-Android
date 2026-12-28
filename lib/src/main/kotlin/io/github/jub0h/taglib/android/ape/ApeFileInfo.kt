@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.ape
 
 /** Original-source tag presence reported by TagLib's Monkey's Audio parser. */
 data class ApeFileInfo(

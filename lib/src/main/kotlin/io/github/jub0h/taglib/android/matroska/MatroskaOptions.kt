@@ -1,4 +1,6 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.matroska
+
+import io.github.jub0h.taglib.android.OpenOptions
 
 /**
  * Controls how much of a Matroska file TagLib scans when opening a session.

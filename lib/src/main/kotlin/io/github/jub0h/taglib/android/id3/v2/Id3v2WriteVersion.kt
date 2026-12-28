@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.id3.v2
 
 /** ID3v2 version requested when serializing a supported tag family. */
 enum class Id3v2WriteVersion {

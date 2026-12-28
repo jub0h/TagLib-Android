@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.ape
 
 /** Detached source/footer information for the APE tag exposed by the session. */
 data class ApeTagInfo(

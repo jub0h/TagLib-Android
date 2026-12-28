@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.publication
 
 /**
  * Selects the verification work performed after publishing a content URI.

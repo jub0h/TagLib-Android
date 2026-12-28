@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.core
 
 /**
  * Immutable snapshot of the technical audio properties reported by the parser.

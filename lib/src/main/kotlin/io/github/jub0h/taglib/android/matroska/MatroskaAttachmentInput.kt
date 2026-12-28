@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.matroska
 
 /**
  * Immutable input for a Matroska attachment. The payload is defensively copied

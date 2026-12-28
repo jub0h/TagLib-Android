@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android.internal
+package io.github.jub0h.taglib.android.internal.publication
 
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
@@ -10,6 +10,7 @@ import io.github.jub0h.taglib.android.TagLibPermissionException
 import io.github.jub0h.taglib.android.TagLibResourceLimitException
 import io.github.jub0h.taglib.android.TagLibSourceChangedException
 import io.github.jub0h.taglib.android.TagLibSourceException
+import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest

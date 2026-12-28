@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.ogg
 
 /** Original bytes of one Ogg page, including its stored checksum. */
 class OggPageData internal constructor(

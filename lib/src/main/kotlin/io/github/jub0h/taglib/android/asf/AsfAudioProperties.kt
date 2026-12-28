@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.asf
 
 /** ASF audio codec families recognized by TagLib 2.3.2. */
 enum class AsfAudioCodec {

@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.ape
 
 /**
  * Detached technical audio properties parsed from a Monkey's Audio file.

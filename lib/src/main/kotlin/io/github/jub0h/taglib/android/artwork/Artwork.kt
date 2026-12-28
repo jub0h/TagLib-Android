@@ -1,4 +1,7 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.artwork
+
+import io.github.jub0h.taglib.android.TagSession
+import io.github.jub0h.taglib.android.core.ComplexValue
 
 /**
  * Standardized picture categories exposed by supported TagLib format handlers.

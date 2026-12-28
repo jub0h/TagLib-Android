@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.riff
 
 /**
  * A detached field from the RIFF INFO list in a WAV file.

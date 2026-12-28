@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.asf
 
 /** Detached values supported by the public ASF attribute model. */
 sealed interface AsfAttributeValue {

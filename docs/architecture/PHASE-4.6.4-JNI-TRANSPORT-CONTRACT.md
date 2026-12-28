@@ -50,9 +50,14 @@ boundary. Collection properties must not expose mutable backing collections.
   format, tag type, enum value, or metadata value when conversion fails.
 - Keep transport-specific implementation details out of public model constructors and APIs.
 
-The existing `NativeSessionAdapter` is the reference implementation. Its responsibilities
-include conversion of `NativeAudioProperties`, `NativeFormatInfo`, `NativeTagSnapshot`,
-`NativeArtworkInfo`, `NativeArtwork`, `NativeIoMetrics`, and `NativeWriteResult`.
+The existing `NativeSessionAdapter` is the reference implementation in
+`io.github.jub0h.taglib.android.internal`. It shares a package with the Java
+`NativeBridge` and package-private transport DTOs because Java package-private
+visibility does not extend to Kotlin subpackages. This keeps the DTOs and native
+method declarations package-private without widening their visibility or
+changing JNI class names. The standalone Kotlin ID3v2 frame codec lives in
+`.internal.jni`, while publication-specific implementation remains in
+`.internal.publication`.
 
 ### 2.3 Java JNI contract
 

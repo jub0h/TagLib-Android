@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.mp4
 
 /** Selects the independent chapter representation stored in an MP4 file. */
 enum class Mp4ChapterSystem {

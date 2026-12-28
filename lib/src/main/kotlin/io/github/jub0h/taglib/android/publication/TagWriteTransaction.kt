@@ -1,6 +1,17 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.publication
 
+import io.github.jub0h.taglib.android.ResourceLimits
+import io.github.jub0h.taglib.android.TagSession
+import io.github.jub0h.taglib.android.ape.ApeItem
+import io.github.jub0h.taglib.android.artwork.ArtworkInput
+import io.github.jub0h.taglib.android.asf.AsfAttribute
+import io.github.jub0h.taglib.android.core.AudioTagType
+import io.github.jub0h.taglib.android.core.ComplexValue
 import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
+import io.github.jub0h.taglib.android.mp4.Mp4Chapter
+import io.github.jub0h.taglib.android.mp4.Mp4ChapterSystem
+import io.github.jub0h.taglib.android.mp4.Mp4CoverArt
+import io.github.jub0h.taglib.android.mp4.Mp4Item
 import java.util.LinkedHashMap
 
 /**

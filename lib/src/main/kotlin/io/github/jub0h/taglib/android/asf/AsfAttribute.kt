@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.asf
 
 /** One detached ASF attribute value, including its language and stream selectors. */
 data class AsfAttribute(

@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.mp4
 
 /**
  * Detached MP4 cover-art value backed by TagLib's `MP4::CoverArt` format enum

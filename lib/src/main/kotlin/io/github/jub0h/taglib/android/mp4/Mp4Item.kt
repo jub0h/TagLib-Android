@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.mp4
 
 /** Detached snapshot of one MP4 metadata item. */
 data class Mp4Item(

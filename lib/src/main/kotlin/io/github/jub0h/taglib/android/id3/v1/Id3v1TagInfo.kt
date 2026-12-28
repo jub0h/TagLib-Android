@@ -1,4 +1,6 @@
-package io.github.jub0h.taglib.android
+package io.github.jub0h.taglib.android.id3.v1
+
+import io.github.jub0h.taglib.android.TagLibException
 
 /** The ID3v1 layout detected by TagLib while parsing the tag. */
 enum class Id3v1Version {

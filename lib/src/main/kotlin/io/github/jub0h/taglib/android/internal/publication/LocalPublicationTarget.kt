@@ -1,4 +1,4 @@
-package io.github.jub0h.taglib.android.internal
+package io.github.jub0h.taglib.android.internal.publication
 
 import android.os.ParcelFileDescriptor
 import java.io.Closeable
