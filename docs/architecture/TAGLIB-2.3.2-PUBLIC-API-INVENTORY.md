@@ -3276,7 +3276,7 @@ Public non-member functions/operators declared by installed headers are listed s
 | `toolkit/tstringlist.h` | `operator<<(std::ostream &, const StringList &)` | `INTERNAL` (stream formatting) |
 | `toolkit/tbytevector.h` | `operator<<(std::ostream &, const ByteVector &)` | `INTERNAL` (stream formatting) |
 | `toolkit/tvariant.h` | `operator<<(std::ostream &, const Variant &)` | `INTERNAL` (stream formatting) |
-| `toolkit/tversionnumber.h` | `runtimeVersion()` | `EXPOSE` as a detached version value if runtime TagLib version reporting is needed |
+| `toolkit/tversionnumber.h` | `VersionNumber`, `runtimeVersion()` | `WRAPPER` as immutable Kotlin `VersionNumber`; `TagLib.version()` exposes the runtime value without exposing native objects |
 | `mpeg/id3v2/id3v2synchdata.h` | `ID3v2::SynchData::toUInt`, `fromUInt`, `decode` | `INTERNAL` (ID3v2 binary encoding primitive) |
 | `mpeg/id3v1/id3v1genres.h` | `ID3v1::genreList`, `genreMap`, `genre`, `genreIndex` | `EXPOSE` as a safe genre lookup utility |
 
@@ -3415,7 +3415,8 @@ The bridge currently transports session open/close, common and format-specific a
 
 - `TagLib::File` / `TagLib::Tag` common property operations: `properties()`, `setProperties()`, `removeUnsupportedProperties()`, `audioProperties()` and `save()`.
 - `TagLib::AudioProperties` common duration/bitrate/sample-rate/channel interface.
-- `TagLib::PropertyMap`, `String`, `StringList`, `Variant`, `ByteVector` and `List<VariantMap>` for detached common metadata and normalized complex properties.
+- `TagLib::PropertyMap`, `String`, `StringList`, `Variant`, `ByteVector`, `ByteVectorList`, `VariantMap` and recursive `List`/`Map` values for detached common metadata and normalized complex properties; Kotlin receives strings, immutable collections, defensive byte-array copies, and the sealed `ComplexValue` hierarchy.
+- `TagLib::VersionNumber` and `TagLib::runtimeVersion()` for the detached TagLib runtime-version snapshot exposed by `TagLib.version()`.
 - `APE::Tag::itemListMap()`, `setItem()`, `removeItem()`, `footer()`, `checkKey()`, and `APE::Item` typed accessors for values, raw non-text data, item types, and read-only flags.
 - `APE::File::hasAPETag()`, `hasID3v1Tag()`, `APETag()`, `ID3v1Tag()`, `setProperties()`, `strip()`, `save()`, and `APE::Properties` measurements for Monkey's Audio-only format-specific snapshots.
 - `ASF::File::audioProperties()` and `ASF::Properties` for ASF-specific bit depth, codec family/name/description, and encryption state, detached from the parser object.
@@ -3440,6 +3441,7 @@ The bridge currently transports session open/close, common and format-specific a
 |---|---|---|
 | Common properties and multi-value maps | Implemented through `Tag`, `File` and `PropertyMap` | Generic read/write/remove-unsupported wrapper implemented |
 | Common audio properties | Implemented through `AudioProperties` and per-format `Properties` | Detached common snapshot implemented (duration, bitrate, sample rate, channels) |
+| Toolkit value types | Public `String`, `StringList`, `ByteVector`, `ByteVectorList`, `Variant`, `VariantMap`, `List`, `Map`, `VersionNumber`, picture-type and version constants | Mapped to Kotlin `String`, immutable `List`/`Map`, defensively copied `ByteArray` values, recursive `ComplexValue` snapshots, the existing `PictureType` enum, and `toolkit.VersionNumber`; `TagLib.version()` reads `TagLib::runtimeVersion()` through a scalar JNI value. No live TagLib toolkit object or generic collection crosses JNI. |
 | Artwork | Multiple typed implementations plus normalized complex-property interface | Detached common snapshots, format-level representation details, and format-specific mutation dispatch for ID3v2 APIC plus verified FLAC/Xiph/ASF/MP4 handlers; MP4 additionally exposes `Mp4CoverArt` with native format and byte-preserving `covr` operations |
 | ID3v1 and ID3v2 | Public tag/frame APIs and source implementations | ID3v1 version/details, Latin-1-safe field writes, raw genre byte, canonical genre table, and selective strip are exposed for six admitted parser families; ID3v2 typed frame API remains unexposed |
 | APE items | Public typed item APIs and source implementations | Typed text/binary/locator/reserved snapshots, lookup, read-only-aware mutation, footer information, and bounded JNI transport for MPEG, APE, MPC, and WavPack |
@@ -3467,7 +3469,8 @@ The bridge currently transports session open/close, common and format-specific a
 - Common metadata and audio-property abstractions: `WRAPPER` into stable Kotlin interfaces and immutable snapshots.
 - Format-specific `File`, `Tag`, `Properties`, frame, item, block, chapter, attachment and attribute objects: `WRAPPER`; expose typed Kotlin models/operations only after each format phase defines its validation, mutation semantics, and preservation guarantees.
 - Pure enum/value concepts: `EXPOSE` through Kotlin enums or immutable values. Unknown upstream values must remain representable where data preservation or forward compatibility requires it.
-- Toolkit containers and string/binary primitives: `WRAPPER` where they carry user metadata; map them to Kotlin strings, lists, maps, numeric values and defensively copied byte arrays. Do not expose TagLib `String`, `ByteVector`, `Variant`, `List` or `Map` instances as live native objects.
+- Toolkit containers and string/binary primitives: `WRAPPER` where they carry user metadata; map `String`/`StringList` to Kotlin `String`/immutable `List<String>`, `ByteVector`/`ByteVectorList` to defensively copied `ByteArray` values, and `Variant`/`VariantMap`/`List`/`Map` to recursive `ComplexValue`/immutable Kotlin collections. Do not expose live native objects.
+- Toolkit version and picture categories: expose `VersionNumber` as an immutable packed-value wrapper and `PictureType` as the existing Kotlin enum; retain unrecognized picture-category text in `ArtworkInfo.nativeType`. TagLib version macros are represented by the runtime version value rather than exported as raw preprocessor constants.
 - File streams, `FileRef` resolvers, low-level parser headers, atom/element machinery and debug listeners: `INTERNAL`.
 - `Shorten::Tag`: `WRAPPER` only as a detached empty `SHORTEN_TAG` stub snapshot. Its no-op setters are not surfaced, source presence remains false, and no Shorten write capability may be advertised.
 - `Matroska::File`, `Matroska::Properties`, `Matroska::Tag`, `Matroska::SimpleTag`, `Matroska::Chapters`, `Matroska::ChapterEdition`, `Matroska::Chapter`, `Matroska::Attachments`, and `Matroska::AttachedFile`: `WRAPPER` through parser/session, detached technical properties, common PropertyMap projection, flat direct-child SimpleTag snapshots, direct chapter edition/chapter/display snapshots, metadata-only attachment snapshots, bounded reads of one selected attachment payload, detached TrackEntry/CuePoint/SeekHead snapshots, and bounded read-only Segment EBML descriptor snapshots. Attachment create/replace/remove is allowed only for complete writable sources with no pre-existing Tags, Chapters, or Attachments elements—including empty elements—or other reported complex elements. TagLib does not preserve nested/unknown Tags children, unmodeled ChapterAtom children/references, or arbitrary source Attachment EBML children when rebuilding those blocks. Image MIME attachments participate in read-only generic artwork extraction; generic artwork mutation remains unavailable. Track/cue/SeekHead/EBML inspection is read-only; no binary EBML payloads or live EBML objects cross JNI. Segment/Info internals, raw TimestampScale, chapter references/processes, nested chapter atoms, and full typed safe EBML editing remain outside the current public contract.
@@ -3504,7 +3507,7 @@ The bridge currently transports session open/close, common and format-specific a
 | DSF, MPC, TrueAudio, WavPack and Shorten | 4.14 | Format-specific tags/properties, bounded admission and write limitations |
 | DSDIFF and Tracker modules | 4.15.1–4.15.4 | Bounded parser admission in 4.15.1; DSDIFF tags/properties/read-only chunks in 4.15.2; common `Mod::Tag` metadata and save semantics in 4.15.3; MOD/IT/S3M/XM format-specific scalar property snapshots in 4.15.4; structured pattern/instrument/sample/effect data remains unavailable |
 | Matroska and public Matroska structures | 4.16 | Bounded parser admission, tags, chapters, attachments, tracks and EBML-backed data |
-| AudioProperties and shared toolkit operations | 4.17 | Complete technical properties and remaining cross-format toolkit capabilities |
+| AudioProperties and shared toolkit operations | 4.17.1–4.17.4 | Complete technical properties, safe toolkit value mappings and version values, then add structured utilities and diagnostics |
 | Cross-family integration and documentation | 4.18 | Capability truthfulness, API consistency and public documentation |
 | Full adversarial/regression verification | 4.19 | Former 4.5.8 write regression plus exhaustive format/JNI/resource/publication validation |
 

@@ -36,6 +36,8 @@ final class NativeBridge {
 
     static native String nativeGetBackendVersion();
 
+    static native int nativeGetTagLibVersion();
+
     static native int nativeLockFile(
             int fileDescriptor,
             boolean nonBlocking

@@ -7,10 +7,12 @@ import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
+import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
 import io.github.jub0h.taglib.android.internal.publication.ContentUriPublicationTarget
 import io.github.jub0h.taglib.android.internal.publication.FileSourceResolver
 import io.github.jub0h.taglib.android.internal.publication.LocalPublicationTarget
 import io.github.jub0h.taglib.android.internal.publication.WorkingCopyManager
+import io.github.jub0h.taglib.android.toolkit.VersionNumber
 import java.io.File
 
 /**
@@ -20,6 +22,16 @@ import java.io.File
  * parsing. They must be called away from the Android main thread.
  */
 object TagLib {
+
+    /**
+     * Returns the version reported by TagLib's `runtimeVersion()` API.
+     *
+     * The returned value is detached and does not depend on an open audio
+     * session. Its components match the version constants used to build the
+     * linked TagLib library.
+     */
+    @JvmStatic
+    fun version(): VersionNumber = NativeSessionAdapter.tagLibVersion()
 
     /**
      * Opens a local file for read access.

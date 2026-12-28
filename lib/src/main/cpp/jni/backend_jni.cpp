@@ -1,4 +1,5 @@
 #include "native_bridge_internal.h"
+#include "tversionnumber.h"
 
 using namespace taglib_android::internal;
 
@@ -24,4 +25,16 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetBackendVersio
     }
 
     return environment->NewStringUTF(version);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetTagLibVersion(
+        JNIEnv *environment,
+        jclass bridgeClass
+) {
+    (void) environment;
+    (void) bridgeClass;
+
+    const TagLib::VersionNumber version = TagLib::runtimeVersion();
+    return static_cast<jint>(version.combinedVersion());
 }

@@ -93,6 +93,7 @@ import io.github.jub0h.taglib.android.tracker.ItAudioProperties
 import io.github.jub0h.taglib.android.tracker.ModAudioProperties
 import io.github.jub0h.taglib.android.tracker.S3mAudioProperties
 import io.github.jub0h.taglib.android.tracker.XmAudioProperties
+import io.github.jub0h.taglib.android.toolkit.VersionNumber
 import java.util.Collections
 import java.util.LinkedHashMap
 import java.util.LinkedHashSet
@@ -102,6 +103,11 @@ import java.util.LinkedHashSet
  * and transport DTOs so it can access them without widening their visibility.
  */
 internal object NativeSessionAdapter {
+
+    fun tagLibVersion(): VersionNumber {
+        NativeBridge.ensureLoaded()
+        return VersionNumber.fromCombinedVersion(NativeBridge.nativeGetTagLibVersion())
+    }
 
     private val IMAGE_MIME_TYPE = Regex(
         "^image/[A-Za-z0-9!#$%&'*+.^_`|~-]+$",
