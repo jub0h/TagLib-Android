@@ -238,7 +238,7 @@ class AudioFormatInfo private constructor(
     formatCapabilities: Set<AudioCapability>,
     sessionCapabilities: Set<AudioCapability>,
     writerCapabilities: Set<AudioCapability>,
-    val hasWritableSession: Boolean,
+    hasWritableSession: Boolean,
     presentStructures: Set<AudioFileStructure>,
     limitations: Set<AudioFormatLimitation>
 ) {
