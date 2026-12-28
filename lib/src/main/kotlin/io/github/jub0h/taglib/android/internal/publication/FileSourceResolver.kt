@@ -37,6 +37,35 @@ internal object FileSourceResolver {
     }
 
     /**
+     * Duplicates a caller-owned descriptor for an independently owned session.
+     *
+     * The caller retains ownership of [source] and may close it after this method
+     * returns. The returned descriptor is owned by the TagSession. Seekability
+     * and regular-file requirements are checked again by the native stream layer.
+     */
+    fun duplicate(source: ParcelFileDescriptor): ParcelFileDescriptor {
+        if (!source.fileDescriptor.valid()) {
+            throw TagLibSourceException(
+                "The source parcel descriptor is no longer valid."
+            )
+        }
+
+        return try {
+            ParcelFileDescriptor.dup(source.fileDescriptor)
+        } catch (cause: SecurityException) {
+            throw TagLibPermissionException(
+                message = "Permission denied while duplicating the source descriptor.",
+                cause = cause
+            )
+        } catch (cause: IOException) {
+            throw TagLibSourceException(
+                message = "Unable to duplicate the source descriptor.",
+                cause = cause
+            )
+        }
+    }
+
+    /**
      * Opens a local filesystem file in read-only mode.
      */
     fun open(file: File): ParcelFileDescriptor {

@@ -4,7 +4,7 @@ An Android audio metadata library in Kotlin and C++ built on **TagLib 2.3.2**, d
 
 ## Design Principles
 
-* **Managed source descriptors:** The public API accepts `File`, filesystem paths, and supported Android `Uri` sources. Resolution, descriptor duplication, use, and closure are handled internally.
+* **Managed source descriptors:** The public API accepts `File`, filesystem paths, supported Android `Uri` sources, and caller-opened `ParcelFileDescriptor` instances. Descriptor-backed openings duplicate the caller's descriptor and retain only the session-owned copy.
 * **Isolated write-capable sessions:** Openings with an Android `Context` create a private Working Copy and construct the native parser over its writable stream. The original source descriptor remains read-only and is retained for identity checks. Metadata mutation, TagLib saving, and local publication are separate explicit operations. Openings without `Context` remain read-only.
 * **Checked native I/O (`CheckedFdIOStream`):** The native layer uses a POSIX-backed stream (`pread` / `pwrite` / `ftruncate`) with sticky error tracking to distinguish EOF from real I/O failures.
 * **Session serialization & source checks:** Each session serializes parser operations and closure, while source identity checks detect observable concurrent modifications.
@@ -27,6 +27,34 @@ TagLib.open(file).use { session ->
     }
 }
 ```
+
+## Descriptor-backed Source Opening (Phase 4.17.5)
+
+Applications that already resolved a source through a picker, provider, or
+other Android API can pass its `ParcelFileDescriptor` directly. The binding
+duplicates the descriptor synchronously, so the caller keeps ownership of the
+original and may close it as soon as `TagLib.open()` returns:
+
+```kotlin
+val session = ParcelFileDescriptor.open(
+    file,
+    ParcelFileDescriptor.MODE_READ_ONLY
+).use { descriptor ->
+    TagLib.open(descriptor)
+}
+
+session.use { opened ->
+    println("Detected format: ${opened.formatInfo.format}")
+}
+```
+
+Descriptor-backed sessions are read-only and have no publication destination.
+The descriptor must refer to a regular, seekable file; pipes, sockets,
+non-seekable streams, `InputStream`, and offset-based `AssetFileDescriptor`
+views are not accepted. Use the Context-backed `File` or `Uri` overloads when
+Working Copy mutation and publication are required. Detection uses the source
+content through the binding's bounded parser dispatcher; it does not open a
+native filesystem path or rely on a filename extension.
 
 ## Common Metadata Mutation API (Phase 4.5.4)
 

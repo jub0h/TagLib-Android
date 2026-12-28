@@ -61,6 +61,39 @@ object TagLib {
     }
 
     /**
+     * Opens an already-resolved Android file descriptor for read access.
+     *
+     * The supplied descriptor remains owned by the caller. The source resolver
+     * duplicates it before creating the session, and the session owns and closes
+     * only that duplicate. The descriptor must refer to a regular, seekable file;
+     * pipes, sockets, and non-seekable streams are not supported by the native
+     * random-access parser.
+     *
+     * This overload has no destination identity or Android Context, so the
+     * resulting session is read-only and cannot publish changes. Use the
+     * Context-backed File or Uri overloads when Working Copy mutation and
+     * publication are required.
+     *
+     * Format detection is performed from the source content by the binding's
+     * controlled parser dispatcher. The detected format is available through
+     * [TagSession.formatInfo].
+     *
+     * @param descriptor An open descriptor for a regular, seekable source file.
+     * @param options Immutable resource policy captured by the session.
+     * @return A session that owns a duplicate of the supplied descriptor.
+     * @throws TagLibException If the descriptor cannot be duplicated or parsed.
+     */
+    @JvmStatic
+    @JvmOverloads
+    @Throws(TagLibException::class)
+    fun open(
+        descriptor: ParcelFileDescriptor,
+        options: OpenOptions = OpenOptions.DEFAULT
+    ): TagSession {
+        return openResolved(FileSourceResolver.duplicate(descriptor), options)
+    }
+
+    /**
      * Opens a local file using a private writable working copy for native
      * parsing. The original source remains open read-only and is retained for
      * source-identity checks; the returned session exposes common metadata
