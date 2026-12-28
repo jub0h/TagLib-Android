@@ -8,6 +8,10 @@ import io.github.jub0h.taglib.android.asf.AsfAttribute
 import io.github.jub0h.taglib.android.core.AudioTagType
 import io.github.jub0h.taglib.android.core.ComplexValue
 import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
+import io.github.jub0h.taglib.android.id3.v2.Id3v2TypedFrame
+import io.github.jub0h.taglib.android.matroska.MatroskaAttachmentInput
+import io.github.jub0h.taglib.android.matroska.MatroskaChapterEdition
+import io.github.jub0h.taglib.android.matroska.MatroskaSimpleTag
 import io.github.jub0h.taglib.android.mp4.Mp4Chapter
 import io.github.jub0h.taglib.android.mp4.Mp4ChapterSystem
 import io.github.jub0h.taglib.android.mp4.Mp4CoverArt
@@ -17,7 +21,8 @@ import java.util.LinkedHashMap
 /**
  * Collects metadata mutations for [TagSession.writeTransaction]. Operations
  * are recorded in declaration order and are not executed until the DSL block
- * returns successfully.
+ * returns successfully. The resulting transaction can combine common and
+ * format-specific mutations; each operation is normalized to one status.
  */
 class TagWriteTransaction internal constructor() {
 
@@ -243,6 +248,188 @@ class TagWriteTransaction internal constructor() {
         }
     }
 
+    /** Replaces or removes the raw FLAC BEXT application-block payload. */
+    fun setFlacBextData(data: ByteArray?) {
+        val snapshot = data?.copyOf()
+        add(
+            "setFlacBextData",
+            { NativeSessionAdapter.validateFlacBextDataInput(snapshot, it) }
+        ) {
+            it.flacBextData = snapshot?.copyOf()
+            TagWriteTransactionOutcome()
+        }
+    }
+
+    /** Replaces or removes the FLAC iXML application-block text payload. */
+    fun setFlacIXMLData(data: String?) = add(
+        "setFlacIXMLData",
+        { NativeSessionAdapter.validateFlacIXMLDataInput(data, it) }
+    ) {
+        it.flacIXMLData = data
+        TagWriteTransactionOutcome()
+    }
+
+    /** Adds one direct-child Matroska SimpleTag. */
+    fun addMatroskaSimpleTag(tag: MatroskaSimpleTag) {
+        val snapshot = copyMatroskaSimpleTag(tag)
+        add(
+            "addMatroskaSimpleTag(${snapshot.name})",
+            { NativeSessionAdapter.validateMatroskaSimpleTagInput(snapshot, it) }
+        ) {
+            it.addMatroskaSimpleTag(snapshot).asOutcome(
+                "TagLib declined the Matroska SimpleTag addition."
+            )
+        }
+    }
+
+    /** Replaces one direct-child Matroska SimpleTag at its current snapshot index. */
+    fun replaceMatroskaSimpleTag(index: Int, tag: MatroskaSimpleTag) {
+        require(index >= 0) { "Matroska SimpleTag index must not be negative." }
+        val snapshot = copyMatroskaSimpleTag(tag)
+        add(
+            "replaceMatroskaSimpleTag($index)",
+            { NativeSessionAdapter.validateMatroskaSimpleTagInput(snapshot, it) }
+        ) {
+            it.replaceMatroskaSimpleTag(index, snapshot).asOutcome(
+                "TagLib declined the Matroska SimpleTag replacement."
+            )
+        }
+    }
+
+    /** Removes one direct-child Matroska SimpleTag at its current snapshot index. */
+    fun removeMatroskaSimpleTag(index: Int) {
+        require(index >= 0) { "Matroska SimpleTag index must not be negative." }
+        add("removeMatroskaSimpleTag($index)") {
+            it.removeMatroskaSimpleTag(index).asOutcome(
+                "The Matroska SimpleTag was unavailable or could not be removed."
+            )
+        }
+    }
+
+    /** Removes all direct-child Matroska SimpleTags. */
+    fun removeAllMatroskaSimpleTags() = add("removeAllMatroskaSimpleTags") {
+        it.removeAllMatroskaSimpleTags().asOutcome(
+            "The Matroska SimpleTags could not be removed."
+        )
+    }
+
+    /** Replaces every supported Matroska chapter edition. */
+    fun setMatroskaChapterEditions(editions: List<MatroskaChapterEdition>) {
+        val snapshot = editions.toList()
+        add(
+            "setMatroskaChapterEditions",
+            { NativeSessionAdapter.validateMatroskaChapterEditionsInput(snapshot, it, forWrite = true) }
+        ) {
+            it.setMatroskaChapterEditions(snapshot).asOutcome(
+                "TagLib declined the Matroska chapter-edition update."
+            )
+        }
+    }
+
+    /** Adds one Matroska attachment. */
+    fun addMatroskaAttachment(attachment: MatroskaAttachmentInput) {
+        val snapshot = copyMatroskaAttachmentInput(attachment)
+        add(
+            "addMatroskaAttachment(${snapshot.fileName})",
+            { NativeSessionAdapter.validateMatroskaAttachmentInput(snapshot, it) }
+        ) {
+            it.addMatroskaAttachment(snapshot).asOutcome(
+                "TagLib declined the Matroska attachment addition."
+            )
+        }
+    }
+
+    /** Replaces one Matroska attachment at its current snapshot index. */
+    fun replaceMatroskaAttachment(index: Int, attachment: MatroskaAttachmentInput) {
+        require(index >= 0) { "Matroska attachment index must not be negative." }
+        val snapshot = copyMatroskaAttachmentInput(attachment)
+        add(
+            "replaceMatroskaAttachment($index)",
+            { NativeSessionAdapter.validateMatroskaAttachmentInput(snapshot, it) }
+        ) {
+            it.replaceMatroskaAttachment(index, snapshot).asOutcome(
+                "The Matroska attachment was unavailable or could not be replaced."
+            )
+        }
+    }
+
+    /** Removes one Matroska attachment at its current snapshot index. */
+    fun removeMatroskaAttachment(index: Int) {
+        require(index >= 0) { "Matroska attachment index must not be negative." }
+        add("removeMatroskaAttachment($index)") {
+            it.removeMatroskaAttachment(index).asOutcome(
+                "The Matroska attachment was unavailable or could not be removed."
+            )
+        }
+    }
+
+    /** Removes all Matroska attachments. */
+    fun removeAllMatroskaAttachments() = add("removeAllMatroskaAttachments") {
+        it.removeAllMatroskaAttachments().asOutcome(
+            "The Matroska attachments could not be removed."
+        )
+    }
+
+    /** Appends a complete raw ID3v2 frame representation. */
+    fun addId3v2Frame(frameData: ByteArray) {
+        val snapshot = frameData.copyOf()
+        add(
+            "addId3v2Frame",
+            { NativeSessionAdapter.validateId3v2FrameDataInput(snapshot, it) }
+        ) {
+            it.addId3v2Frame(snapshot)
+            TagWriteTransactionOutcome()
+        }
+    }
+
+    /** Replaces an ID3v2 frame while retaining its position. */
+    fun replaceId3v2Frame(index: Int, frameData: ByteArray) {
+        require(index >= 0) { "ID3v2 frame index must not be negative." }
+        val snapshot = frameData.copyOf()
+        add(
+            "replaceId3v2Frame($index)",
+            { NativeSessionAdapter.validateId3v2FrameDataInput(snapshot, it) }
+        ) {
+            it.replaceId3v2Frame(index, snapshot)
+            TagWriteTransactionOutcome()
+        }
+    }
+
+    /** Removes one ID3v2 frame at its current snapshot index. */
+    fun removeId3v2Frame(index: Int) {
+        require(index >= 0) { "ID3v2 frame index must not be negative." }
+        add("removeId3v2Frame($index)") {
+            it.removeId3v2Frame(index)
+            TagWriteTransactionOutcome()
+        }
+    }
+
+    /** Removes every ID3v2 frame with the selected four-character identifier. */
+    fun removeId3v2Frames(frameId: String) {
+        add(
+            "removeId3v2Frames($frameId)",
+            { NativeSessionAdapter.validateId3v2FrameIdInput(frameId) }
+        ) {
+            it.removeId3v2Frames(frameId)
+            TagWriteTransactionOutcome()
+        }
+    }
+
+    /** Appends a typed ID3v2 frame after validating the current tag version and budgets. */
+    fun addId3v2TypedFrame(frame: Id3v2TypedFrame) = add("addId3v2TypedFrame(${frame.frameId})") {
+        it.addId3v2TypedFrame(frame)
+        TagWriteTransactionOutcome()
+    }
+
+    /** Replaces a typed ID3v2 frame at its current snapshot index. */
+    fun replaceId3v2TypedFrame(index: Int, frame: Id3v2TypedFrame) {
+        require(index >= 0) { "ID3v2 frame index must not be negative." }
+        add("replaceId3v2TypedFrame($index, ${frame.frameId})") {
+            it.replaceId3v2TypedFrame(index, frame)
+            TagWriteTransactionOutcome()
+        }
+    }
+
     /** Creates or replaces one MP4 item in the transaction's Working Copy. */
     fun setMp4Item(item: Mp4Item) {
         add(
@@ -429,7 +616,37 @@ class TagWriteTransaction internal constructor() {
     }
 
     private fun copyMp4CoverArt(source: List<Mp4CoverArt>): List<Mp4CoverArt> =
-        source.toList()
+        source.map { Mp4CoverArt(it.format, it.copyData()) }
+
+    private fun copyMatroskaSimpleTag(source: MatroskaSimpleTag): MatroskaSimpleTag =
+        MatroskaSimpleTag(
+            name = source.name,
+            value = source.value,
+            binaryValue = source.copyBinaryValue(),
+            targetTypeValue = source.targetTypeValue,
+            language = source.language,
+            defaultLanguage = source.defaultLanguage,
+            trackUid = source.trackUid,
+            editionUid = source.editionUid,
+            chapterUid = source.chapterUid,
+            attachmentUid = source.attachmentUid
+        )
+
+    private fun copyMatroskaAttachmentInput(
+        source: MatroskaAttachmentInput
+    ): MatroskaAttachmentInput = MatroskaAttachmentInput(
+        fileName = source.fileName,
+        mediaType = source.mediaType,
+        data = source.data,
+        description = source.description,
+        uid = source.uid
+    )
+
+    private fun Boolean.asOutcome(detail: String): TagWriteTransactionOutcome =
+        if (this) TagWriteTransactionOutcome() else TagWriteTransactionOutcome(
+            TagWriteOperationStatus.NOT_APPLIED,
+            detail
+        )
 
     private fun notAppliedMp4CoverArt() = TagWriteTransactionOutcome(
         TagWriteOperationStatus.NOT_APPLIED,

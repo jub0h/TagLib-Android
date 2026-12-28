@@ -6,7 +6,7 @@
 
 namespace taglib_android::internal {
 
-void NativeSession::saveAndVerify(
+bool NativeSession::saveAndVerify(
         jint requestedId3v2Version,
         jint requestedMatroskaWriteStyle
 ) {
@@ -40,7 +40,7 @@ void NativeSession::saveAndVerify(
             // Chapters, or Attachments mutation.
             verifyStream("save");
             saved_ = true;
-            return;
+            return false;
         }
     }
     ensureWritable("save");
@@ -466,6 +466,7 @@ void NativeSession::saveAndVerify(
         mp4AtomChangesPending_ = false;
         mp4AtomSnapshotValid_ = false;
         mp4AtomSnapshot_.clear();
+        return true;
     } catch (...) {
         writeFailed_ = true;
         throw;

@@ -554,7 +554,7 @@ internal object NativeSessionAdapter {
     ): List<MatroskaChapterEdition> = translate {
         val editions = NativeBridge.nativeGetMatroskaChapterEditions(handle)
             .map(::fromNativeMatroskaChapterEdition)
-        validateMatroskaChapterEditions(editions, limits, forWrite = false)
+        validateMatroskaChapterEditionsInput(editions, limits, forWrite = false)
         Collections.unmodifiableList(editions)
     }
 
@@ -563,7 +563,7 @@ internal object NativeSessionAdapter {
         editions: List<MatroskaChapterEdition>,
         limits: ResourceLimits
     ): Boolean {
-        validateMatroskaChapterEditions(editions, limits, forWrite = true)
+        validateMatroskaChapterEditionsInput(editions, limits, forWrite = true)
         if (AudioCapability.CHAPTERS_WRITE !in formatInfo(handle).capabilities) {
             return false
         }
@@ -688,7 +688,7 @@ internal object NativeSessionAdapter {
         return translate { NativeBridge.nativeRemoveAllMatroskaAttachments(handle) }
     }
 
-    private fun validateMatroskaAttachmentInput(
+    internal fun validateMatroskaAttachmentInput(
         attachment: MatroskaAttachmentInput,
         limits: ResourceLimits
     ): ByteArray {
@@ -1084,6 +1084,27 @@ internal object NativeSessionAdapter {
 
     fun flacIXMLData(handle: Long): String? = translate {
         NativeBridge.nativeGetFlacIXMLData(handle)?.takeIf { it.isNotEmpty() }
+    }
+
+    internal fun validateFlacIXMLDataInput(value: String?, limits: ResourceLimits) {
+        if (value == null) return
+        val size = value.toByteArray(Charsets.UTF_8).size.toLong()
+        require(size <= limits.maxTextFieldBytes.toLong()) {
+            "FLAC iXML data exceeds maxTextFieldBytes."
+        }
+        require(size <= limits.maxMetadataBytes) {
+            "FLAC iXML data exceeds maxMetadataBytes."
+        }
+    }
+
+    internal fun validateFlacBextDataInput(value: ByteArray?, limits: ResourceLimits) {
+        if (value == null) return
+        require(value.size.toLong() <= limits.maxMetadataBytes) {
+            "FLAC BEXT data exceeds maxMetadataBytes."
+        }
+        require(value.size.toLong() <= 0x00FF_FFFFL - 12L) {
+            "FLAC BEXT data exceeds the FLAC APPLICATION block limit."
+        }
     }
 
     fun setFlacIXMLData(handle: Long, value: String?) {
@@ -1884,7 +1905,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    private fun validateMatroskaSimpleTagInput(
+    internal fun validateMatroskaSimpleTagInput(
         tag: MatroskaSimpleTag,
         limits: ResourceLimits
     ) {
@@ -1983,7 +2004,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    private fun validateMatroskaChapterEditions(
+    internal fun validateMatroskaChapterEditionsInput(
         editions: List<MatroskaChapterEdition>,
         limits: ResourceLimits,
         forWrite: Boolean
@@ -2663,7 +2684,7 @@ internal object NativeSessionAdapter {
     }
 
     fun addId3v2Frame(handle: Long, frameData: ByteArray, limits: ResourceLimits) {
-        validateId3v2FrameData(frameData, limits)
+        validateId3v2FrameDataInput(frameData, limits)
         translate { NativeBridge.nativeAddId3v2Frame(handle, frameData.clone()) }
     }
 
@@ -2671,7 +2692,7 @@ internal object NativeSessionAdapter {
         handle: Long, index: Int, frameData: ByteArray, limits: ResourceLimits
     ) {
         require(index >= 0) { "Frame index must not be negative." }
-        validateId3v2FrameData(frameData, limits)
+        validateId3v2FrameDataInput(frameData, limits)
         translate { NativeBridge.nativeReplaceId3v2Frame(handle, index, frameData.clone()) }
     }
 
@@ -2681,18 +2702,18 @@ internal object NativeSessionAdapter {
     }
 
     fun removeId3v2Frames(handle: Long, frameId: String) {
-        validateFrameId(frameId)
+        validateId3v2FrameIdInput(frameId)
         translate { NativeBridge.nativeRemoveId3v2Frames(handle, frameId) }
     }
 
-    private fun validateId3v2FrameData(data: ByteArray, limits: ResourceLimits) {
+    internal fun validateId3v2FrameDataInput(data: ByteArray, limits: ResourceLimits) {
         require(data.isNotEmpty()) { "ID3v2 frame data must not be empty." }
         require(data.size.toLong() <= limits.maxMetadataBytes) {
             "ID3v2 frame data exceeds maxMetadataBytes."
         }
     }
 
-    private fun validateFrameId(frameId: String) {
+    internal fun validateId3v2FrameIdInput(frameId: String) {
         require(frameId.length == 4 && frameId.all { it in 'A'..'Z' || it in '0'..'9' }) {
             "ID3v2 frame ID must contain exactly four uppercase ASCII letters or digits."
         }
@@ -3487,21 +3508,21 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun save(handle: Long) {
-        translate { NativeBridge.nativeSave(handle, 0, 0) }
+    fun save(handle: Long): Boolean = translate {
+        NativeBridge.nativeSave(handle, 0, 0)
     }
 
-    fun save(handle: Long, style: MatroskaWriteStyle) {
+    fun save(handle: Long, style: MatroskaWriteStyle): Boolean {
         val nativeStyle = style.ordinal + 1
-        translate { NativeBridge.nativeSave(handle, 0, nativeStyle) }
+        return translate { NativeBridge.nativeSave(handle, 0, nativeStyle) }
     }
 
-    fun save(handle: Long, version: Id3v2WriteVersion) {
+    fun save(handle: Long, version: Id3v2WriteVersion): Boolean {
         val nativeVersion = when (version) {
             Id3v2WriteVersion.V2_3 -> 3
             Id3v2WriteVersion.V2_4 -> 4
         }
-        translate { NativeBridge.nativeSave(handle, nativeVersion, 0) }
+        return translate { NativeBridge.nativeSave(handle, nativeVersion, 0) }
     }
 
     fun invalidateWriteState(handle: Long) {

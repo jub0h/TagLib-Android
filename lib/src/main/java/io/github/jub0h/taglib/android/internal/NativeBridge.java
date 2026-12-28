@@ -501,7 +501,7 @@ final class NativeBridge {
             String[] keys
     ) throws NativeTagLibException;
 
-    static native void nativeSave(
+    static native boolean nativeSave(
             long handle,
             int id3v2Version,
             int matroskaWriteStyle

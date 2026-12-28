@@ -2,19 +2,21 @@
 
 using namespace taglib_android::internal;
 
-extern "C" JNIEXPORT void JNICALL
+extern "C" JNIEXPORT jboolean JNICALL
 Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeSave(
         JNIEnv *environment, jclass bridgeClass, jlong handle,
         jint id3v2Version, jint matroskaWriteStyle
 ) {
     (void) bridgeClass;
     try {
-        if (environment->ExceptionCheck()) return;
+        if (environment->ExceptionCheck()) return JNI_FALSE;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
         std::lock_guard<std::mutex> guard(session->mutex());
-        session->saveAndVerify(id3v2Version, matroskaWriteStyle);
+        return session->saveAndVerify(id3v2Version, matroskaWriteStyle)
+                ? JNI_TRUE : JNI_FALSE;
     } catch (...) {
         throwCurrentException(environment, "save");
+        return JNI_FALSE;
     }
 }
 

@@ -332,7 +332,7 @@ public:
 
     void removeUnsupportedProperties(const TagLib::StringList &keys);
 
-    void saveAndVerify(
+    bool saveAndVerify(
             jint requestedId3v2Version = 0,
             jint requestedMatroskaWriteStyle = 0
     );

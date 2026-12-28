@@ -292,15 +292,7 @@ class TagSession internal constructor(
     var flacIXMLData: String?
         get() = withNativeSession(NativeSessionAdapter::flacIXMLData)
         set(value) {
-            value?.let { data ->
-                val size = data.toByteArray(Charsets.UTF_8).size.toLong()
-                require(size <= resourceLimits.maxTextFieldBytes.toLong()) {
-                    "FLAC iXML data exceeds maxTextFieldBytes."
-                }
-                require(size <= resourceLimits.maxMetadataBytes) {
-                    "FLAC iXML data exceeds maxMetadataBytes."
-                }
-            }
+            NativeSessionAdapter.validateFlacIXMLDataInput(value, resourceLimits)
             withNativeSession { handle -> NativeSessionAdapter.setFlacIXMLData(handle, value) }
         }
 
@@ -314,14 +306,7 @@ class TagSession internal constructor(
     var flacBextData: ByteArray?
         get() = withNativeSession(NativeSessionAdapter::flacBextData)?.copyOf()
         set(value) {
-            value?.let { data ->
-                require(data.size.toLong() <= resourceLimits.maxMetadataBytes) {
-                    "FLAC BEXT data exceeds maxMetadataBytes."
-                }
-                require(data.size.toLong() <= 0x00FF_FFFFL - 12L) {
-                    "FLAC BEXT data exceeds the FLAC APPLICATION block limit."
-                }
-            }
+            NativeSessionAdapter.validateFlacBextDataInput(value, resourceLimits)
             withNativeSession { handle ->
                 NativeSessionAdapter.setFlacBextData(handle, value?.copyOf())
             }
@@ -1851,18 +1836,55 @@ class TagSession internal constructor(
      * Applies a group of metadata mutations to the private Working Copy and
      * saves the resulting file once. The transaction is serialized with every
      * other operation on this session; it does not publish the Working Copy.
+     * Operations are applied in declaration order and the complete current
+     * Working Copy is saved once, including mutations made through earlier
+     * direct TagSession calls. The result lists only operations in this block.
      *
-     * TagLib does not provide rollback for these mutations. If an operation
-     * fails after execution has started, the transaction stops, marks the
-     * native session untrusted, and reports the completed and unattempted
-     * operations. A successful transaction still requires a separate
-     * [publish] call to update the original destination.
+     * A declined operation is reported and later operations continue. An
+     * exception stops the transaction. TagLib does not provide rollback; if
+     * earlier mutations may have started, the native session is invalidated.
+     * A failed save also invalidates the session. Close it and open a fresh
+     * session from the original source rather than retrying the damaged copy.
+     * A successful save reparses and validates the Working Copy, except for
+     * the unchanged Matroska fast path reported by [TagWriteTransactionResult.saveStatus].
+     * Publication remains a separate [publish] call.
      */
     @Throws(TagLibException::class)
     fun writeTransaction(
         block: TagWriteTransaction.() -> Unit
+    ): TagWriteTransactionResult = executeWriteTransaction(
+        transaction = TagWriteTransaction().apply(block),
+        saveWorkingCopy = { handle -> NativeSessionAdapter.save(handle) }
+    )
+
+    /**
+     * Applies an ordered transaction and saves using the requested ID3v2 version.
+     * The selected version is supported only by formats with TagLib 2.3.2's
+     * version-selectable save path; unsupported formats reject the save.
+     */
+    @Throws(TagLibException::class)
+    fun writeTransaction(
+        version: Id3v2WriteVersion,
+        block: TagWriteTransaction.() -> Unit
+    ): TagWriteTransactionResult = executeWriteTransaction(
+        transaction = TagWriteTransaction().apply(block),
+        saveWorkingCopy = { handle -> NativeSessionAdapter.save(handle, version) }
+    )
+
+    /** Applies an ordered transaction and saves Matroska using [style]. */
+    @Throws(TagLibException::class)
+    fun writeTransaction(
+        style: MatroskaWriteStyle,
+        block: TagWriteTransaction.() -> Unit
+    ): TagWriteTransactionResult = executeWriteTransaction(
+        transaction = TagWriteTransaction().apply(block),
+        saveWorkingCopy = { handle -> NativeSessionAdapter.save(handle, style) }
+    )
+
+    private fun executeWriteTransaction(
+        transaction: TagWriteTransaction,
+        saveWorkingCopy: (Long) -> Boolean
     ): TagWriteTransactionResult {
-        val transaction = TagWriteTransaction().apply(block)
         require(transaction.operations.isNotEmpty()) {
             "A write transaction must contain at least one operation."
         }
@@ -1894,6 +1916,7 @@ class TagSession internal constructor(
                             invalidated = true
                         } catch (invalidationFailure: Exception) {
                             failure.addSuppressed(invalidationFailure)
+                            invalidated = true
                         }
                     }
                     results += TagWriteOperationResult(
@@ -1914,18 +1937,20 @@ class TagSession internal constructor(
                         operations = results,
                         saved = false,
                         saveFailure = null,
-                        sessionInvalidated = invalidated
+                        sessionInvalidated = invalidated,
+                        workingCopyReopenedAndValidated = false
                     )
                 }
             }
 
             try {
-                NativeSessionAdapter.save(nativeHandle)
+                val reopenedAndValidated = saveWorkingCopy(nativeHandle)
                 TagWriteTransactionResult(
                     operations = results,
                     saved = true,
                     saveFailure = null,
-                    sessionInvalidated = false
+                    sessionInvalidated = false,
+                    workingCopyReopenedAndValidated = reopenedAndValidated
                 )
             } catch (failure: Exception) {
                 var invalidated = false
@@ -1940,13 +1965,15 @@ class TagSession internal constructor(
                         invalidated = true
                     } catch (invalidationFailure: Exception) {
                         failure.addSuppressed(invalidationFailure)
+                        invalidated = true
                     }
                 }
                 TagWriteTransactionResult(
                     operations = results,
                     saved = false,
                     saveFailure = failure.message ?: failure.javaClass.simpleName,
-                    sessionInvalidated = invalidated
+                    sessionInvalidated = invalidated,
+                    workingCopyReopenedAndValidated = false
                 )
             }
         }
@@ -1959,15 +1986,15 @@ class TagSession internal constructor(
      */
     @Throws(TagLibException::class)
     fun save() {
-        withNativeSession(NativeSessionAdapter::save)
+        withNativeSession { handle -> NativeSessionAdapter.save(handle) }
     }
 
     /**
      * Saves using an explicit ID3v2 version on formats whose TagLib 2.3.2
-     * adapter exposes a versioned save operation. MPEG, WAV, AIFF and DSF are
-     * supported; other formats reject this overload rather than silently
-     * ignoring the requested version. The original destination is not changed
-     * until [publish] is called.
+     * adapter exposes a versioned save operation. MPEG, WAV, AIFF, DSF and
+     * DSDIFF are supported; other formats reject this overload rather than
+     * silently ignoring the requested version. The original destination is
+     * not changed until [publish] is called.
      */
     @Throws(TagLibException::class)
     fun save(version: Id3v2WriteVersion) {
