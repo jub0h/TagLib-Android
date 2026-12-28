@@ -246,9 +246,17 @@ public:
 
     std::vector<std::string> formatCapabilities() const;
 
+    std::vector<std::string> writerCapabilities() const;
+
     std::vector<std::string> sessionCapabilities() const;
 
+    std::vector<std::string> presentFileStructures() const;
+
+    std::vector<std::string> capabilityLimitations() const;
+
     bool supportsArtworkMutation() const;
+
+    bool hasSessionWritePermission() const;
 
     bool hasWritableTagSession() const;
 
@@ -509,6 +517,11 @@ private:
     jint matroskaReadStyle_;
     jint audioPropertiesReadStyle_;
     bool matroskaTagMutationSafe_;
+    bool matroskaSourceHadTags_ = false;
+    bool matroskaSourceHadChapters_ = false;
+    bool matroskaSourceHadAttachments_ = false;
+    bool matroskaSourceHadOtherComplexElements_ = false;
+    bool matroskaFastScanMayBeIncomplete_ = false;
     bool matroskaTagsModified_;
     bool matroskaChaptersModified_;
     bool matroskaAttachmentsModified_;

@@ -42,9 +42,10 @@ enum class AudioFormat {
  *
  * Enum membership only defines a stable operation identifier. An identifier
  * is available to callers only when it appears in [AudioFormatInfo.capabilities].
- * Format and session support are reported separately, and the effective set
- * contains only their intersection. Operations without an end-to-end Kotlin/JNI
- * implementation are deliberately never advertised.
+ * Format support, session permission, and concrete writer support are reported
+ * separately. The effective set includes only operations supported by every
+ * required layer. Operations without an end-to-end Kotlin/JNI implementation
+ * are deliberately never advertised.
  */
 enum class AudioCapability {
     // Keep the original identifiers and ordinals stable for compatibility.
@@ -161,17 +162,55 @@ enum class AudioTagType {
     DIIN
 }
 
+
+/**
+ * Identifies a format-specific metadata structure detected in the opened source.
+ *
+ * Tag families remain available through [AudioFormatInfo.presentTagTypes]. This
+ * enum covers additional container structures whose presence affects safe writes.
+ */
+enum class AudioFileStructure {
+    MATROSKA_TAGS,
+    MATROSKA_CHAPTERS,
+    MATROSKA_ATTACHMENTS,
+    MATROSKA_OTHER_COMPLEX_ELEMENTS,
+    WAV_BEXT,
+    WAV_IXML,
+    FLAC_BEXT,
+    FLAC_IXML
+}
+
+/**
+ * Identifies a concrete reason why one or more otherwise supported operations
+ * are unavailable for the opened source or session.
+ */
+enum class AudioFormatLimitation {
+    SESSION_READ_ONLY,
+    COMMON_TAG_UNAVAILABLE,
+    SHORTEN_READ_ONLY,
+    MATROSKA_SOURCE_HAS_UNSUPPORTED_ELEMENTS,
+    MATROSKA_FAST_SCAN_INCOMPLETE,
+    OGG_FLAC_COMMENT_PACKET_REQUIRED,
+    ARTWORK_WRITER_UNAVAILABLE
+}
+
+private fun AudioCapability.isMutationOperation(): Boolean =
+    name.endsWith("_WRITE") || name.endsWith("_CREATE") || name.endsWith("_REMOVE") ||
+        name.endsWith("_REPLACE")
+
 /**
  * Immutable description of the detected audio format and its available
  * metadata capabilities.
  *
  * [formatCapabilities] describes operations supported by the detected format
  * through the current public Android API, independently of the current session
- * state. [sessionCapabilities] describes operations available in the opened
- * session, independently of format-specific support. [capabilities] is the
- * effective intersection and is the set callers should use before invoking an
- * operation. None of these sets promises that a particular file contains the
- * corresponding optional metadata or that a write will accept every value.
+ * state. [sessionCapabilities] describes operations permitted by the opened
+ * session. [writerCapabilities] identifies operations with a concrete native
+ * serialization path. [capabilities] is the effective set after applying all
+ * relevant layers and is the set callers should check before invoking an
+ * operation. [presentStructures] and [limitations] expose file-specific facts
+ * that can further explain why an operation is unavailable. None of these sets
+ * promises that a write will accept every value.
  *
  * The supplied collections are defensively copied and exposed as unmodifiable
  * sets. This prevents changes to the caller's original collections from
@@ -179,11 +218,15 @@ enum class AudioTagType {
  *
  * @property format Format family recognized by the parser.
  * @property mimeType MIME type reported by the parser, when available.
- * @property capabilities Operations available for both this format and session.
+ * @property capabilities Operations available after format, session, and writer checks.
  * @property formatCapabilities Operations supported by this format through the
  * current public Android API.
  * @property sessionCapabilities Operations enabled by the current session state.
+ * @property writerCapabilities Mutations with a concrete serialization route.
+ * @property hasWritableSession Whether the session has a writable file or Working Copy.
  * @property presentTagTypes Metadata tag families actually found in the source.
+ * @property presentStructures Additional structures detected in the source.
+ * @property limitations File- or session-specific reasons for unavailable operations.
  */
 class AudioFormatInfo private constructor(
     val format: AudioFormat,
@@ -193,14 +236,18 @@ class AudioFormatInfo private constructor(
     availableTagTypes: Set<AudioTagType>,
     strippableTagTypes: Set<AudioTagType>,
     formatCapabilities: Set<AudioCapability>,
-    sessionCapabilities: Set<AudioCapability>
+    sessionCapabilities: Set<AudioCapability>,
+    writerCapabilities: Set<AudioCapability>,
+    val hasWritableSession: Boolean,
+    presentStructures: Set<AudioFileStructure>,
+    limitations: Set<AudioFormatLimitation>
 ) {
 
     /**
      * Creates a snapshot using one capability set for both format and session.
      *
      * This constructor is retained for compatibility with the original public
-     * API. New internal snapshots should use the separated capability sets.
+     * API. New internal snapshots should use the separated capability layers.
      */
     constructor(
         format: AudioFormat,
@@ -208,68 +255,97 @@ class AudioFormatInfo private constructor(
         capabilities: Set<AudioCapability>,
         presentTagTypes: Set<AudioTagType>
     ) : this(
-        format,
-        mimeType,
-        capabilities,
-        presentTagTypes,
-        emptySet(),
-        emptySet(),
-        capabilities,
-        capabilities
+        format = format,
+        mimeType = mimeType,
+        capabilities = capabilities,
+        presentTagTypes = presentTagTypes,
+        availableTagTypes = emptySet(),
+        strippableTagTypes = emptySet(),
+        formatCapabilities = capabilities,
+        sessionCapabilities = capabilities,
+        writerCapabilities = capabilities.filterTo(LinkedHashSet()) { it.isMutationOperation() },
+        hasWritableSession = capabilities.any { it.isMutationOperation() },
+        presentStructures = emptySet(),
+        limitations = emptySet()
     )
 
     /**
-     * Available operations after intersecting format and session support.
+     * Available operations after intersecting format, session, and writer support.
+     *
+     * Read operations require parser and session support. Mutation operations
+     * additionally require a concrete TagLib-Android writer route.
      */
     val capabilities: Set<AudioCapability> = immutableSet(capabilities)
 
-    /**
-     * Operations supported by the detected format through the current API.
-     */
+    /** Operations supported by the detected parser and format adapter. */
     val formatCapabilities: Set<AudioCapability> = immutableSet(formatCapabilities)
 
-    /**
-     * Operations enabled by the current session state.
-     */
+    /** Operations enabled by the current session and its file-safety gates. */
     val sessionCapabilities: Set<AudioCapability> = immutableSet(sessionCapabilities)
 
+    /** Mutation operations with a concrete native serialization path. */
+    val writerCapabilities: Set<AudioCapability> = immutableSet(writerCapabilities)
+
     /**
-     * Metadata tag families detected in the source.
+     * Whether the opened session has a writable file/Working Copy.
+     *
+     * This reports session access only. It does not imply that the format
+     * exposes a writer or that the current file structure is safe to mutate.
+     * Check [capabilities] and [limitations] for operation-level availability.
      */
+    val hasWritableSession: Boolean = hasWritableSession
+
+    /** Metadata tag families detected in the source when the session opened. */
     val presentTagTypes: Set<AudioTagType> = immutableSet(presentTagTypes)
 
-    /**
-     * Tag families that the detected parser can address individually.
-     */
+    /** Tag families that the detected parser can address individually. */
     val availableTagTypes: Set<AudioTagType> = immutableSet(availableTagTypes)
 
-    /**
-     * Tag families for which the active TagLib file implementation exposes
-     * a verified selective strip operation.
-     */
+    /** Tag families with a verified selective strip operation. */
     val strippableTagTypes: Set<AudioTagType> = immutableSet(strippableTagTypes)
+
+    /** Additional format-specific structures detected in the source. */
+    val presentStructures: Set<AudioFileStructure> = immutableSet(presentStructures)
+
+    /** Concrete reasons why selected operations are unavailable for this source/session. */
+    val limitations: Set<AudioFormatLimitation> = immutableSet(limitations)
 
     companion object {
         /**
-         * Builds a native snapshot while keeping format and session support separate.
+         * Builds a native snapshot and fails closed when a mutation lacks a
+         * dedicated writer path, even if parser and session layers allow it.
          */
         internal fun fromNative(
             format: AudioFormat,
             mimeType: String?,
             formatCapabilities: Set<AudioCapability>,
             sessionCapabilities: Set<AudioCapability>,
+            writerCapabilities: Set<AudioCapability>,
+            hasWritableSession: Boolean,
             presentTagTypes: Set<AudioTagType>,
             availableTagTypes: Set<AudioTagType>,
-            strippableTagTypes: Set<AudioTagType>
-        ): AudioFormatInfo = AudioFormatInfo(
-            format = format,
-            mimeType = mimeType,
-            capabilities = formatCapabilities intersect sessionCapabilities,
-            presentTagTypes = presentTagTypes,
-            availableTagTypes = availableTagTypes,
-            strippableTagTypes = strippableTagTypes,
-            formatCapabilities = formatCapabilities,
-            sessionCapabilities = sessionCapabilities
-        )
+            strippableTagTypes: Set<AudioTagType>,
+            presentStructures: Set<AudioFileStructure>,
+            limitations: Set<AudioFormatLimitation>
+        ): AudioFormatInfo {
+            val effectiveCapabilities = (formatCapabilities intersect sessionCapabilities)
+                .filterTo(LinkedHashSet()) { capability ->
+                    !capability.isMutationOperation() || capability in writerCapabilities
+                }
+            return AudioFormatInfo(
+                format = format,
+                mimeType = mimeType,
+                capabilities = effectiveCapabilities,
+                presentTagTypes = presentTagTypes,
+                availableTagTypes = availableTagTypes,
+                strippableTagTypes = strippableTagTypes,
+                formatCapabilities = formatCapabilities,
+                sessionCapabilities = sessionCapabilities,
+                writerCapabilities = writerCapabilities,
+                hasWritableSession = hasWritableSession,
+                presentStructures = presentStructures,
+                limitations = limitations
+            )
+        }
     }
 }

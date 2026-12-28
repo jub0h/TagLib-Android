@@ -1,6 +1,7 @@
 #include "native_bridge_internal.h"
 
 #include "mod/modtag.h"
+#include "matroska/matroskatag.h"
 
 namespace taglib_android::internal {
 
@@ -68,27 +69,31 @@ NativeSession::NativeSession(
     sourcePresentTagTypes_ = detectPresentTagTypes();
     if (format_ == Format::MATROSKA) {
         auto *matroskaFile = dynamic_cast<TagLib::Matroska::File *>(file_.get());
-        const bool sourceHadTags = matroskaFile != nullptr && matroskaFile->tag(false) != nullptr;
-        // File::complexPropertyKeys() does not load deferred attachment bytes,
-        // but its base implementation lazily creates the common Tag object.
-        // Check source tag presence first, then use it only for attachment/
-        // chapter detection on an otherwise tag-free source.
-        const bool hasOtherComplexElements = matroskaFile != nullptr
-                && (matroskaFile->hasAttachmentElement()
-                        || matroskaFile->hasChapterElement()
-                        || !matroskaFile->complexPropertyKeys().isEmpty());
+        auto *matroskaTag = matroskaFile != nullptr ? matroskaFile->tag(false) : nullptr;
+        matroskaSourceHadTags_ = matroskaTag != nullptr;
+        matroskaSourceHadChapters_ = matroskaFile != nullptr
+                && matroskaFile->hasChapterElement();
+        matroskaSourceHadAttachments_ = matroskaFile != nullptr
+                && matroskaFile->hasAttachmentElement();
+        // File::complexPropertyKeys() calls tag() and lazily creates an empty
+        // Tag when the source has no Tags element. Inspect the existing Tag
+        // directly so capability discovery never changes the parsed source.
+        matroskaSourceHadOtherComplexElements_ = matroskaTag != nullptr
+                && !matroskaTag->complexPropertyKeys().isEmpty();
+        const bool hasOtherComplexElements = matroskaSourceHadAttachments_
+                || matroskaSourceHadChapters_ || matroskaSourceHadOtherComplexElements_;
         // TagLib's FAST Matroska reader scans at most the first 512 KiB of the
         // Segment. A Tags/Attachments/Chapters element beyond that boundary
         // would be invisible to the eligibility probe, so large FAST sessions
         // must not enter the serializer. AVERAGE and ACCURATE scan the Segment.
         constexpr uint64_t kMatroskaFastScanLimitBytes = 512ULL * 1024ULL;
-        const bool fastScanMayBeIncomplete = matroskaFile != nullptr
+        matroskaFastScanMayBeIncomplete_ = matroskaFile != nullptr
                 && matroskaReadStyle_ == 0
                 && static_cast<uint64_t>(matroskaFile->length())
                         > kMatroskaFastScanLimitBytes;
         matroskaTagMutationSafe_ = matroskaFile != nullptr
-                && !sourceHadTags && !hasOtherComplexElements
-                && !fastScanMayBeIncomplete;
+                && !matroskaSourceHadTags_ && !hasOtherComplexElements
+                && !matroskaFastScanMayBeIncomplete_;
     }
     if (format_ == Format::DSF) {
         auto *dsfFile = dynamic_cast<TagLib::DSF::File *>(file_.get());
@@ -246,18 +251,20 @@ uint64_t NativeSession::ioSeekCalls() const {
 }
 
 
+bool NativeSession::hasSessionWritePermission() const {
+    return file_ != nullptr && stream_ != nullptr
+            && !file_->readOnly() && !stream_->readOnly();
+}
+
+
 bool NativeSession::hasWritableTagSession() const {
-    if (format_ == Format::MATROSKA) {
-        return matroskaTagMutationSafe_
-                && file_ != nullptr && stream_ != nullptr
-                && !file_->readOnly() && !stream_->readOnly();
+    if (!hasSessionWritePermission()) {
+        return false;
     }
-    return format_ != Format::SHORTEN
-            && file_ != nullptr
-            && stream_ != nullptr
-            && file_->tag() != nullptr
-            && !file_->readOnly()
-            && !stream_->readOnly();
+    if (format_ == Format::MATROSKA) {
+        return matroskaTagMutationSafe_;
+    }
+    return format_ != Format::SHORTEN && file_->tag() != nullptr;
 }
 
 

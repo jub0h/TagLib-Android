@@ -14,18 +14,26 @@ final class NativeFormatInfo {
     final String mimeType;
     final String[] formatCapabilityNames;
     final String[] sessionCapabilityNames;
+    final String[] writerCapabilityNames;
+    final boolean sessionWritable;
     final String[] presentTagTypeNames;
     final String[] availableTagTypeNames;
     final String[] strippableTagTypeNames;
+    final String[] presentStructureNames;
+    final String[] limitationNames;
 
     NativeFormatInfo(
             String formatName,
             String mimeType,
             String[] formatCapabilityNames,
             String[] sessionCapabilityNames,
+            String[] writerCapabilityNames,
+            boolean sessionWritable,
             String[] presentTagTypeNames,
             String[] availableTagTypeNames,
-            String[] strippableTagTypeNames
+            String[] strippableTagTypeNames,
+            String[] presentStructureNames,
+            String[] limitationNames
     ) {
         this.formatName = Objects.requireNonNull(formatName, "formatName");
         this.mimeType = mimeType;
@@ -37,6 +45,11 @@ final class NativeFormatInfo {
                 sessionCapabilityNames,
                 "sessionCapabilityNames"
         );
+        this.writerCapabilityNames = copyStrings(
+                writerCapabilityNames,
+                "writerCapabilityNames"
+        );
+        this.sessionWritable = sessionWritable;
         this.presentTagTypeNames = copyStrings(
                 presentTagTypeNames,
                 "presentTagTypeNames"
@@ -48,6 +61,14 @@ final class NativeFormatInfo {
         this.strippableTagTypeNames = copyStrings(
                 strippableTagTypeNames,
                 "strippableTagTypeNames"
+        );
+        this.presentStructureNames = copyStrings(
+                presentStructureNames,
+                "presentStructureNames"
+        );
+        this.limitationNames = copyStrings(
+                limitationNames,
+                "limitationNames"
         );
     }
 

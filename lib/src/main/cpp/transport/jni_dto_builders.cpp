@@ -337,33 +337,46 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
     const FormatDescription description = session.formatDescription();
     const std::vector<std::string> formatCapabilities = session.formatCapabilities();
     const std::vector<std::string> sessionCapabilities = session.sessionCapabilities();
+    const std::vector<std::string> writerCapabilities = session.writerCapabilities();
     const std::vector<std::string> tagTypes = session.presentTagTypes();
     const std::vector<std::string> availableTagTypes = session.availableTagTypes();
     const std::vector<std::string> strippableTagTypes = session.strippableTagTypes();
+    const std::vector<std::string> presentStructures = session.presentFileStructures();
+    const std::vector<std::string> limitations = session.capabilityLimitations();
 
     jstring formatName = newUtf8String(environment, description.name);
     jstring mimeType = newUtf8String(environment, description.mimeType);
     jobjectArray formatCapabilityArray = newStringArray(environment, formatCapabilities);
     jobjectArray sessionCapabilityArray = newStringArray(environment, sessionCapabilities);
+    jobjectArray writerCapabilityArray = newStringArray(environment, writerCapabilities);
     jobjectArray tagTypeArray = newStringArray(environment, tagTypes);
     jobjectArray availableTagTypeArray = newStringArray(environment, availableTagTypes);
     jobjectArray strippableTagTypeArray = newStringArray(environment, strippableTagTypes);
+    jobjectArray presentStructureArray = newStringArray(environment, presentStructures);
+    jobjectArray limitationArray = newStringArray(environment, limitations);
+    const bool sessionWritable = session.hasSessionWritePermission();
 
     if (environment->ExceptionCheck()
             || formatName == nullptr
             || mimeType == nullptr
             || formatCapabilityArray == nullptr
             || sessionCapabilityArray == nullptr
+            || writerCapabilityArray == nullptr
             || tagTypeArray == nullptr
             || availableTagTypeArray == nullptr
-            || strippableTagTypeArray == nullptr) {
+            || strippableTagTypeArray == nullptr
+            || presentStructureArray == nullptr
+            || limitationArray == nullptr) {
         if (formatName != nullptr) environment->DeleteLocalRef(formatName);
         if (mimeType != nullptr) environment->DeleteLocalRef(mimeType);
         if (formatCapabilityArray != nullptr) environment->DeleteLocalRef(formatCapabilityArray);
         if (sessionCapabilityArray != nullptr) environment->DeleteLocalRef(sessionCapabilityArray);
+        if (writerCapabilityArray != nullptr) environment->DeleteLocalRef(writerCapabilityArray);
         if (tagTypeArray != nullptr) environment->DeleteLocalRef(tagTypeArray);
         if (availableTagTypeArray != nullptr) environment->DeleteLocalRef(availableTagTypeArray);
         if (strippableTagTypeArray != nullptr) environment->DeleteLocalRef(strippableTagTypeArray);
+        if (presentStructureArray != nullptr) environment->DeleteLocalRef(presentStructureArray);
+        if (limitationArray != nullptr) environment->DeleteLocalRef(limitationArray);
         return nullptr;
     }
 
@@ -375,9 +388,12 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
         environment->DeleteLocalRef(mimeType);
         environment->DeleteLocalRef(formatCapabilityArray);
         environment->DeleteLocalRef(sessionCapabilityArray);
+        environment->DeleteLocalRef(writerCapabilityArray);
         environment->DeleteLocalRef(tagTypeArray);
         environment->DeleteLocalRef(availableTagTypeArray);
         environment->DeleteLocalRef(strippableTagTypeArray);
+        environment->DeleteLocalRef(presentStructureArray);
+        environment->DeleteLocalRef(limitationArray);
         return nullptr;
     }
 
@@ -385,6 +401,7 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
             dtoClass,
             "<init>",
             "(Ljava/lang/String;Ljava/lang/String;"
+            "[Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;Z"
             "[Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;"
             "[Ljava/lang/String;[Ljava/lang/String;)V"
     );
@@ -397,9 +414,13 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
                 mimeType,
                 formatCapabilityArray,
                 sessionCapabilityArray,
+                writerCapabilityArray,
+                sessionWritable ? JNI_TRUE : JNI_FALSE,
                 tagTypeArray,
                 availableTagTypeArray,
-                strippableTagTypeArray
+                strippableTagTypeArray,
+                presentStructureArray,
+                limitationArray
         );
     }
 
@@ -408,9 +429,12 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
     environment->DeleteLocalRef(mimeType);
     environment->DeleteLocalRef(formatCapabilityArray);
     environment->DeleteLocalRef(sessionCapabilityArray);
+    environment->DeleteLocalRef(writerCapabilityArray);
     environment->DeleteLocalRef(tagTypeArray);
     environment->DeleteLocalRef(availableTagTypeArray);
     environment->DeleteLocalRef(strippableTagTypeArray);
+    environment->DeleteLocalRef(presentStructureArray);
+    environment->DeleteLocalRef(limitationArray);
     return result;
 }
 

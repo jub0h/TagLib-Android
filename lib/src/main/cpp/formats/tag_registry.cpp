@@ -22,108 +22,125 @@ FormatDescription NativeSession::formatDescription() const {
 
 
 std::vector<std::string> NativeSession::formatCapabilities() const {
-    if (format_ == Format::MATROSKA) {
-        return {"COMMON_TAG_READ", "COMMON_TAG_WRITE", "MULTI_VALUE_PROPERTIES",
-                "MATROSKA_AUDIO_PROPERTIES_READ", "MATROSKA_SIMPLE_TAGS_READ",
-                "MATROSKA_SIMPLE_TAGS_WRITE", "CHAPTERS_READ", "CHAPTERS_WRITE",
-                "CHAPTERS_CREATE", "CHAPTERS_REMOVE", "MATROSKA_ATTACHMENTS_READ",
-                "MATROSKA_ATTACHMENTS_WRITE", "MATROSKA_ATTACHMENTS_CREATE",
-                "MATROSKA_ATTACHMENTS_REMOVE", "MATROSKA_TRACKS_READ",
-                "MATROSKA_CUES_READ", "MATROSKA_SEEK_HEAD_READ",
-                "MATROSKA_EBML_ELEMENTS_READ", "MATROSKA_EBML_BINARY_READ",
-                "EMBEDDED_PICTURES_READ"};
-    }
     std::vector<std::string> result;
-    switch (format_) {
-        case Format::MPEG:
-        case Format::FLAC:
-        case Format::OGG_OPUS:
-        case Format::OGG_VORBIS:
-        case Format::OGG_FLAC:
-        case Format::MP4:
-        case Format::APE:
-        case Format::ASF:
-        case Format::WAV:
-        case Format::AIFF:
-        case Format::DSF:
-        case Format::MPC:
-        case Format::OGG_SPEEX:
-        case Format::SHORTEN:
-        case Format::DSDIFF:
-        case Format::TRUEAUDIO:
-        case Format::WAVPACK:
-            result.emplace_back("COMMON_TAG_READ");
-            result.emplace_back("MULTI_VALUE_PROPERTIES");
-            if (supportsApeItems(format_)) {
-                result.emplace_back("APE_ITEMS_READ");
-            }
-            if (format_ == Format::ASF) {
-                result.emplace_back("ASF_ATTRIBUTES_READ");
-            }
-            if (format_ == Format::ASF) {
-                result.emplace_back("ASF_AUDIO_PROPERTIES_READ");
-            }
-            if (format_ == Format::WAV) {
-                result.emplace_back("RIFF_INFO_FIELDS_READ");
-                result.emplace_back("WAV_BROADCAST_METADATA_READ");
-                result.emplace_back("RIFF_CHUNKS_READ");
-                result.emplace_back("WAV_AUDIO_PROPERTIES_READ");
-            }
-            if (format_ == Format::APE) {
-                result.emplace_back("APE_FILE_INFO_READ");
-                result.emplace_back("APE_AUDIO_PROPERTIES_READ");
-            }
-            if (format_ == Format::AIFF) {
-                result.emplace_back("AIFF_AUDIO_PROPERTIES_READ");
-            }
-            if (format_ == Format::DSF) {
-                result.emplace_back("DSF_AUDIO_PROPERTIES_READ");
-            }
-            if (format_ == Format::DSDIFF) {
-                result.emplace_back("DSDIFF_AUDIO_PROPERTIES_READ");
-                result.emplace_back("CONTAINER_CHUNKS_READ");
-            }
-            if (format_ == Format::MPC) {
-                result.emplace_back("MPC_AUDIO_PROPERTIES_READ");
-            }
-            if (format_ == Format::TRUEAUDIO) {
-                result.emplace_back("TTA_AUDIO_PROPERTIES_READ");
-            }
-            if (format_ == Format::WAVPACK) {
-                result.emplace_back("WAVPACK_AUDIO_PROPERTIES_READ");
-            }
-            if (format_ == Format::SHORTEN) {
-                result.emplace_back("SHORTEN_AUDIO_PROPERTIES_READ");
-            }
-            if (format_ == Format::MP4) {
-                result.emplace_back("MP4_ITEMS_READ");
-                result.emplace_back("CHAPTERS_READ");
-                result.emplace_back("MP4_ATOMS_READ");
-                result.emplace_back("ADVANCED_PROPERTIES_READ");
-                result.emplace_back("FORMAT_SPECIFIC_METADATA_REMOVE");
-            }
-            break;
-        case Format::MATROSKA:
-            break;
-        case Format::MOD:
-        case Format::IT:
-        case Format::S3M:
-        case Format::XM:
-            result.emplace_back("COMMON_TAG_READ");
-            if (format_ == Format::MOD) {
-                result.emplace_back("MOD_AUDIO_PROPERTIES_READ");
-            } else if (format_ == Format::IT) {
-                result.emplace_back("IT_AUDIO_PROPERTIES_READ");
-            } else if (format_ == Format::S3M) {
-                result.emplace_back("S3M_AUDIO_PROPERTIES_READ");
-            } else {
-                result.emplace_back("XM_AUDIO_PROPERTIES_READ");
-            }
-            break;
+    if (format_ == Format::MATROSKA) {
+        result = {
+                "COMMON_TAG_READ", "MULTI_VALUE_PROPERTIES",
+                "MATROSKA_AUDIO_PROPERTIES_READ", "MATROSKA_SIMPLE_TAGS_READ",
+                "CHAPTERS_READ", "MATROSKA_ATTACHMENTS_READ",
+                "MATROSKA_TRACKS_READ", "MATROSKA_CUES_READ",
+                "MATROSKA_SEEK_HEAD_READ", "MATROSKA_EBML_ELEMENTS_READ",
+                "MATROSKA_EBML_BINARY_READ", "EMBEDDED_PICTURES_READ"
+        };
+    } else {
+        switch (format_) {
+            case Format::MPEG:
+            case Format::FLAC:
+            case Format::OGG_OPUS:
+            case Format::OGG_VORBIS:
+            case Format::OGG_FLAC:
+            case Format::MP4:
+            case Format::APE:
+            case Format::ASF:
+            case Format::WAV:
+            case Format::AIFF:
+            case Format::DSF:
+            case Format::MPC:
+            case Format::OGG_SPEEX:
+            case Format::SHORTEN:
+            case Format::DSDIFF:
+            case Format::TRUEAUDIO:
+            case Format::WAVPACK:
+                result.emplace_back("COMMON_TAG_READ");
+                result.emplace_back("MULTI_VALUE_PROPERTIES");
+                if (format_ != Format::SHORTEN) {
+                    result.emplace_back("EMBEDDED_PICTURES_READ");
+                }
+                if (supportsApeItems(format_)) {
+                    result.emplace_back("APE_ITEMS_READ");
+                }
+                if (format_ == Format::ASF) {
+                    result.emplace_back("ASF_ATTRIBUTES_READ");
+                    result.emplace_back("ASF_AUDIO_PROPERTIES_READ");
+                }
+                if (format_ == Format::WAV) {
+                    result.emplace_back("RIFF_INFO_FIELDS_READ");
+                    result.emplace_back("WAV_BROADCAST_METADATA_READ");
+                    result.emplace_back("RIFF_CHUNKS_READ");
+                    result.emplace_back("WAV_AUDIO_PROPERTIES_READ");
+                }
+                if (format_ == Format::APE) {
+                    result.emplace_back("APE_FILE_INFO_READ");
+                    result.emplace_back("APE_AUDIO_PROPERTIES_READ");
+                }
+                if (format_ == Format::AIFF) {
+                    result.emplace_back("AIFF_AUDIO_PROPERTIES_READ");
+                }
+                if (format_ == Format::DSF) {
+                    result.emplace_back("DSF_AUDIO_PROPERTIES_READ");
+                }
+                if (format_ == Format::DSDIFF) {
+                    result.emplace_back("DSDIFF_AUDIO_PROPERTIES_READ");
+                    result.emplace_back("CONTAINER_CHUNKS_READ");
+                }
+                if (format_ == Format::MPC) {
+                    result.emplace_back("MPC_AUDIO_PROPERTIES_READ");
+                }
+                if (format_ == Format::TRUEAUDIO) {
+                    result.emplace_back("TTA_AUDIO_PROPERTIES_READ");
+                }
+                if (format_ == Format::WAVPACK) {
+                    result.emplace_back("WAVPACK_AUDIO_PROPERTIES_READ");
+                }
+                if (format_ == Format::SHORTEN) {
+                    result.emplace_back("SHORTEN_AUDIO_PROPERTIES_READ");
+                }
+                if (format_ == Format::MP4) {
+                    result.emplace_back("MP4_ITEMS_READ");
+                    result.emplace_back("CHAPTERS_READ");
+                    result.emplace_back("MP4_ATOMS_READ");
+                    result.emplace_back("ADVANCED_PROPERTIES_READ");
+                }
+                break;
+            case Format::MOD:
+            case Format::IT:
+            case Format::S3M:
+            case Format::XM:
+                result.emplace_back("COMMON_TAG_READ");
+                if (format_ == Format::MOD) {
+                    result.emplace_back("MOD_AUDIO_PROPERTIES_READ");
+                } else if (format_ == Format::IT) {
+                    result.emplace_back("IT_AUDIO_PROPERTIES_READ");
+                } else if (format_ == Format::S3M) {
+                    result.emplace_back("S3M_AUDIO_PROPERTIES_READ");
+                } else {
+                    result.emplace_back("XM_AUDIO_PROPERTIES_READ");
+                }
+                break;
+            case Format::MATROSKA:
+                break;
+        }
     }
 
-    // Keep write and artwork support explicit and fail closed for formats
-    // that may be admitted by a future parser expansion.
+    // Preserve the original format-level API contract while keeping the
+    // concrete serialization routes in one independently inspectable set.
+    const std::vector<std::string> writers = writerCapabilities();
+    result.insert(result.end(), writers.begin(), writers.end());
+    return result;
+}
+
+
+std::vector<std::string> NativeSession::writerCapabilities() const {
+    if (format_ == Format::MATROSKA) {
+        return {
+                "COMMON_TAG_WRITE", "MATROSKA_SIMPLE_TAGS_WRITE",
+                "CHAPTERS_WRITE", "CHAPTERS_CREATE", "CHAPTERS_REMOVE",
+                "MATROSKA_ATTACHMENTS_WRITE", "MATROSKA_ATTACHMENTS_CREATE",
+                "MATROSKA_ATTACHMENTS_REMOVE"
+        };
+    }
+
+    std::vector<std::string> result;
     switch (format_) {
         case Format::MPEG:
         case Format::FLAC:
@@ -142,7 +159,6 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         case Format::WAVPACK:
         case Format::DSDIFF:
             result.emplace_back("COMMON_TAG_WRITE");
-            result.emplace_back("EMBEDDED_PICTURES_READ");
             if (supportsApeItems(format_)) {
                 result.emplace_back("APE_ITEMS_CREATE");
                 result.emplace_back("APE_ITEMS_WRITE");
@@ -168,6 +184,7 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
                 result.emplace_back("CHAPTERS_WRITE");
                 result.emplace_back("CHAPTERS_CREATE");
                 result.emplace_back("CHAPTERS_REMOVE");
+                result.emplace_back("FORMAT_SPECIFIC_METADATA_REMOVE");
             }
             if (supportsArtworkMutation()) {
                 result.emplace_back("EMBEDDED_PICTURES_WRITE");
@@ -180,12 +197,10 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         case Format::IT:
         case Format::S3M:
         case Format::XM:
-            // TagLib's concrete tracker save() implementations write common header fields.
+            // Tracker parsers expose common fields through their native save methods.
             result.emplace_back("COMMON_TAG_WRITE");
             break;
         case Format::SHORTEN:
-            // TagLib's Shorten tag is a read-only stub without picture support.
-            break;
         case Format::MATROSKA:
             break;
     }
@@ -194,8 +209,9 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
 
 
 std::vector<std::string> NativeSession::sessionCapabilities() const {
+    std::vector<std::string> result;
     if (format_ == Format::MATROSKA) {
-        std::vector<std::string> result = {
+        result = {
                 "COMMON_TAG_READ", "MULTI_VALUE_PROPERTIES",
                 "MATROSKA_AUDIO_PROPERTIES_READ", "MATROSKA_SIMPLE_TAGS_READ",
                 "CHAPTERS_READ", "MATROSKA_ATTACHMENTS_READ", "EMBEDDED_PICTURES_READ",
@@ -203,22 +219,7 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
                 "MATROSKA_SEEK_HEAD_READ", "MATROSKA_EBML_ELEMENTS_READ",
                 "MATROSKA_EBML_BINARY_READ"
         };
-        if (hasWritableTagSession()) {
-            result.emplace_back("COMMON_TAG_WRITE");
-            result.emplace_back("MATROSKA_SIMPLE_TAGS_WRITE");
-            result.emplace_back("CHAPTERS_WRITE");
-            result.emplace_back("CHAPTERS_CREATE");
-            result.emplace_back("CHAPTERS_REMOVE");
-            result.emplace_back("MATROSKA_ATTACHMENTS_WRITE");
-            result.emplace_back("MATROSKA_ATTACHMENTS_CREATE");
-            result.emplace_back("MATROSKA_ATTACHMENTS_REMOVE");
-        }
-        return result;
-    }
-    // These operations are available in an open session. The Kotlin model
-    // intersects this set with formatCapabilities() before exposing them.
-    std::vector<std::string> result;
-    if (format_ == Format::MOD || format_ == Format::IT
+    } else if (format_ == Format::MOD || format_ == Format::IT
             || format_ == Format::S3M || format_ == Format::XM) {
         result.emplace_back("COMMON_TAG_READ");
         if (format_ == Format::MOD) {
@@ -232,92 +233,134 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
         }
     } else {
         result = {
-                "COMMON_TAG_READ",
-                "MULTI_VALUE_PROPERTIES",
+                "COMMON_TAG_READ", "MULTI_VALUE_PROPERTIES",
                 "EMBEDDED_PICTURES_READ"
         };
-    }
-    if (supportsApeItems(format_)) {
-        result.emplace_back("APE_ITEMS_READ");
-    }
-    if (format_ == Format::ASF) {
-        result.emplace_back("ASF_ATTRIBUTES_READ");
-    }
-    if (format_ == Format::ASF) {
-        result.emplace_back("ASF_AUDIO_PROPERTIES_READ");
-    }
-    if (format_ == Format::WAV) {
-        result.emplace_back("RIFF_INFO_FIELDS_READ");
-        result.emplace_back("WAV_BROADCAST_METADATA_READ");
-        result.emplace_back("RIFF_CHUNKS_READ");
-        result.emplace_back("WAV_AUDIO_PROPERTIES_READ");
-    }
-    if (format_ == Format::APE) {
-        result.emplace_back("APE_FILE_INFO_READ");
-        result.emplace_back("APE_AUDIO_PROPERTIES_READ");
-    }
-    if (format_ == Format::AIFF) {
-        result.emplace_back("AIFF_AUDIO_PROPERTIES_READ");
-    }
-    if (format_ == Format::DSF) {
-        result.emplace_back("DSF_AUDIO_PROPERTIES_READ");
-    }
-    if (format_ == Format::DSDIFF) {
-        result.emplace_back("DSDIFF_AUDIO_PROPERTIES_READ");
-        result.emplace_back("CONTAINER_CHUNKS_READ");
-    }
-    if (format_ == Format::MPC) {
-        result.emplace_back("MPC_AUDIO_PROPERTIES_READ");
-    }
-    if (format_ == Format::TRUEAUDIO) {
-        result.emplace_back("TTA_AUDIO_PROPERTIES_READ");
-    }
-    if (format_ == Format::WAVPACK) {
-        result.emplace_back("WAVPACK_AUDIO_PROPERTIES_READ");
-    }
-    if (format_ == Format::SHORTEN) {
-        result.emplace_back("SHORTEN_AUDIO_PROPERTIES_READ");
-    }
-    if (format_ == Format::MP4) {
-        result.emplace_back("MP4_ITEMS_READ");
-        result.emplace_back("CHAPTERS_READ");
-        result.emplace_back("MP4_ATOMS_READ");
-        result.emplace_back("ADVANCED_PROPERTIES_READ");
-    }
-    if (hasWritableTagSession()) {
-        result.emplace_back("COMMON_TAG_WRITE");
         if (supportsApeItems(format_)) {
-            result.emplace_back("APE_ITEMS_CREATE");
-            result.emplace_back("APE_ITEMS_WRITE");
-            result.emplace_back("APE_ITEMS_REMOVE");
+            result.emplace_back("APE_ITEMS_READ");
         }
         if (format_ == Format::ASF) {
-            result.emplace_back("ASF_ATTRIBUTES_CREATE");
-            result.emplace_back("ASF_ATTRIBUTES_WRITE");
-            result.emplace_back("ASF_ATTRIBUTES_REMOVE");
+            result.emplace_back("ASF_ATTRIBUTES_READ");
+            result.emplace_back("ASF_AUDIO_PROPERTIES_READ");
         }
         if (format_ == Format::WAV) {
-            result.emplace_back("RIFF_INFO_FIELDS_CREATE");
-            result.emplace_back("RIFF_INFO_FIELDS_WRITE");
-            result.emplace_back("RIFF_INFO_FIELDS_REMOVE");
-            result.emplace_back("WAV_BROADCAST_METADATA_CREATE");
-            result.emplace_back("WAV_BROADCAST_METADATA_WRITE");
-            result.emplace_back("WAV_BROADCAST_METADATA_REMOVE");
+            result.emplace_back("RIFF_INFO_FIELDS_READ");
+            result.emplace_back("WAV_BROADCAST_METADATA_READ");
+            result.emplace_back("RIFF_CHUNKS_READ");
+            result.emplace_back("WAV_AUDIO_PROPERTIES_READ");
+        }
+        if (format_ == Format::APE) {
+            result.emplace_back("APE_FILE_INFO_READ");
+            result.emplace_back("APE_AUDIO_PROPERTIES_READ");
+        }
+        if (format_ == Format::AIFF) {
+            result.emplace_back("AIFF_AUDIO_PROPERTIES_READ");
+        }
+        if (format_ == Format::DSF) {
+            result.emplace_back("DSF_AUDIO_PROPERTIES_READ");
+        }
+        if (format_ == Format::DSDIFF) {
+            result.emplace_back("DSDIFF_AUDIO_PROPERTIES_READ");
+            result.emplace_back("CONTAINER_CHUNKS_READ");
+        }
+        if (format_ == Format::MPC) {
+            result.emplace_back("MPC_AUDIO_PROPERTIES_READ");
+        }
+        if (format_ == Format::TRUEAUDIO) {
+            result.emplace_back("TTA_AUDIO_PROPERTIES_READ");
+        }
+        if (format_ == Format::WAVPACK) {
+            result.emplace_back("WAVPACK_AUDIO_PROPERTIES_READ");
+        }
+        if (format_ == Format::SHORTEN) {
+            result.emplace_back("SHORTEN_AUDIO_PROPERTIES_READ");
         }
         if (format_ == Format::MP4) {
-            result.emplace_back("MP4_ITEMS_CREATE");
-            result.emplace_back("MP4_ITEMS_WRITE");
-            result.emplace_back("MP4_ITEMS_REMOVE");
-            result.emplace_back("CHAPTERS_WRITE");
-            result.emplace_back("CHAPTERS_CREATE");
-            result.emplace_back("CHAPTERS_REMOVE");
-            result.emplace_back("FORMAT_SPECIFIC_METADATA_REMOVE");
+            result.emplace_back("MP4_ITEMS_READ");
+            result.emplace_back("CHAPTERS_READ");
+            result.emplace_back("MP4_ATOMS_READ");
+            result.emplace_back("ADVANCED_PROPERTIES_READ");
         }
-        if (supportsArtworkMutation()) {
-            result.emplace_back("EMBEDDED_PICTURES_WRITE");
-            result.emplace_back("EMBEDDED_PICTURES_CREATE");
-            result.emplace_back("EMBEDDED_PICTURES_REPLACE");
-            result.emplace_back("EMBEDDED_PICTURES_REMOVE");
+    }
+
+    if (hasWritableTagSession()) {
+        const std::vector<std::string> writers = writerCapabilities();
+        result.insert(result.end(), writers.begin(), writers.end());
+    }
+
+    // Ogg FLAC exposes an in-memory XiphComment even when its comment packet
+    // is absent. Its writer cannot create that packet in TagLib 2.3.2.
+    if (format_ == Format::OGG_FLAC) {
+        auto *file = dynamic_cast<TagLib::Ogg::FLAC::File *>(file_.get());
+        if (file == nullptr || !file->hasXiphComment()) {
+            result.erase(std::remove(result.begin(), result.end(), "COMMON_TAG_WRITE"), result.end());
+        }
+    }
+    return result;
+}
+
+
+std::vector<std::string> NativeSession::presentFileStructures() const {
+    std::vector<std::string> result;
+    if (format_ == Format::MATROSKA) {
+        if (matroskaSourceHadTags_) result.emplace_back("MATROSKA_TAGS");
+        if (matroskaSourceHadChapters_) result.emplace_back("MATROSKA_CHAPTERS");
+        if (matroskaSourceHadAttachments_) result.emplace_back("MATROSKA_ATTACHMENTS");
+        if (matroskaSourceHadOtherComplexElements_) {
+            result.emplace_back("MATROSKA_OTHER_COMPLEX_ELEMENTS");
+        }
+    } else if (format_ == Format::WAV) {
+        auto *file = dynamic_cast<TagLib::RIFF::WAV::File *>(file_.get());
+        if (file != nullptr) {
+            if (file->hasBEXTData()) result.emplace_back("WAV_BEXT");
+            if (file->hasiXMLData()) result.emplace_back("WAV_IXML");
+        }
+    } else if (format_ == Format::FLAC) {
+        auto *file = dynamic_cast<TagLib::FLAC::File *>(file_.get());
+        if (file != nullptr) {
+            if (file->hasBEXTData()) result.emplace_back("FLAC_BEXT");
+            if (file->hasiXMLData()) result.emplace_back("FLAC_IXML");
+        }
+    }
+    return result;
+}
+
+
+std::vector<std::string> NativeSession::capabilityLimitations() const {
+    std::vector<std::string> result;
+    const std::vector<std::string> formats = formatCapabilities();
+    const bool picturesReadable = std::find(
+            formats.begin(), formats.end(), "EMBEDDED_PICTURES_READ") != formats.end();
+    if (picturesReadable && !supportsArtworkMutation()) {
+        result.emplace_back("ARTWORK_WRITER_UNAVAILABLE");
+    }
+
+    if (format_ == Format::MATROSKA) {
+        if (file_->readOnly() || stream_->readOnly()) {
+            result.emplace_back("SESSION_READ_ONLY");
+        }
+        if (matroskaFastScanMayBeIncomplete_) {
+            result.emplace_back("MATROSKA_FAST_SCAN_INCOMPLETE");
+        }
+        if (matroskaSourceHadTags_ || matroskaSourceHadChapters_
+                || matroskaSourceHadAttachments_ || matroskaSourceHadOtherComplexElements_) {
+            result.emplace_back("MATROSKA_SOURCE_HAS_UNSUPPORTED_ELEMENTS");
+        }
+        return result;
+    }
+
+    if (file_->readOnly() || stream_->readOnly()) {
+        result.emplace_back("SESSION_READ_ONLY");
+    }
+    if (format_ == Format::SHORTEN) {
+        result.emplace_back("SHORTEN_READ_ONLY");
+    } else if (file_->tag() == nullptr) {
+        result.emplace_back("COMMON_TAG_UNAVAILABLE");
+    }
+    if (format_ == Format::OGG_FLAC) {
+        auto *file = dynamic_cast<TagLib::Ogg::FLAC::File *>(file_.get());
+        if (file == nullptr || !file->hasXiphComment()) {
+            result.emplace_back("OGG_FLAC_COMMENT_PACKET_REQUIRED");
         }
     }
     return result;

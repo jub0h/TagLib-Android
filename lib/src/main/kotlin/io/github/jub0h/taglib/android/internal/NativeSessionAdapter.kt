@@ -18,8 +18,10 @@ import io.github.jub0h.taglib.android.asf.AsfAttributeValue
 import io.github.jub0h.taglib.android.asf.AsfAudioCodec
 import io.github.jub0h.taglib.android.asf.AsfAudioProperties
 import io.github.jub0h.taglib.android.core.AudioCapability
+import io.github.jub0h.taglib.android.core.AudioFileStructure
 import io.github.jub0h.taglib.android.core.AudioFormat
 import io.github.jub0h.taglib.android.core.AudioFormatInfo
+import io.github.jub0h.taglib.android.core.AudioFormatLimitation
 import io.github.jub0h.taglib.android.core.AudioProperties
 import io.github.jub0h.taglib.android.core.AudioTagSnapshot
 import io.github.jub0h.taglib.android.core.AudioTagType
@@ -1153,12 +1155,19 @@ internal object NativeSessionAdapter {
                     .mapTo(LinkedHashSet()) { AudioCapability.valueOf(it) },
                 sessionCapabilities = native.sessionCapabilityNames
                     .mapTo(LinkedHashSet()) { AudioCapability.valueOf(it) },
+                writerCapabilities = native.writerCapabilityNames
+                    .mapTo(LinkedHashSet()) { AudioCapability.valueOf(it) },
+                hasWritableSession = native.sessionWritable,
                 presentTagTypes = native.presentTagTypeNames
                     .mapTo(LinkedHashSet()) { AudioTagType.valueOf(it) },
                 availableTagTypes = native.availableTagTypeNames
                     .mapTo(LinkedHashSet()) { AudioTagType.valueOf(it) },
                 strippableTagTypes = native.strippableTagTypeNames
-                    .mapTo(LinkedHashSet()) { AudioTagType.valueOf(it) }
+                    .mapTo(LinkedHashSet()) { AudioTagType.valueOf(it) },
+                presentStructures = native.presentStructureNames
+                    .mapTo(LinkedHashSet()) { AudioFileStructure.valueOf(it) },
+                limitations = native.limitationNames
+                    .mapTo(LinkedHashSet()) { AudioFormatLimitation.valueOf(it) }
             )
         }
     }
