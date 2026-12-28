@@ -930,12 +930,12 @@ internal object NativeSessionAdapter {
         NativeBridge.nativeRenderFlacUnknown(typeCode, payload)
     }
 
-    fun oggContainerInfo(handle: Long): io.github.jub0h.taglib.android.OggContainerInfo? =
+    fun oggContainerInfo(handle: Long): OggContainerInfo? =
         translate {
             val native = NativeBridge.nativeGetOggContainerInfo(handle)
                 ?: return@translate null
             val pages = native.pages.map { page ->
-                io.github.jub0h.taglib.android.OggPageInfo(
+                OggPageInfo(
                     fileOffset = page.fileOffset,
                     pageSizeBytes = page.pageSizeBytes,
                     headerSizeBytes = page.headerSizeBytes,
@@ -953,7 +953,7 @@ internal object NativeSessionAdapter {
                 )
             }
             val streams = native.logicalStreams.map { stream ->
-                io.github.jub0h.taglib.android.OggLogicalStreamInfo(
+                OggLogicalStreamInfo(
                     serialNumber = stream.serialNumber,
                     pageCount = stream.pageCount,
                     firstPageSequenceNumber = stream.firstPageSequenceNumber,
@@ -964,19 +964,19 @@ internal object NativeSessionAdapter {
                     hasEndOfStream = stream.hasEndOfStream
                 )
             }
-            io.github.jub0h.taglib.android.OggContainerInfo(
+            OggContainerInfo(
                 pages = Collections.unmodifiableList(pages),
                 logicalStreams = Collections.unmodifiableList(streams)
             )
         }
 
-    fun readOggPage(handle: Long, index: Int): io.github.jub0h.taglib.android.OggPageData? =
+    fun readOggPage(handle: Long, index: Int): OggPageData? =
         translate {
             require(index >= 0) { "Ogg page index must not be negative." }
             val native = NativeBridge.nativeReadOggPage(handle, index)
                 ?: return@translate null
             val page = native.info
-            val info = io.github.jub0h.taglib.android.OggPageInfo(
+            val info = OggPageInfo(
                 fileOffset = page.fileOffset,
                 pageSizeBytes = page.pageSizeBytes,
                 headerSizeBytes = page.headerSizeBytes,
@@ -992,7 +992,7 @@ internal object NativeSessionAdapter {
                     page.packetFragmentSizes.toList()
                 )
             )
-            io.github.jub0h.taglib.android.OggPageData(info, native.data)
+            OggPageData(info, native.data)
         }
 
     fun flacAudioProperties(handle: Long): FlacAudioProperties? = translate {
@@ -1161,7 +1161,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun tagSnapshots(handle: Long): List<io.github.jub0h.taglib.android.AudioTagSnapshot> =
+    fun tagSnapshots(handle: Long): List<AudioTagSnapshot> =
         translate {
             Collections.unmodifiableList(
                 NativeBridge.nativeGetTagFamilySnapshots(handle).map { native ->
@@ -1170,7 +1170,7 @@ internal object NativeSessionAdapter {
                         properties[native.propertyKeys[index]] =
                             Collections.unmodifiableList(native.propertyValues[index].toList())
                     }
-                    io.github.jub0h.taglib.android.AudioTagSnapshot(
+                    AudioTagSnapshot(
                         type = AudioTagType.valueOf(native.typeName),
                         properties = Collections.unmodifiableMap(properties),
                         unsupportedData = Collections.unmodifiableList(native.unsupportedData.toList()),
