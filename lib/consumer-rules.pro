@@ -107,6 +107,11 @@
     *;
 }
 
+# Preserve the JNI WAVE technical-properties DTO constructor and fields.
+-keep class io.github.jub0h.taglib.android.internal.NativeWavAudioProperties {
+    *;
+}
+
 # Preserve the JNI DSF technical-properties DTO constructor and fields.
 -keep class io.github.jub0h.taglib.android.internal.NativeDsfAudioProperties {
     *;

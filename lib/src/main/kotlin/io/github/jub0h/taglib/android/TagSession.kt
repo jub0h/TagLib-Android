@@ -69,6 +69,7 @@ import io.github.jub0h.taglib.android.publication.TagWriteTransaction
 import io.github.jub0h.taglib.android.publication.TagWriteTransactionResult
 import io.github.jub0h.taglib.android.riff.AiffAudioProperties
 import io.github.jub0h.taglib.android.riff.RiffChunkSnapshot
+import io.github.jub0h.taglib.android.riff.WavAudioProperties
 import io.github.jub0h.taglib.android.riff.WavBroadcastInfo
 import io.github.jub0h.taglib.android.riff.WavInfoField
 import io.github.jub0h.taglib.android.simpleformats.DsdiffAudioProperties
@@ -197,6 +198,11 @@ class TagSession internal constructor(
     @get:Throws(TagLibException::class)
     val aiffAudioProperties: AiffAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::aiffAudioProperties)
+
+    /** Returns detached WAVE format ID, bit depth, and sample-frame properties, or null when unavailable. */
+    @get:Throws(TagLibException::class)
+    val wavAudioProperties: WavAudioProperties?
+        get() = withNativeSession(NativeSessionAdapter::wavAudioProperties)
 
     /** Returns a detached DSF-specific audio-properties snapshot for DSF sessions. */
     @get:Throws(TagLibException::class)

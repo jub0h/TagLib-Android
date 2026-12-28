@@ -120,6 +120,8 @@ public:
 
     bool aiffAudioProperties(NativeAiffAudioPropertiesRecord *result);
 
+    bool wavAudioProperties(NativeWavAudioPropertiesRecord *result);
+
     bool dsdiffAudioProperties(NativeDsdiffAudioPropertiesRecord *result);
 
     bool dsdiffChunkSnapshot(std::vector<NativeDsdiffChunkInfo> *result);

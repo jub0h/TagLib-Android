@@ -74,6 +74,7 @@ import io.github.jub0h.taglib.android.publication.TagWriteResult
 import io.github.jub0h.taglib.android.riff.AiffAudioProperties
 import io.github.jub0h.taglib.android.riff.RiffChunkInfo
 import io.github.jub0h.taglib.android.riff.RiffChunkSnapshot
+import io.github.jub0h.taglib.android.riff.WavAudioProperties
 import io.github.jub0h.taglib.android.riff.WavBroadcastInfo
 import io.github.jub0h.taglib.android.riff.WavInfoField
 import io.github.jub0h.taglib.android.simpleformats.DsdiffAudioProperties
@@ -806,6 +807,22 @@ internal object NativeSessionAdapter {
                 isAiffC = native.isAiffC,
                 compressionType = native.compressionType,
                 compressionName = native.compressionName
+            )
+        }
+    }
+
+    fun wavAudioProperties(handle: Long): WavAudioProperties? = translate {
+        NativeBridge.nativeGetWavAudioProperties(handle)?.let { native ->
+            require(native.bitsPerSample == -1 || native.bitsPerSample > 0) {
+                "The native WAVE bit depth is invalid."
+            }
+            require(native.sampleFrames >= 0L) {
+                "The native WAVE sample-frame count is invalid."
+            }
+            WavAudioProperties(
+                formatId = native.formatId,
+                bitsPerSample = native.bitsPerSample.takeIf { it > 0 },
+                sampleFrames = native.sampleFrames
             )
         }
     }

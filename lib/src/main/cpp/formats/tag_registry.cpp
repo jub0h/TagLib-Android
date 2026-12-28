@@ -67,6 +67,7 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
                 result.emplace_back("RIFF_INFO_FIELDS_READ");
                 result.emplace_back("WAV_BROADCAST_METADATA_READ");
                 result.emplace_back("RIFF_CHUNKS_READ");
+                result.emplace_back("WAV_AUDIO_PROPERTIES_READ");
             }
             if (format_ == Format::APE) {
                 result.emplace_back("APE_FILE_INFO_READ");
@@ -249,6 +250,7 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
         result.emplace_back("RIFF_INFO_FIELDS_READ");
         result.emplace_back("WAV_BROADCAST_METADATA_READ");
         result.emplace_back("RIFF_CHUNKS_READ");
+        result.emplace_back("WAV_AUDIO_PROPERTIES_READ");
     }
     if (format_ == Format::APE) {
         result.emplace_back("APE_FILE_INFO_READ");

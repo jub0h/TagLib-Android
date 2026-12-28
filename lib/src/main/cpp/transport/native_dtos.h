@@ -163,6 +163,12 @@ struct NativeAiffAudioPropertiesRecord {
     std::string compressionName;
 };
 
+struct NativeWavAudioPropertiesRecord {
+    jint formatId = 0;
+    jint bitsPerSample = -1;
+    jlong sampleFrames = 0;
+};
+
 struct NativeDsdiffAudioPropertiesRecord {
     jint bitsPerSample = -1;
     jlong sampleCount = -1;
