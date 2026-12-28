@@ -10,6 +10,8 @@ import io.github.jub0h.taglib.android.TagLibResourceLimitException
 import io.github.jub0h.taglib.android.TagLibSourceChangedException
 import io.github.jub0h.taglib.android.TagLibSourceException
 import io.github.jub0h.taglib.android.TagLibUnsupportedFormatException
+import io.github.jub0h.taglib.android.diagnostics.TagLibDiagnostic
+import io.github.jub0h.taglib.android.diagnostics.TagLibDiagnosticCode
 
 /**
  * Converts the stable internal JNI error catalog into public Kotlin errors.
@@ -17,7 +19,7 @@ import io.github.jub0h.taglib.android.TagLibUnsupportedFormatException
 internal object NativeExceptionMapper {
 
     fun toPublic(cause: NativeTagLibException): Exception {
-        return when (cause.code) {
+        val exception = when (cause.code) {
             NativeErrorCode.INVALID_ARGUMENT -> if (
                 cause.operation == "publish" || cause.operation == "publishContentUri"
             ) {
@@ -126,7 +128,7 @@ internal object NativeExceptionMapper {
                     reason = TagLibPublishException.Reason.PARTIAL_WRITE
                 )
             } else {
-                io.github.jub0h.taglib.android.TagLibPermissionException(
+                TagLibPermissionException(
                     cause.message ?: "Access to the audio source was denied.",
                     cause
                 )
@@ -136,7 +138,7 @@ internal object NativeExceptionMapper {
                 TagLibSourceException(cause.message ?: "Failed to open the audio source.", cause)
 
             NativeErrorCode.CLEANUP_FAILED ->
-                io.github.jub0h.taglib.android.TagLibCleanupException(
+                TagLibCleanupException(
                     cause.message ?: "Failed to release native resources.",
                     cause
                 )
@@ -146,5 +148,42 @@ internal object NativeExceptionMapper {
                 cause
             )
         }
+
+        if (exception is TagLibException) {
+            exception.attachDiagnostic(
+                TagLibDiagnostic(
+                    code = diagnosticCode(cause.code),
+                    nativeCode = cause.code,
+                    operation = cause.operation,
+                    nativeErrno = cause.nativeErrno.takeIf { it > 0 },
+                    resourceName = cause.resourceName?.takeIf { it.isNotBlank() }
+                        ?: if (cause.code == NativeErrorCode.NO_SPACE) "writeAvailableBytes" else null,
+                    actualValue = cause.actualValue.takeIf { it >= 0L },
+                    maximumValue = cause.maximumValue.takeIf { it >= 0L }
+                )
+            )
+        }
+        return exception
+    }
+
+    private fun diagnosticCode(nativeCode: Int): TagLibDiagnosticCode = when (nativeCode) {
+        NativeErrorCode.INVALID_ARGUMENT -> TagLibDiagnosticCode.INVALID_ARGUMENT
+        NativeErrorCode.SOURCE_OPEN_FAILED -> TagLibDiagnosticCode.SOURCE_OPEN_FAILED
+        NativeErrorCode.SOURCE_PERMISSION_DENIED -> TagLibDiagnosticCode.SOURCE_PERMISSION_DENIED
+        NativeErrorCode.UNSUPPORTED_FORMAT -> TagLibDiagnosticCode.UNSUPPORTED_FORMAT
+        NativeErrorCode.INVALID_FILE -> TagLibDiagnosticCode.INVALID_FILE
+        NativeErrorCode.READ_FAILED -> TagLibDiagnosticCode.READ_FAILED
+        NativeErrorCode.READ_ONLY -> TagLibDiagnosticCode.READ_ONLY
+        NativeErrorCode.WRITE_FAILED -> TagLibDiagnosticCode.WRITE_FAILED
+        NativeErrorCode.NO_SPACE -> TagLibDiagnosticCode.NO_SPACE
+        NativeErrorCode.SAVE_REJECTED -> TagLibDiagnosticCode.SAVE_REJECTED
+        NativeErrorCode.SESSION_CLOSED -> TagLibDiagnosticCode.SESSION_CLOSED
+        NativeErrorCode.NATIVE_EXCEPTION -> TagLibDiagnosticCode.NATIVE_EXCEPTION
+        NativeErrorCode.NATIVE_UNKNOWN -> TagLibDiagnosticCode.NATIVE_UNKNOWN
+        NativeErrorCode.RESOURCE_LIMIT -> TagLibDiagnosticCode.RESOURCE_LIMIT
+        NativeErrorCode.SOURCE_CHANGED -> TagLibDiagnosticCode.SOURCE_CHANGED
+        NativeErrorCode.PARSER_INCOMPLETE -> TagLibDiagnosticCode.PARSER_INCOMPLETE
+        NativeErrorCode.CLEANUP_FAILED -> TagLibDiagnosticCode.CLEANUP_FAILED
+        else -> TagLibDiagnosticCode.UNKNOWN
     }
 }

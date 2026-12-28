@@ -22,6 +22,7 @@ import io.github.jub0h.taglib.android.core.AudioTag
 import io.github.jub0h.taglib.android.core.AudioTagSnapshot
 import io.github.jub0h.taglib.android.core.AudioTagType
 import io.github.jub0h.taglib.android.core.ComplexValue
+import io.github.jub0h.taglib.android.diagnostics.TagSessionMetrics
 import io.github.jub0h.taglib.android.flac.FlacAudioProperties
 import io.github.jub0h.taglib.android.flac.FlacMetadataInfo
 import io.github.jub0h.taglib.android.id3.v1.Id3v1TagInfo
@@ -33,7 +34,6 @@ import io.github.jub0h.taglib.android.id3.v2.Id3v2WriteVersion
 import io.github.jub0h.taglib.android.internal.jni.Id3v2TypedFrameCodec
 import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
 import io.github.jub0h.taglib.android.internal.publication.ContentUriPublicationTarget
-import io.github.jub0h.taglib.android.internal.publication.IoMetricsSnapshot
 import io.github.jub0h.taglib.android.internal.publication.LocalPublicationTarget
 import io.github.jub0h.taglib.android.internal.publication.WorkingCopy
 import io.github.jub0h.taglib.android.matroska.MatroskaAttachment
@@ -166,6 +166,16 @@ class TagSession internal constructor(
     @get:Throws(TagLibException::class)
     val audioProperties: AudioProperties
         get() = withNativeSession(NativeSessionAdapter::audioProperties)
+
+    /**
+     * Returns cumulative I/O and resource-budget counters observed by this session.
+     *
+     * The snapshot is detached and does not measure TagLib's total heap usage or
+     * work performed outside the binding's instrumented stream and budget helpers.
+     */
+    @get:Throws(TagLibException::class)
+    val ioMetrics: TagSessionMetrics
+        get() = withNativeSession(NativeSessionAdapter::ioMetrics)
 
     /** Returns DSDIFF-specific bit depth and sample-count properties, or null for other formats. */
     @get:Throws(TagLibException::class)
@@ -2022,10 +2032,6 @@ class TagSession internal constructor(
         withNativeSession { handle ->
             NativeSessionAdapter.removeUnsupportedProperties(handle, keys, resourceLimits)
         }
-    }
-
-    internal fun ioMetricsSnapshot(): IoMetricsSnapshot {
-        return withNativeSession(NativeSessionAdapter::ioMetrics)
     }
 
     private inline fun <T> withNativeSession(

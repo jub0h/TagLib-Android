@@ -1,5 +1,6 @@
 package io.github.jub0h.taglib.android
 
+import io.github.jub0h.taglib.android.diagnostics.TagLibDiagnostic
 import java.io.IOException
 
 /**
@@ -11,7 +12,26 @@ import java.io.IOException
 open class TagLibException @JvmOverloads constructor(
     message: String,
     cause: Throwable? = null
-) : IOException(message, cause)
+) : IOException(message, cause) {
+
+    /**
+     * Structured native failure context, when this exception originated at the
+     * JNI boundary. Application-side validation and Android I/O failures may
+     * leave this value null.
+     */
+    val diagnostic: TagLibDiagnostic?
+        get() = nativeDiagnostic
+
+    @Volatile
+    private var nativeDiagnostic: TagLibDiagnostic? = null
+
+    internal fun attachDiagnostic(value: TagLibDiagnostic) {
+        check(nativeDiagnostic == null) {
+            "A native diagnostic has already been attached to this exception."
+        }
+        nativeDiagnostic = value
+    }
+}
 
 /**
  * Indicates that an audio source could not be resolved or opened.

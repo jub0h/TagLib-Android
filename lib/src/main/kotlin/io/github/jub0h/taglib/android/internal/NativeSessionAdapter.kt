@@ -31,7 +31,7 @@ import io.github.jub0h.taglib.android.id3.v1.Id3v1Genres
 import io.github.jub0h.taglib.android.id3.v2.Id3v2FrameInfo
 import io.github.jub0h.taglib.android.id3.v2.Id3v2TagInfo
 import io.github.jub0h.taglib.android.id3.v2.Id3v2WriteVersion
-import io.github.jub0h.taglib.android.internal.publication.IoMetricsSnapshot
+import io.github.jub0h.taglib.android.diagnostics.TagSessionMetrics
 import io.github.jub0h.taglib.android.matroska.MatroskaAttachment
 import io.github.jub0h.taglib.android.matroska.MatroskaAttachmentInput
 import io.github.jub0h.taglib.android.matroska.MatroskaAudioProperties
@@ -3460,10 +3460,10 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun ioMetrics(handle: Long): IoMetricsSnapshot {
+    fun ioMetrics(handle: Long): TagSessionMetrics {
         return translate {
             val native = NativeBridge.nativeGetIoMetrics(handle)
-            IoMetricsSnapshot(
+            TagSessionMetrics(
                 bytesRead = native.bytesRead,
                 readCalls = native.readCalls,
                 seekCalls = native.seekCalls,

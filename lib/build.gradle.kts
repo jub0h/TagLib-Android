@@ -2,6 +2,13 @@ plugins {
     id("com.android.library") version "9.6.0-rc01"
 }
 
+val taglibAndroidVersion = providers.gradleProperty("taglibAndroidVersion")
+    .orElse("0.0.0-dev")
+    .get()
+require(taglibAndroidVersion.matches(Regex("[0-9A-Za-z][0-9A-Za-z.+-]*"))) {
+    "taglibAndroidVersion must contain only version-safe characters."
+}
+
 android {
     namespace = "io.github.jub0h.taglib.android"
 
@@ -13,7 +20,12 @@ android {
 
     ndkVersion = "30.0.16248370"
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
+        buildConfigField("String", "BINDING_VERSION", "\"$taglibAndroidVersion\"")
         minSdk = 24
 
         ndk {

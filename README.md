@@ -194,7 +194,38 @@ the provider has durably committed bytes beyond the guarantees it exposes.
 | Gradle | **9.9.4** |
 | NDK | *30.0.16248370* (r30)** |
 | CMake | **4.5.2** |
+| Binding version | `taglibAndroidVersion` Gradle property (default `0.0.0-dev`) |
 | ABIs | **arm64-v8a, armeabi-v7a** |
+
+## Runtime Versions and Session Diagnostics
+
+The library exposes the linked TagLib runtime version separately from the
+TagLib-Android binding version:
+
+```kotlin
+val tagLibVersion = TagLib.version()
+val bindingVersion = TagLib.bindingVersion()
+```
+
+`bindingVersion` is configured through the Gradle property
+`taglibAndroidVersion` (the repository default is `0.0.0-dev`; release builds
+should override it with their artifact version).
+
+An open session provides a detached snapshot of the counters recorded by the
+checked native stream and resource-budget helpers:
+
+```kotlin
+TagLib.open(file).use { session ->
+    val metrics = session.ioMetrics
+    println("Read ${metrics.bytesRead} bytes")
+}
+```
+
+Native-originated failures represented by the `TagLibException` hierarchy may
+carry a structured `diagnostic` with a stable error category, operation label,
+optional POSIX errno, and measured resource-limit values. These diagnostics
+supplement the exception type and message; they do not replace them. Session
+metrics do not represent total TagLib heap usage or un-instrumented native work.
 
 ## Licenses
 

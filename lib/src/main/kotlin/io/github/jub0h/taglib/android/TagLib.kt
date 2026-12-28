@@ -34,6 +34,15 @@ object TagLib {
     fun version(): VersionNumber = NativeSessionAdapter.tagLibVersion()
 
     /**
+     * Returns the version configured for this TagLib-Android binding build.
+     *
+     * The version is supplied by the Gradle `taglibAndroidVersion` property.
+     * Development builds default to `0.0.0-dev` until a release version is set.
+     */
+    @JvmStatic
+    fun bindingVersion(): String = BuildConfig.BINDING_VERSION
+
+    /**
      * Opens a local file for read access.
      *
      * @param file The source file.

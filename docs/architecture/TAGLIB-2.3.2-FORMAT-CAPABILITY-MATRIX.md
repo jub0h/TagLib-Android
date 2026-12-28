@@ -89,6 +89,9 @@ The current public Kotlin surface exposes:
 - Detached tracker-specific property snapshots for MOD, IT, S3M, and XM, including every format-specific getter in the corresponding TagLib `Properties` class; tracker channel counts remain in the common audio-property snapshot.
 - Detached artwork metadata and bytes, plus common artwork mutation operations where the active format has a verified adapter.
 - Format information, a MIME type, granular capability sets, and detected tag-family identifiers.
+- The linked TagLib runtime version and configured TagLib-Android binding version, independently of an open session.
+- Optional structured diagnostics attached to native-originated typed exceptions, including the stable error category, native code, operation label, optional errno, and measured resource-limit values.
+- Detached cumulative per-session stream, container, decompression, and artwork-transfer metrics through `TagSession.ioMetrics`; these counters do not claim to measure total TagLib heap usage or uninstrumented work.
 - ID3v1 and ID3v2 details, ordered frame snapshots, generic frame mutation, and explicit ID3v2 versioned saving and guarded format-specific ID3v2 stripping.
 - Typed APE item snapshots, case-insensitive lookup, typed text/binary/locator/reserved values, read-only-aware create/replace/remove, and APE footer snapshots for MPEG, APE, MPC, and WavPack.
 - Typed MP4 item snapshots, ItemFactory handler lookup, create/replace/remove, and raw opaque payload transport, including the standalone STEM byte payload.
