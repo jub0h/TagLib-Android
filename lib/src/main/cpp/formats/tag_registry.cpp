@@ -14,6 +14,39 @@ bool supportsApeItems(Format format) {
             || format == Format::MPC || format == Format::WAVPACK;
 }
 
+bool supportsUnknownMetadataPreservation(Format format) {
+    // These serializers retain opaque records outside the fields explicitly
+    // replaced by the binding. Matroska and Ogg are excluded because their
+    // complete unknown-payload preservation is not established here.
+    switch (format) {
+        case Format::MPEG:
+        case Format::FLAC:
+        case Format::MP4:
+        case Format::APE:
+        case Format::ASF:
+        case Format::WAV:
+        case Format::AIFF:
+        case Format::DSF:
+        case Format::MPC:
+        case Format::DSDIFF:
+        case Format::TRUEAUDIO:
+        case Format::WAVPACK:
+            return true;
+        case Format::OGG_OPUS:
+        case Format::OGG_VORBIS:
+        case Format::OGG_FLAC:
+        case Format::OGG_SPEEX:
+        case Format::SHORTEN:
+        case Format::MOD:
+        case Format::IT:
+        case Format::S3M:
+        case Format::XM:
+        case Format::MATROSKA:
+            return false;
+    }
+    return false;
+}
+
 } // namespace
 
 FormatDescription NativeSession::formatDescription() const {
@@ -203,6 +236,9 @@ std::vector<std::string> NativeSession::writerCapabilities() const {
         case Format::SHORTEN:
         case Format::MATROSKA:
             break;
+    }
+    if (supportsUnknownMetadataPreservation(format_)) {
+        result.emplace_back("UNKNOWN_METADATA_PRESERVATION");
     }
     return result;
 }

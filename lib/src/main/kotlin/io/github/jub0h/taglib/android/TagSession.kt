@@ -7,6 +7,7 @@ import android.system.OsConstants
 import io.github.jub0h.taglib.android.ape.ApeAudioProperties
 import io.github.jub0h.taglib.android.ape.ApeFileInfo
 import io.github.jub0h.taglib.android.ape.ApeItem
+import io.github.jub0h.taglib.android.ape.ApeItemValue
 import io.github.jub0h.taglib.android.ape.ApeTagInfo
 import io.github.jub0h.taglib.android.artwork.ArtworkFormatDetails
 import io.github.jub0h.taglib.android.artwork.ArtworkInfo
@@ -14,8 +15,10 @@ import io.github.jub0h.taglib.android.artwork.ArtworkInput
 import io.github.jub0h.taglib.android.artwork.EmbeddedPicture
 import io.github.jub0h.taglib.android.artwork.toComplexProperty
 import io.github.jub0h.taglib.android.asf.AsfAttribute
+import io.github.jub0h.taglib.android.asf.AsfAttributeValue
 import io.github.jub0h.taglib.android.asf.AsfAudioProperties
 import io.github.jub0h.taglib.android.core.AudioCapability
+import io.github.jub0h.taglib.android.core.AudioFormat
 import io.github.jub0h.taglib.android.core.AudioFormatInfo
 import io.github.jub0h.taglib.android.core.AudioProperties
 import io.github.jub0h.taglib.android.core.AudioTag
@@ -57,6 +60,11 @@ import io.github.jub0h.taglib.android.mp4.Mp4CoverArtValue
 import io.github.jub0h.taglib.android.mp4.Mp4Item
 import io.github.jub0h.taglib.android.mp4.Mp4ItemHandler
 import io.github.jub0h.taglib.android.mp4.Mp4ItemValue
+import io.github.jub0h.taglib.android.preservation.MetadataPreservationEntry
+import io.github.jub0h.taglib.android.preservation.MetadataPreservationKind
+import io.github.jub0h.taglib.android.preservation.MetadataPreservationLimitation
+import io.github.jub0h.taglib.android.preservation.MetadataPreservationReport
+import io.github.jub0h.taglib.android.preservation.MetadataPreservationState
 import io.github.jub0h.taglib.android.mpeg.MpegAudioProperties
 import io.github.jub0h.taglib.android.ogg.OggContainerInfo
 import io.github.jub0h.taglib.android.ogg.OggPageData
@@ -342,6 +350,292 @@ class TagSession internal constructor(
     @Throws(TagLibException::class)
     fun tagSnapshots(): List<AudioTagSnapshot> = withNativeSession { handle ->
         NativeSessionAdapter.tagSnapshots(handle)
+    }
+
+    /**
+     * Inspects opaque metadata records and reports the preservation behavior
+     * established by the active TagLib writer and binding safety checks.
+     *
+     * The report is read-only. Common-property update/merge operations retain
+     * omitted keys; removal requires naming the key with an empty update or a
+     * dedicated removal operation. A preserved state describes the writer's structural behavior,
+     * not byte-for-byte identity of the serialized file. Format-specific APIs
+     * remain the source of raw payload data.
+     */
+    @Throws(TagLibException::class)
+    fun metadataPreservationReport(): MetadataPreservationReport = withNativeSession { handle ->
+        val format = NativeSessionAdapter.formatInfo(handle).format
+        val entries = ArrayList<MetadataPreservationEntry>()
+        val limitations = ArrayList<MetadataPreservationLimitation>()
+
+        val tagSnapshots = NativeSessionAdapter.tagSnapshots(handle)
+        val unsupportedByType = tagSnapshots.associate { snapshot ->
+            snapshot.type to snapshot.unsupportedData.toSet()
+        }
+
+        tagSnapshots.forEach { snapshot ->
+            val hasDedicatedInspector = snapshot.type in setOf(
+                AudioTagType.ID3V2,
+                AudioTagType.APE_V2,
+                AudioTagType.ASF_TAG,
+                AudioTagType.MP4_ITEM_LIST
+            )
+            if (!hasDedicatedInspector) {
+                snapshot.unsupportedData.forEach { identifier ->
+                    entries += MetadataPreservationEntry(
+                        kind = MetadataPreservationKind.UNSUPPORTED_TAG_PROPERTY,
+                        identifier = identifier,
+                        payloadReadable = false,
+                        state = MetadataPreservationState.PRESERVATION_NOT_VERIFIED,
+                        detail = "TagLib exposes this unsupported property identifier without its original payload bytes."
+                    )
+                }
+            }
+        }
+
+        if (format in setOf(
+                AudioFormat.MPEG, AudioFormat.FLAC, AudioFormat.WAV, AudioFormat.AIFF,
+                AudioFormat.DSF, AudioFormat.DSDIFF, AudioFormat.TRUEAUDIO
+            )) {
+            val id3Info = NativeSessionAdapter.id3v2TagInfo(handle)
+            if (id3Info != null) {
+                val hasUnsupportedHeaderFlags = id3Info.unsynchronisation ||
+                    id3Info.hasExtendedHeader || id3Info.footerPresent || id3Info.revisionNumber != 0
+                val emptyTagRemovalDropsHeader =
+                    format in setOf(AudioFormat.AIFF, AudioFormat.DSF) && id3Info.frameCount == 0
+                val tagHeaderCannotBePreserved = hasUnsupportedHeaderFlags &&
+                    !emptyTagRemovalDropsHeader
+                if (tagHeaderCannotBePreserved) {
+                    val flags = buildList {
+                        if (id3Info.unsynchronisation) add("unsynchronisation")
+                        if (id3Info.hasExtendedHeader) add("extended header")
+                        if (id3Info.footerPresent) add("footer")
+                        if (id3Info.revisionNumber != 0) add("revision ${id3Info.revisionNumber}")
+                    }.joinToString()
+                    entries += MetadataPreservationEntry(
+                        kind = MetadataPreservationKind.ID3V2_HEADER,
+                        identifier = "ID3v2",
+                        sizeBytes = id3Info.tagSizeBytes,
+                        payloadReadable = false,
+                        state = MetadataPreservationState.SAVE_REJECTED_TO_PREVENT_DATA_LOSS,
+                        detail = "Saving is rejected because TagLib 2.3.2 cannot preserve these ID3v2 header properties: $flags."
+                    )
+                }
+
+                val rawFrames = NativeSessionAdapter.id3v2Frames(handle)
+                val typedFrames = decodeTypedId3v2Frames(id3Info, rawFrames)
+                rawFrames.forEachIndexed { index, frame ->
+                    val opaque = typedFrames.getOrNull(index) is Id3v2TypedFrame.Opaque
+                    val unsupportedFrameFlags = buildList {
+                        if (frame.fileAlterPreservation) add("file-alter preservation")
+                        if (frame.readOnly) add("read-only")
+                        if (frame.groupingIdentity) add("grouping identity")
+                        if (frame.compression) add("compression")
+                        if (frame.encryption) add("encryption")
+                        if (frame.unsynchronisation) add("frame unsynchronisation")
+                        if (frame.dataLengthIndicator) add("data-length indicator")
+                    }
+                    val frameCannotBePreserved = frame.frameId.length != 4 ||
+                        frame.tagAlterPreservation || unsupportedFrameFlags.isNotEmpty()
+                    if (opaque || frameCannotBePreserved) {
+                        val blocked = tagHeaderCannotBePreserved || frameCannotBePreserved
+                        entries += MetadataPreservationEntry(
+                            kind = MetadataPreservationKind.ID3V2_FRAME,
+                            identifier = frame.frameId,
+                            index = index,
+                            sizeBytes = frame.dataSizeBytes.toLong(),
+                            payloadReadable = true,
+                            state = if (blocked) {
+                                MetadataPreservationState.SAVE_REJECTED_TO_PREVENT_DATA_LOSS
+                            } else {
+                                MetadataPreservationState.PRESERVED_BY_TAGLIB
+                            },
+                            detail = when {
+                                frame.frameId.length != 4 ->
+                                    "Saving is rejected because TagLib would discard this frame's non-standard identifier."
+                                frame.tagAlterPreservation ->
+                                    "Saving is rejected because this frame is marked for removal when the tag is altered."
+                                unsupportedFrameFlags.isNotEmpty() ->
+                                    "Saving is rejected because TagLib 2.3.2 clears these frame header flags when rendering: ${unsupportedFrameFlags.joinToString()}."
+                                tagHeaderCannotBePreserved ->
+                                    "The frame is retained by TagLib, but saving the containing tag is rejected because its header flags cannot be preserved."
+                                else ->
+                                    "The opaque frame remains in TagLib's frame list during unrelated property edits; frameData is a TagLib-rendered representation, not guaranteed source-identical bytes."
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (format in setOf(AudioFormat.MPEG, AudioFormat.APE, AudioFormat.MPC, AudioFormat.WAVPACK)) {
+            NativeSessionAdapter.apeItems(handle, resourceLimits).forEachIndexed { index, item ->
+                val size = when (val value = item.value) {
+                    is ApeItemValue.Binary -> value.data.size.toLong()
+                    is ApeItemValue.Locator -> value.data.size.toLong()
+                    is ApeItemValue.Reserved -> value.data.size.toLong()
+                    is ApeItemValue.Text -> null
+                }
+                if (size != null || item.key in unsupportedByType[AudioTagType.APE_V2].orEmpty()) {
+                    entries += MetadataPreservationEntry(
+                        kind = MetadataPreservationKind.APE_ITEM,
+                        identifier = item.key,
+                        index = index,
+                        sizeBytes = size,
+                        payloadReadable = true,
+                        state = MetadataPreservationState.PRESERVED_BY_TAGLIB,
+                        detail = "The APE writer leaves non-text and unsupported-key items intact during common-property edits; use removeApeItem() for explicit deletion."
+                    )
+                }
+            }
+        }
+
+        if (format == AudioFormat.ASF) {
+            val unsupportedNames = unsupportedByType[AudioTagType.ASF_TAG].orEmpty()
+            NativeSessionAdapter.asfAttributes(handle, resourceLimits).forEachIndexed { index, attribute ->
+                val opaqueSize = when (val value = attribute.value) {
+                    is AsfAttributeValue.Binary -> value.data.size.toLong()
+                    is AsfAttributeValue.Guid -> value.data.size.toLong()
+                    else -> null
+                }
+                if (attribute.name in unsupportedNames || opaqueSize != null) {
+                    entries += MetadataPreservationEntry(
+                        kind = MetadataPreservationKind.ASF_ATTRIBUTE,
+                        identifier = attribute.name,
+                        index = index,
+                        sizeBytes = opaqueSize,
+                        payloadReadable = true,
+                        state = MetadataPreservationState.PRESERVED_BY_TAGLIB,
+                        detail = "The ASF writer edits translated attributes selectively and retains unrelated attribute records; the typed attribute value remains available, and removeAsfAttribute() performs explicit deletion."
+                    )
+                }
+            }
+        }
+
+        if (format == AudioFormat.FLAC) {
+            limitations += MetadataPreservationLimitation(
+                kind = MetadataPreservationKind.FLAC_UNKNOWN_BLOCKS,
+                detail = "TagLib retains unrecognized metadata blocks in its internal block list when saving, but its public FLAC::File API cannot enumerate their source instances; this report cannot establish whether a particular file contains one."
+            )
+        }
+
+        if (format == AudioFormat.AIFF) {
+            limitations += MetadataPreservationLimitation(
+                kind = MetadataPreservationKind.AIFF_CHUNK,
+                detail = "TagLib's AIFF writer replaces only the ID3 chunk and retains other FORM chunks, but this binding does not expose an AIFF chunk inventory or payload reader."
+            )
+        }
+
+        if (format == AudioFormat.MP4) {
+            val unsupportedItems = unsupportedByType[AudioTagType.MP4_ITEM_LIST].orEmpty()
+            NativeSessionAdapter.mp4Items(handle).forEachIndexed { index, item ->
+                val size = when (val value = item.value) {
+                    is Mp4ItemValue.OpaqueValue -> value.data.size.toLong()
+                    is Mp4ItemValue.StemValue -> value.data.size.toLong()
+                    is Mp4ItemValue.ByteVectorListValue -> value.values.sumOf { it.size.toLong() }
+                    else -> null
+                }
+                if (size != null || item.key in unsupportedItems) {
+                    entries += MetadataPreservationEntry(
+                        kind = MetadataPreservationKind.MP4_ITEM,
+                        identifier = item.key,
+                        index = index,
+                        sizeBytes = size,
+                        payloadReadable = true,
+                        state = MetadataPreservationState.PRESERVED_BY_TAGLIB,
+                        detail = "Opaque and unsupported item-map entries are retained when TagLib updates recognized properties; use removeMp4Item() for explicit deletion."
+                    )
+                }
+            }
+            limitations += MetadataPreservationLimitation(
+                kind = MetadataPreservationKind.MP4_ATOM,
+                detail = "The public MP4 atom snapshot exposes the complete bounded hierarchy and eligible payload reader, but TagLib does not classify known versus unknown atom types. Inspect atoms with mp4Atoms() and mp4AtomPayload(); no per-atom preservation guarantee is reported."
+            )
+        }
+
+        if (format == AudioFormat.WAV) {
+            NativeSessionAdapter.riffChunkSnapshot(handle, resourceLimits)?.chunks
+                ?.filterNot { it.isKnown }
+                ?.forEach { chunk ->
+                    entries += MetadataPreservationEntry(
+                        kind = MetadataPreservationKind.RIFF_CHUNK,
+                        identifier = chunk.id,
+                        index = chunk.index,
+                        offsetBytes = chunk.offset,
+                        sizeBytes = chunk.dataSize,
+                        payloadReadable = true,
+                        state = MetadataPreservationState.PRESERVED_BY_TAGLIB,
+                        detail = "The WAV writer replaces only its recognized metadata chunks and retains unrelated RIFF chunks; use the chunk-specific mutation APIs for explicit changes."
+                    )
+                }
+
+            val broadcast = NativeSessionAdapter.wavBroadcastInfo(handle)
+            if (broadcast?.hasBextData == true && NativeSessionAdapter.wavBextData(handle, resourceLimits)?.isEmpty() == true) {
+                entries += MetadataPreservationEntry(
+                    kind = MetadataPreservationKind.RIFF_CHUNK,
+                    identifier = "bext",
+                    payloadReadable = true,
+                    state = MetadataPreservationState.SAVE_REJECTED_TO_PREVENT_DATA_LOSS,
+                    detail = "The present-empty BEXT chunk cannot be preserved by TagLib 2.3.2; replace or explicitly remove it before saving."
+                )
+            }
+            if (broadcast?.hasIXMLData == true && NativeSessionAdapter.wavIXMLData(handle, resourceLimits)?.isEmpty() == true) {
+                entries += MetadataPreservationEntry(
+                    kind = MetadataPreservationKind.RIFF_CHUNK,
+                    identifier = "iXML",
+                    payloadReadable = true,
+                    state = MetadataPreservationState.SAVE_REJECTED_TO_PREVENT_DATA_LOSS,
+                    detail = "The present-empty iXML chunk cannot be preserved by TagLib 2.3.2; replace or explicitly remove it before saving."
+                )
+            }
+        }
+
+        if (format == AudioFormat.DSDIFF) {
+            NativeSessionAdapter.dsdiffChunkSnapshot(handle, resourceLimits)?.chunks
+                ?.filterNot { it.isKnown }
+                ?.forEach { chunk ->
+                    entries += MetadataPreservationEntry(
+                        kind = MetadataPreservationKind.DSDIFF_CHUNK,
+                        identifier = chunk.id,
+                        index = chunk.index,
+                        offsetBytes = chunk.offset,
+                        sizeBytes = chunk.dataSize,
+                        payloadReadable = true,
+                        state = MetadataPreservationState.PRESERVED_BY_TAGLIB,
+                        detail = "The DSDIFF writer updates only the supported ID3/DIIN chunks and retains unrelated chunks; use readDsdiffChunkData() to inspect this payload."
+                    )
+                }
+            limitations += MetadataPreservationLimitation(
+                kind = MetadataPreservationKind.DSDIFF_CHUNK,
+                detail = "The current DSDIFF snapshot enumerates root chunks and immediate children of supported containers; deeper nested descendants are not included in the report."
+            )
+        }
+
+        if (format == AudioFormat.MATROSKA) {
+            val snapshot = NativeSessionAdapter.matroskaEbmlSnapshot(handle, resourceLimits)
+            snapshot.elements.forEachIndexed { index, element ->
+                if (element.payloadKind == io.github.jub0h.taglib.android.matroska.MatroskaEbmlElementKind.OPAQUE) {
+                    entries += MetadataPreservationEntry(
+                        kind = MetadataPreservationKind.MATROSKA_EBML_ELEMENT,
+                        identifier = "0x${element.elementId.toString(16).uppercase()}",
+                        index = index,
+                        offsetBytes = element.offset,
+                        sizeBytes = element.dataSize,
+                        payloadReadable = false,
+                        state = MetadataPreservationState.PRESERVATION_NOT_VERIFIED,
+                        detail = "The element is structurally visible but its opaque payload is not eligible for the public EBML binary reader."
+                    )
+                }
+            }
+            if (!snapshot.isComplete) {
+                limitations += MetadataPreservationLimitation(
+                    kind = MetadataPreservationKind.MATROSKA_EBML_ELEMENT,
+                    detail = "The EBML scan is incomplete; elements outside the scanned region are not represented in this report."
+                )
+            }
+        }
+
+        MetadataPreservationReport(format, entries, limitations)
     }
 
     /**
@@ -1033,29 +1327,7 @@ class TagSession internal constructor(
     fun id3v2TypedFrames(): List<Id3v2TypedFrame> = withNativeSession { handle ->
         val info = NativeSessionAdapter.id3v2TagInfo(handle)
             ?: return@withNativeSession emptyList()
-        val typedFrames = NativeSessionAdapter.id3v2Frames(handle).map { frame ->
-            Id3v2TypedFrameCodec.decode(
-                frame, info.majorVersion, resourceLimits
-            )
-        }
-        val totalCounter = intArrayOf(0)
-        typedFrames.forEach { validateTypedFrameLimits(it, totalCounter = totalCounter) }
-        val artworkSizes = typedFrames.flatMap { collectTypedArtworkSizes(it, 0) }
-        require(artworkSizes.size <= resourceLimits.maxArtworkCount) {
-            "The ID3v2 artwork count exceeds maxArtworkCount."
-        }
-        var artworkBytes = 0L
-        artworkSizes.forEach { size ->
-            require(size <= resourceLimits.maxArtworkBytes) {
-                "An ID3v2 picture exceeds maxArtworkBytes."
-            }
-            require(size <= resourceLimits.maxTotalArtworkBytes -
-                minOf(artworkBytes, resourceLimits.maxTotalArtworkBytes)) {
-                "The ID3v2 artwork exceeds maxTotalArtworkBytes."
-            }
-            artworkBytes += size
-        }
-        Collections.unmodifiableList(typedFrames)
+        decodeTypedId3v2Frames(info, NativeSessionAdapter.id3v2Frames(handle))
     }
 
     /**
@@ -1149,6 +1421,33 @@ class TagSession internal constructor(
         require(incomingBytes <= resourceLimits.maxTotalArtworkBytes - retainedBytes) {
             "The ID3v2 artwork exceeds maxTotalArtworkBytes."
         }
+    }
+
+    private fun decodeTypedId3v2Frames(
+        info: Id3v2TagInfo,
+        rawFrames: List<Id3v2FrameInfo>
+    ): List<Id3v2TypedFrame> {
+        val typedFrames = rawFrames.map { frame ->
+            Id3v2TypedFrameCodec.decode(frame, info.majorVersion, resourceLimits)
+        }
+        val totalCounter = intArrayOf(0)
+        typedFrames.forEach { validateTypedFrameLimits(it, totalCounter = totalCounter) }
+        val artworkSizes = typedFrames.flatMap { collectTypedArtworkSizes(it, 0) }
+        require(artworkSizes.size <= resourceLimits.maxArtworkCount) {
+            "The ID3v2 artwork count exceeds maxArtworkCount."
+        }
+        var artworkBytes = 0L
+        artworkSizes.forEach { size ->
+            require(size <= resourceLimits.maxArtworkBytes) {
+                "An ID3v2 picture exceeds maxArtworkBytes."
+            }
+            require(size <= resourceLimits.maxTotalArtworkBytes -
+                minOf(artworkBytes, resourceLimits.maxTotalArtworkBytes)) {
+                "The ID3v2 artwork exceeds maxTotalArtworkBytes."
+            }
+            artworkBytes += size
+        }
+        return Collections.unmodifiableList(typedFrames)
     }
 
     private fun collectTypedArtworkSizes(frame: Id3v2TypedFrame, depth: Int): List<Long> {

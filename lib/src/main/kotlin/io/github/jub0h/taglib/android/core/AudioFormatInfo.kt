@@ -195,7 +195,8 @@ enum class AudioFormatLimitation {
 }
 
 private fun AudioCapability.isMutationOperation(): Boolean =
-    name.endsWith("_WRITE") || name.endsWith("_CREATE") || name.endsWith("_REMOVE") ||
+    this == AudioCapability.UNKNOWN_METADATA_PRESERVATION ||
+        name.endsWith("_WRITE") || name.endsWith("_CREATE") || name.endsWith("_REMOVE") ||
         name.endsWith("_REPLACE")
 
 /**

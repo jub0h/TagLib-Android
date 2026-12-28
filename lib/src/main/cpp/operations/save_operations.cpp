@@ -181,9 +181,10 @@ void NativeSession::saveAndVerify(
             if (!removingEmptyTag) {
                 const TagLib::ID3v2::Header *header = id3v2Tag->header();
                 if (header != nullptr && (header->unsynchronisation()
-                        || header->extendedHeader() || header->footerPresent())) {
+                        || header->extendedHeader() || header->footerPresent()
+                        || header->revisionNumber() != 0U)) {
                     throw NativeFailure(kSaveRejected, "save",
-                            "Saving this ID3v2 tag was rejected because TagLib 2.3.2 cannot preserve tag-level unsynchronisation, extended headers, or footers.");
+                            "Saving this ID3v2 tag was rejected because TagLib 2.3.2 cannot preserve its revision number, tag-level unsynchronisation, extended header, or footer.");
                 }
                 if (header != nullptr) {
                     for (const TagLib::ID3v2::Frame *frame : id3v2Tag->frameList()) {
@@ -191,9 +192,19 @@ void NativeSession::saveAndVerify(
                             throw NativeFailure(kSaveRejected, "save",
                                     "Saving this ID3v2 tag was rejected because TagLib 2.3.2 would discard a frame whose identifier is not four bytes.");
                         }
-                        if (frame != nullptr && frame->header()->tagAlterPreservation()) {
-                            throw NativeFailure(kSaveRejected, "save",
-                                    "Saving this ID3v2 tag was rejected because TagLib 2.3.2 would discard a frame marked for removal when the tag is altered.");
+                        if (frame != nullptr && frame->header() != nullptr) {
+                            const TagLib::ID3v2::Frame::Header *frameHeader = frame->header();
+                            if (frameHeader->tagAlterPreservation()) {
+                                throw NativeFailure(kSaveRejected, "save",
+                                        "Saving this ID3v2 tag was rejected because TagLib 2.3.2 would discard a frame marked for removal when the tag is altered.");
+                            }
+                            if (frameHeader->fileAlterPreservation() || frameHeader->readOnly()
+                                    || frameHeader->groupingIdentity() || frameHeader->compression()
+                                    || frameHeader->encryption() || frameHeader->unsynchronisation()
+                                    || frameHeader->dataLengthIndicator()) {
+                                throw NativeFailure(kSaveRejected, "save",
+                                        "Saving this ID3v2 tag was rejected because TagLib 2.3.2 clears ID3v2 frame status/format flags when rendering frames.");
+                            }
                         }
                     }
                 }
