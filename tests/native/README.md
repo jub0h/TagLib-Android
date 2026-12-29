@@ -95,19 +95,51 @@ coexist after reopening; fixture cases also verify ID3v1/ID3v2/APE tag presence
 and absence.
 
 The matrix validates basic format-level behavior. It does not replace the
-format-specific structure, frame, item, chapter, artwork, and preservation
-coverage scheduled for 4.19.3 and 4.19.7.
+format-specific preservation coverage scheduled for 4.19.7.
+
+## 4.19.3 complex metadata structures
+
+`native_complex_structures` exercises the format-specific structures exposed
+by TagLib 2.3.2 using upstream fixtures and isolated writable copies. It covers:
+
+- ID3v1 genre enumeration, renamed genre aliases, the no-genre sentinel, and
+  ID3v1.1 fields; ID3v2 duplicate-frame order, private binary frames, attached
+  pictures, and the tag-alter preservation flag.
+- APE text multivalues, binary and locator payloads, the reserved item type,
+  read-only state, and empty text semantics.
+- ASF Unicode, byte-vector, Boolean, WORD, DWORD, QWORD, GUID, and picture
+  attributes, including duplicate values and maximum-width numeric values.
+- Xiph duplicate comment fields and embedded FLAC picture blocks; FLAC known
+  picture metadata and unknown metadata-block payloads.
+- MP4 empty/Void and typed item variants, cover-art data, atom-tree traversal,
+  and independent Nero and QuickTime chapter round-trips.
+- WAV RIFF chunk offsets, lengths, odd-byte padding, and BEXT/iXML raw-data
+  round-trips; FLAC BEXT/iXML and picture write/reopen coverage.
+- DSDIFF DIIN title/artist round-trips and explicit verification that the
+  other generic tag fields remain unsupported by the DIIN implementation.
+- Matroska text and binary SimpleTags, chapter editions, attachments, track
+  snapshots, cue points, SeekHead entries, and EBML element snapshots.
+
+Artwork tests verify declared MIME/dimensions and byte preservation. They do
+not decode image formats or claim that arbitrary payloads are valid JPEG/PNG
+bitstreams. Xiph comment values themselves are text; embedded binary artwork is
+covered through the FLAC picture-block representation. TagLib exposes only the
+ID3v2 tag-alter preservation flag setter; other parsed frame flags are not
+claimed to be independently writable through its public frame API. DSDIFF
+chunk parsing is exercised through TagLib's file parser and DIIN save/reopen;
+the separate JNI chunk-snapshot transport remains part of the later JNI phase.
 
 ## Current coverage limitations
 
 This is an incremental validation suite, not complete release coverage. It does
 **not** yet validate:
 
-- Every per-format metadata structure, frame, item, chapter, attachment,
-  artwork payload, and unknown-data preservation path.
-- Malformed and adversarial structures across every format family; the current
-  adversarial parser corpus remains focused on MPEG/ID3, FLAC, Ogg Vorbis, MP4,
-  and APE.
+- All per-format metadata structures beyond the cases enumerated in the
+  4.19.3 deterministic complex-structure suite, especially exhaustive unknown
+  data preservation during every mutation sequence.
+- Malformed and adversarial structures across every format family; this
+  remains the focus of phase 4.19.4 and the existing corpus is focused on
+  MPEG/ID3, FLAC, Ogg Vorbis, MP4, and APE.
 - The Android JNI shared library, Java/Kotlin DTO transport, R8, or Android
   runtime behavior.
 - Android `ParcelFileDescriptor`, `ContentResolver`, MediaStore, SAF, or

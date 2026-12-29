@@ -75,6 +75,20 @@ add_test(NAME native_format_matrix
         "${CMAKE_CURRENT_BINARY_DIR}/format-matrix")
 set_tests_properties(native_format_matrix PROPERTIES TIMEOUT 120)
 
+add_executable(taglib_android_complex_structures complex_structures_main.cpp)
+target_include_directories(taglib_android_complex_structures PRIVATE
+        "${CMAKE_CURRENT_LIST_DIR}/../../lib/src/main/cpp"
+        ${TAGLIB_ANDROID_TAGLIB_INCLUDE_DIRECTORIES})
+target_link_libraries(taglib_android_complex_structures PRIVATE tag)
+target_compile_options(taglib_android_complex_structures PRIVATE
+        -Wall -Wextra -Werror=return-type)
+
+add_test(NAME native_complex_structures
+        COMMAND taglib_android_complex_structures
+        "${taglib_SOURCE_DIR}/tests/data"
+        "${CMAKE_CURRENT_BINARY_DIR}/complex-structures")
+set_tests_properties(native_complex_structures PROPERTIES TIMEOUT 180)
+
 if(TAGLIB_ANDROID_BUILD_FUZZERS)
     foreach(FUZZ_FORMAT IN ITEMS id3 flac ogg mp4 ape)
         add_executable(taglib_${FUZZ_FORMAT}_fuzzer fuzz/parser_fuzzer.cpp)
