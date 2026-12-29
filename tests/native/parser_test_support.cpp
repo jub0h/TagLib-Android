@@ -35,6 +35,7 @@
 #include "shortenfile.h"
 #include "speexfile.h"
 #include "trueaudiofile.h"
+#include "vorbisfile.h"
 #include "wavfile.h"
 #include "wavpackfile.h"
 #include "xmfile.h"
