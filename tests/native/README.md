@@ -12,7 +12,7 @@ of truth for:
 
 - The exact TagLib source revision used by the Android production build.
 - The enabled TagLib format options.
-- All six fail-closed source patches used by production.
+- All seven fail-closed source patches used by production.
 - The session-scoped compression/container budget sources and include paths.
 - The TagLib header include-directory list.
 
@@ -27,6 +27,7 @@ backend. Both build graphs apply the same patches in the same order:
 4. Bounded Matroska attachment inspection.
 5. Matroska track/cue/SeekHead/EBML inspection snapshots.
 6. Matroska EBML safety and separately budgeted binary reads.
+7. `PropertyMap::removeEmpty()` preservation of unsupported metadata entries.
 
 Each patch validates its expected upstream source and stops configuration
 rather than silently applying against an unexpected source layout.

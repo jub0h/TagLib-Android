@@ -48,6 +48,7 @@ bool runPropertyMapRegression() {
             || properties.value(TagLib::String("title")).size() != 2U
             || properties.value(TagLib::String("title")).front() != TagLib::String("first")
             || properties.value(TagLib::String("title")).back() != TagLib::String("second")) {
+        std::cerr << "PropertyMap insert did not normalize keys and append values\n";
         return false;
     }
 
@@ -55,6 +56,7 @@ bool runPropertyMapRegression() {
     replacementValues.append(TagLib::String("replacement"));
     properties.replace(TagLib::String("Title"), replacementValues);
     if (properties.value(TagLib::String("TITLE")) != replacementValues) {
+        std::cerr << "PropertyMap replace did not replace existing values\n";
         return false;
     }
 
@@ -67,22 +69,32 @@ bool runPropertyMapRegression() {
     properties.merge(incoming);
     if (properties.value(TagLib::String("TITLE")).size() != 2U
             || properties.unsupportedData().size() != 2U) {
+        std::cerr << "PropertyMap merge did not combine values and unsupported data\n";
         return false;
     }
 
     properties.erase(TagLib::String("tItLe"));
     if (properties.contains(TagLib::String("TITLE"))) {
+        std::cerr << "PropertyMap erase did not normalize keys\n";
         return false;
     }
 
     TagLib::StringList emptyValues;
     properties.replace(TagLib::String("EMPTY"), emptyValues);
     if (!properties.contains(TagLib::String("EMPTY"))) {
+        std::cerr << "PropertyMap replace did not retain an empty value-list entry\n";
         return false;
     }
     properties.removeEmpty();
-    return !properties.contains(TagLib::String("EMPTY"))
-            && properties.unsupportedData().size() == 2U;
+    if (properties.contains(TagLib::String("EMPTY"))) {
+        std::cerr << "PropertyMap removeEmpty did not remove an empty value-list entry\n";
+        return false;
+    }
+    if (properties.unsupportedData().size() != 2U) {
+        std::cerr << "PropertyMap removeEmpty discarded unsupported metadata entries\n";
+        return false;
+    }
+    return true;
 }
 
 } // namespace

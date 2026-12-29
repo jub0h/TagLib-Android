@@ -43,6 +43,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_scan_patch.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_matroska_attachment_patch.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_matroska_inspection_patch.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_matroska_ebml_safety_patch.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_propertymap_preservation_patch.cmake")
 
 # Compile the same session-scoped budgets into TagLib for both build graphs.
 target_sources(
