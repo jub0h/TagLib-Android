@@ -47,6 +47,8 @@ file(READ "${_file_source}" _fc)
 
 string(FIND "${_eh}" "bool hasUnknownSize() const;" _has_unknown_size)
 string(FIND "${_fh}" "readEbmlBinaryPayload" _has_binary_reader)
+string(FIND "${_fh}" "#include <cstdint>" _has_file_header_uint_include)
+string(FIND "${_fh}" "std::uint64_t offset, std::uint64_t size" _has_binary_reader_types)
 string(FIND "${_uc}" "EBML VINT is truncated" _has_vint_guard)
 string(FIND "${_mc}" "MasterElement range exceeds the source file" _has_master_guard)
 string(FIND "${_fc}" "MAX_EBML_BINARY_TRANSFER" _has_file_reader)
@@ -54,12 +56,16 @@ string(FIND "${_ec}" "TagLib-Android: verify opaque-element skip" _has_generic_r
 string(FIND "${_ec}" "id != Id::MkSegment && id != Id::MkCluster" _has_unknown_size_marker)
 
 if(NOT _has_unknown_size EQUAL -1 AND NOT _has_binary_reader EQUAL -1
+        AND NOT _has_file_header_uint_include EQUAL -1
+        AND NOT _has_binary_reader_types EQUAL -1
         AND NOT _has_vint_guard EQUAL -1 AND NOT _has_master_guard EQUAL -1
         AND NOT _has_file_reader EQUAL -1 AND NOT _has_generic_read_marker EQUAL -1
         AND NOT _has_unknown_size_marker EQUAL -1)
     message(STATUS "TagLib-Android bounded EBML validation and binary accessors are already applied.")
 else()
     if(NOT _has_unknown_size EQUAL -1 OR NOT _has_binary_reader EQUAL -1
+            OR NOT _has_file_header_uint_include EQUAL -1
+            OR NOT _has_binary_reader_types EQUAL -1
             OR NOT _has_vint_guard EQUAL -1 OR NOT _has_master_guard EQUAL -1
             OR NOT _has_file_reader EQUAL -1 OR NOT _has_generic_read_marker EQUAL -1
             OR NOT _has_unknown_size_marker EQUAL -1)
@@ -473,14 +479,20 @@ int64_t EBML::Element::getDataSize() const]=]
         "Matroska SeekHead offset overflow validation")
 
     taglib_android_ebml_replace(_fh "${_file_header}"
+        [=[#include "matroskawritestyle.h"]=]
+        [=[#include "matroskawritestyle.h"
+
+#include <cstdint>]=]
+        "Matroska EBML binary reader fixed-width integer include")
+    taglib_android_ebml_replace(_fh "${_file_header}"
         [=[    bool ebmlElementSnapshotComplete() const;
 
     /*!]=]
         [=[    bool ebmlElementSnapshotComplete() const;
 
     // Reads one validated, previously snapshotted EBML binary payload.
-    bool readEbmlBinaryPayload(uint64_t offset, uint64_t size,
-                               uint64_t maximumSize, ByteVector *result);
+    bool readEbmlBinaryPayload(std::uint64_t offset, std::uint64_t size,
+                               std::uint64_t maximumSize, ByteVector *result);
 
     /*!]=]
         "Matroska bounded EBML binary reader declaration")
@@ -502,19 +514,19 @@ Matroska::Properties *Matroska::File::audioProperties() const]=]
   return d->ebmlElementInfoComplete;
 }
 
-bool Matroska::File::readEbmlBinaryPayload(uint64_t offset, uint64_t size,
-                                           uint64_t maximumSize, ByteVector *result)
+bool Matroska::File::readEbmlBinaryPayload(std::uint64_t offset, std::uint64_t size,
+                                           std::uint64_t maximumSize, ByteVector *result)
 {
-  static constexpr uint64_t MAX_EBML_BINARY_TRANSFER = 32ULL * 1024ULL * 1024ULL;
+  static constexpr std::uint64_t MAX_EBML_BINARY_TRANSFER = 32ULL * 1024ULL * 1024ULL;
   if(result == nullptr || maximumSize == 0 || maximumSize > MAX_EBML_BINARY_TRANSFER
-     || size > maximumSize || size > static_cast<uint64_t>(std::numeric_limits<size_t>::max()))
+     || size > maximumSize || size > static_cast<std::uint64_t>(std::numeric_limits<size_t>::max()))
     return false;
   const offset_t fileLength = length();
   const offset_t originalPosition = tell();
   if(fileLength < 0 || originalPosition < 0
-     || offset > static_cast<uint64_t>(fileLength)
-     || size > static_cast<uint64_t>(fileLength) - offset
-     || offset > static_cast<uint64_t>(std::numeric_limits<offset_t>::max()))
+     || offset > static_cast<std::uint64_t>(fileLength)
+     || size > static_cast<std::uint64_t>(fileLength) - offset
+     || offset > static_cast<std::uint64_t>(std::numeric_limits<offset_t>::max()))
     return false;
 
   seek(static_cast<offset_t>(offset));
@@ -523,7 +535,7 @@ bool Matroska::File::readEbmlBinaryPayload(uint64_t offset, uint64_t size,
     return false;
   }
   ByteVector payload = readBlock(static_cast<size_t>(size));
-  const bool readComplete = static_cast<uint64_t>(payload.size()) == size;
+  const bool readComplete = static_cast<std::uint64_t>(payload.size()) == size;
   seek(originalPosition);
   if(tell() != originalPosition || !readComplete)
     return false;
