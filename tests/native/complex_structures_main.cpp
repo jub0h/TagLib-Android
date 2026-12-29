@@ -486,10 +486,32 @@ bool testXiphAndFlac(const std::filesystem::path &fixtureRoot,
         return false;
     const String xml("<BWFXML><IXML_VERSION>1.6</IXML_VERSION></BWFXML>");
     const ByteVector bext("FLAC BEXT payload");
+    const ByteVector addedPicturePayload = makePayload(8192U);
+    ByteVector originalPicturePayload;
+    String originalPictureMimeType;
+    String originalPictureDescription;
+    TagLib::FLAC::Picture::Type originalPictureType = TagLib::FLAC::Picture::Other;
+    int originalPictureWidth = 0;
+    int originalPictureHeight = 0;
+    int originalPictureColorDepth = 0;
+    int originalPictureNumColors = 0;
     {
         TagLib::FLAC::File file(destination.string().c_str());
         if(!check(file.isValid(), "FLAC metadata fixture validity"))
             return false;
+        const auto originalPictures = file.pictureList();
+        if(!check(originalPictures.size() == 1U,
+                  "FLAC fixture pre-existing picture"))
+            return false;
+        originalPicturePayload = originalPictures.front()->data();
+        originalPictureMimeType = originalPictures.front()->mimeType();
+        originalPictureDescription = originalPictures.front()->description();
+        originalPictureType = originalPictures.front()->type();
+        originalPictureWidth = originalPictures.front()->width();
+        originalPictureHeight = originalPictures.front()->height();
+        originalPictureColorDepth = originalPictures.front()->colorDepth();
+        originalPictureNumColors = originalPictures.front()->numColors();
+
         auto *filePicture = new TagLib::FLAC::Picture();
         filePicture->setType(TagLib::FLAC::Picture::FrontCover);
         filePicture->setMimeType("image/png");
@@ -497,7 +519,7 @@ bool testXiphAndFlac(const std::filesystem::path &fixtureRoot,
         filePicture->setWidth(64);
         filePicture->setHeight(64);
         filePicture->setColorDepth(24);
-        filePicture->setData(makePayload(8192U));
+        filePicture->setData(addedPicturePayload);
         file.addPicture(filePicture);
         file.setiXMLData(xml);
         file.setBEXTData(bext);
@@ -507,9 +529,30 @@ bool testXiphAndFlac(const std::filesystem::path &fixtureRoot,
     {
         TagLib::FLAC::File file(destination.string().c_str());
         const auto filePictures = file.pictureList();
-        if(!check(file.isValid() && filePictures.size() == 1U
-                          && filePictures.front()->data() == makePayload(8192U),
-                  "FLAC picture file round-trip"))
+        bool preservedOriginalPicture = false;
+        bool preservedAddedPicture = false;
+        for(const auto *picture : filePictures) {
+            if(picture->data() == originalPicturePayload
+                    && picture->mimeType() == originalPictureMimeType
+                    && picture->description() == originalPictureDescription
+                    && picture->type() == originalPictureType
+                    && picture->width() == originalPictureWidth
+                    && picture->height() == originalPictureHeight
+                    && picture->colorDepth() == originalPictureColorDepth
+                    && picture->numColors() == originalPictureNumColors) {
+                preservedOriginalPicture = true;
+            }
+            if(picture->data() == addedPicturePayload
+                    && picture->mimeType() == String("image/png")
+                    && picture->description() == String("FLAC file artwork")
+                    && picture->width() == 64 && picture->height() == 64
+                    && picture->colorDepth() == 24) {
+                preservedAddedPicture = true;
+            }
+        }
+        if(!check(file.isValid() && filePictures.size() == 2U
+                          && preservedOriginalPicture && preservedAddedPicture,
+                  "FLAC original and added picture preservation"))
             return false;
         if(!check(file.hasiXMLData() && file.iXMLData() == xml
                           && file.hasBEXTData() && file.BEXTData() == bext,
