@@ -38,6 +38,7 @@ FetchContent_MakeAvailable(taglib)
 # production build. Each patch verifies its expected upstream source and fails
 # closed when the pinned TagLib source no longer matches.
 include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_compression_patch.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_tagutils_patch.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_container_patch.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_scan_patch.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/apply_taglib_matroska_attachment_patch.cmake")

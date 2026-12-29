@@ -14,7 +14,7 @@ of truth for:
 
 - The exact TagLib source revision used by the Android production build.
 - The enabled TagLib format options.
-- All seven fail-closed source patches used by production.
+- All eight fail-closed source patches used by production.
 - The session-scoped compression/container budget sources and include paths.
 - The TagLib header include-directory list.
 
@@ -24,12 +24,13 @@ than the moving `v2.3.2` tag, so a tag update cannot silently change the test
 backend. Both build graphs apply the same patches in the same order:
 
 1. ID3v2 decompression budget.
-2. Container traversal budget.
-3. Ogg page traversal budget.
-4. Bounded Matroska attachment inspection.
-5. Matroska track/cue/SeekHead/EBML inspection snapshots.
-6. Matroska EBML safety and separately budgeted binary reads.
-7. `PropertyMap::removeEmpty()` preservation of unsupported metadata entries.
+2. Short-file guard for TagLib's ID3v1 backward seek.
+3. Container traversal budget.
+4. Ogg page traversal budget.
+5. Bounded Matroska attachment inspection.
+6. Matroska track/cue/SeekHead/EBML inspection snapshots.
+7. Matroska EBML safety and separately budgeted binary reads.
+8. `PropertyMap::removeEmpty()` preservation of unsupported metadata entries.
 
 Each patch validates its expected upstream source and stops configuration
 rather than silently applying against an unexpected source layout.
@@ -144,7 +145,8 @@ structural truncations at representative header boundaries. Hostile cases includ
 - ID3 frame flags and text-encoding selectors, compressed frames over the
   expanded-output ceiling, and malformed frame boundaries.
 - FLAC metadata blocks with oversized declared picture payloads, malformed
-  picture headers, and excessive block counts.
+  picture headers, excessive block counts, and valid short streams below the
+  minimum size required for an ID3v1 tag.
 - Ogg lacing-table and packet overruns, malformed identification packets, and
   page traversal beyond the configured per-level budget.
 - MP4 extended-size overflow, excessive sibling atoms, and nested containers

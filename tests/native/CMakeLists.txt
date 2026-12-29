@@ -30,7 +30,7 @@ endif()
 
 add_compile_definitions(_FILE_OFFSET_BITS=64)
 
-# Consume the same TagLib revision, format configuration and seven fail-closed
+# Consume the same TagLib revision, format configuration and eight fail-closed
 # source patches as the Android production target.
 include("${CMAKE_CURRENT_LIST_DIR}/../../lib/src/main/cpp/taglib_android_upstream.cmake")
 

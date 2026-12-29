@@ -210,6 +210,16 @@ int main(int argc, char **argv) {
                       << ", seekCalls=" << result.seekCalls << ")\n";
             return 1;
         }
+        if (format == taglib_android::testing::ParserFormat::Flac
+                && fixtureName == "minimal-streaminfo.bin"
+                && (bytes.size() >= 128U || !result.parserValid || result.ioError)) {
+            std::cerr << "Short FLAC stream was not parsed cleanly without an invalid ID3v1 seek"
+                      << " (size=" << bytes.size()
+                      << ", parserValid=" << result.parserValid
+                      << ", ioError=" << result.ioError
+                      << ", errno=" << result.ioErrorNumber << ")\n";
+            return 1;
+        }
         if (result.parserValid) {
             ++validParserCount;
         }
