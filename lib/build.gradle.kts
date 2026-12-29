@@ -1,5 +1,6 @@
 plugins {
-    id("com.android.library") version "9.6.0-rc01"
+    id("com.android.library") version "9.5.3"
+    id("io.github.tjokinen.android-bcv-bridge") version "0.2.0"
 }
 
 val taglibAndroidVersion = providers.gradleProperty("taglibAndroidVersion")
@@ -42,6 +43,7 @@ android {
 
     kotlin {
         compilerOptions {
+            freeCompilerArgs.add("-Xexplicit-api=strict")
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
         }
     }
@@ -54,9 +56,7 @@ android {
     }
 }
 
-dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    implementation("com.google.android.material:material:1.14.0")
-    implementation("androidx.core:core-ktx:1.19.1")
+androidBcvBridge {
+    variant.set("release")
+    apiFile.set(layout.projectDirectory.file("api/lib.api"))
 }

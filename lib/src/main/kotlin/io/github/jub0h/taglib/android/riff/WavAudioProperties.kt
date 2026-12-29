@@ -18,7 +18,7 @@ import io.github.jub0h.taglib.android.TagSession
  * Common duration, bitrate, sample rate, and channel count remain available
  * through [TagSession.audioProperties].
  */
-data class WavAudioProperties(
+public data class WavAudioProperties(
     val formatId: Int,
     val bitsPerSample: Int?,
     val sampleFrames: Long

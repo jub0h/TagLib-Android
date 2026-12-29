@@ -11,26 +11,26 @@ import java.util.Collections
  * from which this value was obtained and are invalidated by Working Copy
  * mutations.
  */
-class Mp4Atom internal constructor(
+public class Mp4Atom internal constructor(
     path: List<Int>,
-    val type: String,
-    val offsetBytes: Long,
-    val sizeBytes: Long,
-    val headerSizeBytes: Int,
-    val payloadSizeBytes: Long,
-    val depth: Int,
-    val isContainer: Boolean,
-    val usesExtendedSize: Boolean,
-    val userTypeHex: String?,
+    public val type: String,
+    public val offsetBytes: Long,
+    public val sizeBytes: Long,
+    public val headerSizeBytes: Int,
+    public val payloadSizeBytes: Long,
+    public val depth: Int,
+    public val isContainer: Boolean,
+    public val usesExtendedSize: Boolean,
+    public val userTypeHex: String?,
     internal val snapshotGeneration: Long,
     internal val snapshotIndex: Int,
     internal val snapshotOwner: Any
 ) {
     /** Zero-based child indexes from the file root. */
-    val path: List<Int> = Collections.unmodifiableList(path.toList())
+    public val path: List<Int> = Collections.unmodifiableList(path.toList())
 
     /** Parent path, or null when this atom is at the file root. */
-    val parentPath: List<Int>? = this.path.dropLast(1)
+    public val parentPath: List<Int>? = this.path.dropLast(1)
         .takeIf { it.isNotEmpty() }
 
     init {

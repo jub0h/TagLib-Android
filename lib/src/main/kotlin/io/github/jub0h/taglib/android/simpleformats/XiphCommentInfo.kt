@@ -7,7 +7,7 @@ package io.github.jub0h.taglib.android.simpleformats
  * records represented by METADATA_BLOCK_PICTURE. The vendor identifier is
  * read-only because TagLib 2.3.2 does not expose a public setter for it.
  */
-data class XiphCommentInfo(
+public data class XiphCommentInfo(
     val vendorId: String,
     val fieldCount: Long
 )

@@ -15,7 +15,7 @@ internal object Id3v2TypedFrameCodec {
     private val utf16 = Charset.forName("UTF-16")
     private val utf16Be = Charset.forName("UTF-16BE")
 
-    fun decode(
+    public fun decode(
         frame: Id3v2FrameInfo,
         majorVersion: Int,
         limits: ResourceLimits
@@ -86,7 +86,7 @@ internal object Id3v2TypedFrameCodec {
         }
     }
 
-    fun estimatedFrameSize(frame: Id3v2TypedFrame, majorVersion: Int): Long {
+    public fun estimatedFrameSize(frame: Id3v2TypedFrame, majorVersion: Int): Long {
         require(majorVersion == 3 || majorVersion == 4)
         if (frame is Id3v2TypedFrame.Opaque) return frame.frameData.size.toLong()
         val body = estimateBodySize(frame, majorVersion, 0)
@@ -199,7 +199,7 @@ internal object Id3v2TypedFrameCodec {
         return value.length.toLong()
     }
 
-    fun encode(frame: Id3v2TypedFrame, majorVersion: Int): ByteArray =
+    public fun encode(frame: Id3v2TypedFrame, majorVersion: Int): ByteArray =
         encodeFrame(frame, majorVersion, 0)
 
     private fun encodeFrame(
@@ -407,13 +407,13 @@ internal object Id3v2TypedFrameCodec {
         budget: NestedFrameBudget
     ): Id3v2TypedFrame.SynchronizedLyrics {
         require(body.size >= 6)
-        val encoding = body[0].toInt() and 0xFF
-        val language = String(body, 1, 3, latin1)
-        val timestampFormat = body[4].toInt() and 0xFF
-        val contentType = body[5].toInt() and 0xFF
-        val (descriptionBytes, start) = readTerminated(body, 6, encoding)
-        var offset = start
-        val segments = ArrayList<Id3v2TypedFrame.SynchronizedLyricSegment>()
+        public val encoding = body[0].toInt() and 0xFF
+        public val language = String(body, 1, 3, latin1)
+        public val timestampFormat = body[4].toInt() and 0xFF
+        public val contentType = body[5].toInt() and 0xFF
+        public val (descriptionBytes, start) = readTerminated(body, 6, encoding)
+        public var offset = start
+        public val segments = ArrayList<Id3v2TypedFrame.SynchronizedLyricSegment>()
         while (offset < body.size) {
             require(segments.size < budget.maxTextFields)
             val (textBytes, next) = readTerminated(body, offset, encoding)

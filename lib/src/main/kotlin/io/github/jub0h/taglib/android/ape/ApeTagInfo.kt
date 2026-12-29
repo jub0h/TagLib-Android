@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.ape
 
 /** Detached source/footer information for the APE tag exposed by the session. */
-data class ApeTagInfo(
+public data class ApeTagInfo(
     /** Whether an APE tag was detected in the file when the session was opened. */
     val presentInSource: Boolean,
     val footerVersion: Int?,

@@ -3,7 +3,7 @@ package io.github.jub0h.taglib.android.publication
 import java.util.Collections
 
 /** Describes whether the transaction's Working Copy save completed and reopened. */
-enum class TagWriteSaveStatus {
+public enum class TagWriteSaveStatus {
     /** An operation failed before the transaction reached its save pass. */
     NOT_ATTEMPTED,
     /** The saved Working Copy was reopened with a fresh parser and validated. */
@@ -15,7 +15,7 @@ enum class TagWriteSaveStatus {
 }
 
 /** Describes the outcome of one operation recorded in a write transaction. */
-enum class TagWriteOperationStatus {
+public enum class TagWriteOperationStatus {
     /** The operation completed and TagLib accepted all supplied values. */
     APPLIED,
     /** The operation completed, but TagLib rejected some or all supplied values. */
@@ -29,11 +29,11 @@ enum class TagWriteOperationStatus {
 }
 
 /** Immutable outcome for one ordered transaction operation. */
-class TagWriteOperationResult internal constructor(
-    val index: Int,
-    val operation: String,
-    val status: TagWriteOperationStatus,
-    val detail: String?
+public class TagWriteOperationResult internal constructor(
+    public val index: Int,
+    public val operation: String,
+    public val status: TagWriteOperationStatus,
+    public val detail: String?
 )
 
 /**
@@ -43,15 +43,15 @@ class TagWriteOperationResult internal constructor(
  * unchanged-copy verification path. Publication remains a separate
  * TagSession operation.
  */
-class TagWriteTransactionResult internal constructor(
+public class TagWriteTransactionResult internal constructor(
     operations: List<TagWriteOperationResult>,
-    val saved: Boolean,
-    val saveFailure: String?,
-    val sessionInvalidated: Boolean,
-    val workingCopyReopenedAndValidated: Boolean = false
+    public val saved: Boolean,
+    public val saveFailure: String?,
+    public val sessionInvalidated: Boolean,
+    public val workingCopyReopenedAndValidated: Boolean = false
 ) {
     /** Describes the final save/reopen stage without conflating it with publication. */
-    val saveStatus: TagWriteSaveStatus
+    public val saveStatus: TagWriteSaveStatus
         get() = when {
             saveFailure != null -> TagWriteSaveStatus.FAILED
             saved && workingCopyReopenedAndValidated -> TagWriteSaveStatus.SAVED_AND_REOPENED
@@ -60,27 +60,27 @@ class TagWriteTransactionResult internal constructor(
         }
 
     /** True when the native session can still be used after this transaction result. */
-    val isSessionUsable: Boolean
+    public val isSessionUsable: Boolean
         get() = !sessionInvalidated
 
-    val operations: List<TagWriteOperationResult> =
+    public val operations: List<TagWriteOperationResult> =
         Collections.unmodifiableList(ArrayList(operations))
 
-    val isComplete: Boolean
+    public val isComplete: Boolean
         get() = saved && operations.all { it.status == TagWriteOperationStatus.APPLIED }
 
-    val appliedCount: Int
+    public val appliedCount: Int
         get() = operations.count { it.status == TagWriteOperationStatus.APPLIED }
 
-    val partiallyAppliedCount: Int
+    public val partiallyAppliedCount: Int
         get() = operations.count { it.status == TagWriteOperationStatus.PARTIALLY_APPLIED }
 
-    val notAppliedCount: Int
+    public val notAppliedCount: Int
         get() = operations.count { it.status == TagWriteOperationStatus.NOT_APPLIED }
 
-    val failedCount: Int
+    public val failedCount: Int
         get() = operations.count { it.status == TagWriteOperationStatus.FAILED_UNTRUSTED }
 
-    val notAttemptedCount: Int
+    public val notAttemptedCount: Int
         get() = operations.count { it.status == TagWriteOperationStatus.NOT_ATTEMPTED }
 }

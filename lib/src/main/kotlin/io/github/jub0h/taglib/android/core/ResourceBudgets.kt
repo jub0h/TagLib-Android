@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.core
 
 /** Immutable limits for nested and repeated container elements. */
-data class ContainerLimits @JvmOverloads constructor(
+public data class ContainerLimits @JvmOverloads constructor(
     val maxContainerDepth: Int = 32,
     val maxContainerItemsPerLevel: Int = 4096,
     val maxTotalContainerItems: Int = 16384
@@ -18,7 +18,7 @@ data class ContainerLimits @JvmOverloads constructor(
         }
     }
 
-    companion object {
+    public companion object {
         private const val MAX_DEPTH = 256
         private const val MAX_ITEMS_PER_LEVEL = 65_536
         private const val MAX_TOTAL_ITEMS = 1_000_000
@@ -26,7 +26,7 @@ data class ContainerLimits @JvmOverloads constructor(
 }
 
 /** Immutable limits for compressed metadata expansion. */
-data class CompressionLimits @JvmOverloads constructor(
+public data class CompressionLimits @JvmOverloads constructor(
     val maxCompressedInputBytesPerFrame: Long = 64L * 1024L * 1024L,
     val maxExpandedBytesPerFrame: Long = 64L * 1024L * 1024L,
     val maxCompressionRatio: Int = 64,
@@ -55,7 +55,7 @@ data class CompressionLimits @JvmOverloads constructor(
         }
     }
 
-    companion object {
+    public companion object {
         private const val MAX_FRAME_BYTES = 256L * 1024L * 1024L
         private const val MAX_RATIO = 1024
         private const val MAX_TOTAL_BYTES = 1024L * 1024L * 1024L
@@ -64,7 +64,7 @@ data class CompressionLimits @JvmOverloads constructor(
 }
 
 /** Cumulative source traversal ceilings for the whole session lifetime. */
-data class ScanLimits @JvmOverloads constructor(
+public data class ScanLimits @JvmOverloads constructor(
     val maxScanBytes: Long = 1024L * 1024L * 1024L,
     val maxScanReadOperations: Long = 1_000_000L,
     val maxScanSeekOperations: Long = 1_000_000L
@@ -81,7 +81,7 @@ data class ScanLimits @JvmOverloads constructor(
         }
     }
 
-    companion object {
+    public companion object {
         private const val MAX_SCAN_BYTES = 8L * 1024L * 1024L * 1024L
         private const val MAX_OPERATIONS = 16_000_000L
     }

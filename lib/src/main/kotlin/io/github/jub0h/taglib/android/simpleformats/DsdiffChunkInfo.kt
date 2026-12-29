@@ -12,7 +12,7 @@ package io.github.jub0h.taglib.android.simpleformats
  * [isContainer] is true for PROP, DIIN, and DST root chunks whose immediate
  * child chunks are included in the snapshot.
  */
-data class DsdiffChunkInfo(
+public data class DsdiffChunkInfo(
     val index: Int,
     val parentIndex: Int?,
     val id: String,

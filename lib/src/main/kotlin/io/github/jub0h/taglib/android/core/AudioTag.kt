@@ -13,7 +13,7 @@ import io.github.jub0h.taglib.android.publication.TagWriteResult
  * collection obtained from this interface must never modify the active
  * audio session.
  */
-interface AudioTag {
+public interface AudioTag {
 
     /**
      * Returns the common textual properties currently exposed by the parser.
@@ -27,7 +27,7 @@ interface AudioTag {
      * @throws TagLibException If the metadata cannot be read.
      */
     @Throws(TagLibException::class)
-    fun properties(): Map<String, List<String>>
+    public fun properties(): Map<String, List<String>>
 
     /**
      * Returns identifiers for metadata that TagLib could not represent as
@@ -41,7 +41,7 @@ interface AudioTag {
      * @throws TagLibException If the metadata cannot be read.
      */
     @get:Throws(TagLibException::class)
-    val unsupportedData: List<String>
+    public val unsupportedData: List<String>
 
     /**
      * Replaces the common textual properties represented by the supplied map.
@@ -67,7 +67,7 @@ interface AudioTag {
      * @throws TagLibException If the metadata cannot be modified.
      */
     @Throws(TagLibException::class)
-    fun setProperties(
+    public fun setProperties(
         properties: Map<String, List<String>>
     ): TagWriteResult
 
@@ -86,7 +86,7 @@ interface AudioTag {
      * @throws TagLibException If the metadata cannot be modified.
      */
     @Throws(TagLibException::class)
-    fun removeUnsupportedProperties(keys: Set<String>)
+    public fun removeUnsupportedProperties(keys: Set<String>): Unit
 
     /**
      * Gets or replaces the title convenience property.
@@ -95,7 +95,7 @@ interface AudioTag {
      */
     @get:Throws(TagLibException::class)
     @set:Throws(TagLibException::class)
-    var title: String?
+    public var title: String?
 
     /**
      * Gets or replaces the artist convenience property.
@@ -104,7 +104,7 @@ interface AudioTag {
      */
     @get:Throws(TagLibException::class)
     @set:Throws(TagLibException::class)
-    var artist: String?
+    public var artist: String?
 
     /**
      * Gets or replaces the album convenience property.
@@ -113,7 +113,7 @@ interface AudioTag {
      */
     @get:Throws(TagLibException::class)
     @set:Throws(TagLibException::class)
-    var album: String?
+    public var album: String?
 
     /**
      * Gets or replaces the comment convenience property.
@@ -127,7 +127,7 @@ interface AudioTag {
      */
     @get:Throws(TagLibException::class)
     @set:Throws(TagLibException::class)
-    var comment: String?
+    public var comment: String?
 
     /**
      * Gets or replaces the genre convenience property.
@@ -136,7 +136,7 @@ interface AudioTag {
      */
     @get:Throws(TagLibException::class)
     @set:Throws(TagLibException::class)
-    var genre: String?
+    public var genre: String?
 
     /**
      * Gets or replaces the year convenience property.
@@ -147,7 +147,7 @@ interface AudioTag {
      */
     @get:Throws(TagLibException::class)
     @set:Throws(TagLibException::class)
-    var year: Int?
+    public var year: Int?
 
     /**
      * Gets or replaces the track-number convenience property.
@@ -158,5 +158,5 @@ interface AudioTag {
      */
     @get:Throws(TagLibException::class)
     @set:Throws(TagLibException::class)
-    var track: Int?
+    public var track: Int?
 }

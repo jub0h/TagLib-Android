@@ -3,15 +3,15 @@ package io.github.jub0h.taglib.android.simpleformats
 import java.util.Collections
 
 /** Immutable, detached flattened view of DSDIFF root and immediate child chunks. */
-class DsdiffChunkSnapshot internal constructor(
+public class DsdiffChunkSnapshot internal constructor(
     chunks: List<DsdiffChunkInfo>,
-    val totalChunkCount: Int
+    public val totalChunkCount: Int
 ) {
     /** Root chunks followed by each supported container's children in file order. */
-    val chunks: List<DsdiffChunkInfo> = Collections.unmodifiableList(chunks.toList())
+    public val chunks: List<DsdiffChunkInfo> = Collections.unmodifiableList(chunks.toList())
 
     /** Root-level chunks in their original file order. */
-    val rootChunks: List<DsdiffChunkInfo> = Collections.unmodifiableList(
+    public val rootChunks: List<DsdiffChunkInfo> = Collections.unmodifiableList(
         this.chunks.filter { it.parentIndex == null }
     )
 

@@ -8,18 +8,18 @@ import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
  * The returned byte arrays contain only the block payload, not the FLAC
  * metadata block header.
  */
-object FlacMetadataBlockCodec {
+public object FlacMetadataBlockCodec {
 
     /** Parses a PICTURE payload with TagLib. */
     @JvmStatic
-    fun decodePicture(payload: ByteArray): FlacMetadataBlock.Picture {
+    public fun decodePicture(payload: ByteArray): FlacMetadataBlock.Picture {
         validatePayloadSize(payload.size)
         return NativeSessionAdapter.decodeFlacPicture(payload.copyOf())
     }
 
     /** Creates and serializes a PICTURE payload with TagLib. */
     @JvmStatic
-    fun createPicture(
+    public fun createPicture(
         pictureType: Int,
         mimeType: String,
         description: String = "",
@@ -44,7 +44,7 @@ object FlacMetadataBlockCodec {
 
     /** Creates an opaque block using a reserved/unknown FLAC block type. */
     @JvmStatic
-    fun createUnknown(typeCode: Int, payload: ByteArray): FlacMetadataBlock.Unknown {
+    public fun createUnknown(typeCode: Int, payload: ByteArray): FlacMetadataBlock.Unknown {
         require(typeCode in FlacMetadataBlock.FIRST_UNKNOWN_BLOCK_TYPE..
             FlacMetadataBlock.LAST_UNKNOWN_BLOCK_TYPE) {
             "Unknown FLAC metadata block type must be in 7..126."
@@ -56,7 +56,7 @@ object FlacMetadataBlockCodec {
 
     /** Renders the payload represented by [block]. */
     @JvmStatic
-    fun render(block: FlacMetadataBlock): ByteArray = when (block) {
+    public fun render(block: FlacMetadataBlock): ByteArray = when (block) {
         is FlacMetadataBlock.Picture -> NativeSessionAdapter.renderFlacPicture(
             block.pictureType, block.mimeType, block.description, block.width,
             block.height, block.colorDepth, block.numberOfColors, block.data

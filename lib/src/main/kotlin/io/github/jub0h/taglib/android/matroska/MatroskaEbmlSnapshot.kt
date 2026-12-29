@@ -1,42 +1,42 @@
 package io.github.jub0h.taglib.android.matroska
 
 /** The structural kind of an EBML element payload. */
-enum class MatroskaEbmlElementKind {
+public enum class MatroskaEbmlElementKind {
     MASTER, UNSIGNED_INTEGER, FLOAT, STRING, BINARY, DEFERRED_BINARY, VOID, OPAQUE
 }
 
 /** A detached, typed view of an EBML element payload. */
-sealed interface MatroskaEbmlPayload {
+public sealed interface MatroskaEbmlPayload {
     /** A master element whose children are represented by later snapshot entries. */
-    data class Master(val childrenDecoded: Boolean) : MatroskaEbmlPayload
+    public data class Master(val childrenDecoded: Boolean) : MatroskaEbmlPayload
 
     /** An unsigned EBML integer. [rawBits] preserves the complete 64-bit value. */
-    data class UnsignedInteger(val rawBits: Long) : MatroskaEbmlPayload {
-        val value: ULong get() = rawBits.toULong()
+    public data class UnsignedInteger(val rawBits: Long) : MatroskaEbmlPayload {
+        public val value: ULong get() = rawBits.toULong()
     }
 
     /** A decoded EBML floating-point value. */
-    data class FloatingPoint(val value: Double?) : MatroskaEbmlPayload
+    public data class FloatingPoint(val value: Double?) : MatroskaEbmlPayload
 
     /** A decoded UTF-8 text value. */
-    data class Text(val value: String?) : MatroskaEbmlPayload
+    public data class Text(val value: String?) : MatroskaEbmlPayload
 
     /** A binary payload that can be read separately when [readable] is true. */
-    data class Binary(
+    public data class Binary(
         val sizeBytes: Long,
         val deferred: Boolean,
         val readable: Boolean
     ) : MatroskaEbmlPayload
 
     /** A padding element; its bytes are never exposed. */
-    data class Void(val sizeBytes: Long) : MatroskaEbmlPayload
+    public data class Void(val sizeBytes: Long) : MatroskaEbmlPayload
 
     /** An element whose semantic type is not represented by the pinned TagLib model. */
-    data class Opaque(val elementId: Int, val sizeBytes: Long) : MatroskaEbmlPayload
+    public data class Opaque(val elementId: Int, val sizeBytes: Long) : MatroskaEbmlPayload
 }
 
 /** Detached structural description of one EBML element; no native object or payload is retained. */
-data class MatroskaEbmlElement internal constructor(
+public data class MatroskaEbmlElement internal constructor(
     val elementId: Int,
     val offset: Long,
     val headerSize: Long,
@@ -72,7 +72,7 @@ data class MatroskaEbmlElement internal constructor(
 }
 
 /** A bounded EBML tree snapshot. [isComplete] indicates whether the full Segment was scanned. */
-data class MatroskaEbmlSnapshot internal constructor(
+public data class MatroskaEbmlSnapshot internal constructor(
     val elements: List<MatroskaEbmlElement>,
     val isComplete: Boolean
 )

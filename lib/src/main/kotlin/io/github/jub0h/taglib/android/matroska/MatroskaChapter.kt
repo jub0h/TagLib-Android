@@ -11,14 +11,14 @@ import java.util.Collections
  * This model does not represent nested ChapterAtom elements or chapter
  * references that are not exposed by TagLib's public Matroska API.
  */
-class MatroskaChapter @JvmOverloads constructor(
-    val timeStartNanoseconds: Long,
-    val timeEndNanoseconds: Long? = null,
-    val uid: Long = 0L,
-    val isHidden: Boolean = false,
+public class MatroskaChapter @JvmOverloads constructor(
+    public val timeStartNanoseconds: Long,
+    public val timeEndNanoseconds: Long? = null,
+    public val uid: Long = 0L,
+    public val isHidden: Boolean = false,
     displays: List<MatroskaChapterDisplay> = emptyList()
 ) {
     /** Immutable localized display strings in their original order. */
-    val displays: List<MatroskaChapterDisplay> =
+    public val displays: List<MatroskaChapterDisplay> =
         Collections.unmodifiableList(displays.toList())
 }

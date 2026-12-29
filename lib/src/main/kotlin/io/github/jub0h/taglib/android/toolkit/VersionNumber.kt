@@ -7,7 +7,7 @@ package io.github.jub0h.taglib.android.toolkit
  * encoding. Components outside the native 0..255 range are rejected instead of
  * being silently truncated.
  */
-data class VersionNumber(
+public data class VersionNumber(
     val major: Int,
     val minor: Int,
     val patch: Int = 0
@@ -20,7 +20,7 @@ data class VersionNumber(
     }
 
     /** Returns the packed, non-negative 24-bit TagLib representation. */
-    val combinedVersion: Int
+    public val combinedVersion: Int
         get() = (major shl 16) or (minor shl 8) or patch
 
     override fun compareTo(other: VersionNumber): Int =
@@ -31,7 +31,7 @@ data class VersionNumber(
     internal companion object {
         private val COMPONENT_RANGE = 0..0xFF
 
-        fun fromCombinedVersion(value: Int): VersionNumber {
+        public fun fromCombinedVersion(value: Int): VersionNumber {
             require(value in 0..MAX_COMBINED_VERSION) {
                 "The combined version must be a non-negative 24-bit value."
             }

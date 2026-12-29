@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.matroska
 
 /** Detached metadata for one Matroska AttachedFile. Payload bytes are not included. */
-data class MatroskaAttachment(
+public data class MatroskaAttachment(
     val index: Int,
     val fileName: String,
     val mediaType: String,
@@ -11,6 +11,6 @@ data class MatroskaAttachment(
     val sizeBytes: Long
 ) {
     /** True when the attachment declares an image media type. */
-    val isImage: Boolean
+    public val isImage: Boolean
         get() = mediaType.startsWith("image/", ignoreCase = true)
 }

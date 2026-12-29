@@ -24,12 +24,12 @@ import java.util.LinkedHashMap
  * returns successfully. The resulting transaction can combine common and
  * format-specific mutations; each operation is normalized to one status.
  */
-class TagWriteTransaction internal constructor() {
+public class TagWriteTransaction internal constructor() {
 
     internal val operations = ArrayList<TagWriteTransactionOperation>()
 
     /** Replaces the complete common textual property map. */
-    fun setProperties(properties: Map<String, List<String>>) {
+    public fun setProperties(properties: Map<String, List<String>>): Unit {
         val snapshot = copyProperties(properties)
         add(
             "setProperties",
@@ -38,7 +38,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Updates only the supplied common textual properties. */
-    fun updateProperties(properties: Map<String, List<String>>) {
+    public fun updateProperties(properties: Map<String, List<String>>): Unit {
         val snapshot = copyProperties(properties)
         add(
             "updateProperties",
@@ -47,7 +47,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Appends values for the supplied common textual properties. */
-    fun mergeProperties(properties: Map<String, List<String>>) {
+    public fun mergeProperties(properties: Map<String, List<String>>): Unit {
         val snapshot = copyProperties(properties)
         add(
             "mergeProperties",
@@ -56,7 +56,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes selected common textual property keys. */
-    fun removeProperties(keys: Set<String>) {
+    public fun removeProperties(keys: Set<String>): Unit {
         val snapshot = keys.toSet()
         add(
             "removeProperties",
@@ -65,7 +65,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes selected unsupported common metadata identifiers. */
-    fun removeUnsupportedProperties(keys: Set<String>) {
+    public fun removeUnsupportedProperties(keys: Set<String>): Unit {
         val snapshot = keys.toSet()
         add(
             "removeUnsupportedProperties",
@@ -77,7 +77,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Replaces all textual properties in one concrete tag family. */
-    fun setTagProperties(type: AudioTagType, properties: Map<String, List<String>>) {
+    public fun setTagProperties(type: AudioTagType, properties: Map<String, List<String>>): Unit {
         val snapshot = copyProperties(properties)
         add(
             "setTagProperties($type)",
@@ -86,7 +86,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Updates textual properties in one concrete tag family. */
-    fun updateTagProperties(type: AudioTagType, properties: Map<String, List<String>>) {
+    public fun updateTagProperties(type: AudioTagType, properties: Map<String, List<String>>): Unit {
         val snapshot = copyProperties(properties)
         add(
             "updateTagProperties($type)",
@@ -95,7 +95,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Appends textual properties in one concrete tag family. */
-    fun mergeTagProperties(type: AudioTagType, properties: Map<String, List<String>>) {
+    public fun mergeTagProperties(type: AudioTagType, properties: Map<String, List<String>>): Unit {
         val snapshot = copyProperties(properties)
         add(
             "mergeTagProperties($type)",
@@ -104,7 +104,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes textual properties from one concrete tag family. */
-    fun removeTagProperties(type: AudioTagType, keys: Set<String>) {
+    public fun removeTagProperties(type: AudioTagType, keys: Set<String>): Unit {
         val snapshot = keys.toSet()
         add(
             "removeTagProperties($type)",
@@ -113,7 +113,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Creates or replaces one MP4 chapter representation in the transaction's Working Copy. */
-    fun setMp4Chapters(system: Mp4ChapterSystem, chapters: List<Mp4Chapter>) {
+    public fun setMp4Chapters(system: Mp4ChapterSystem, chapters: List<Mp4Chapter>): Unit {
         val snapshot = chapters.toList()
         add(
             "setMp4Chapters($system)",
@@ -128,7 +128,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes one MP4 chapter representation in the transaction's Working Copy. */
-    fun removeMp4Chapters(system: Mp4ChapterSystem) = add("removeMp4Chapters($system)") {
+    public fun removeMp4Chapters(system: Mp4ChapterSystem): Unit = add("removeMp4Chapters($system)") {
         if (it.removeMp4Chapters(system)) TagWriteTransactionOutcome()
         else TagWriteTransactionOutcome(
             TagWriteOperationStatus.NOT_APPLIED,
@@ -137,7 +137,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Creates or replaces one APE item in the transaction's Working Copy. */
-    fun setApeItem(item: ApeItem) {
+    public fun setApeItem(item: ApeItem): Unit {
         add(
             "setApeItem(${item.key})",
             { NativeSessionAdapter.validateApeItemInput(item, it) }
@@ -148,7 +148,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes one non-read-only APE item in the transaction's Working Copy. */
-    fun removeApeItem(key: String) {
+    public fun removeApeItem(key: String): Unit {
         add(
             "removeApeItem($key)",
             { NativeSessionAdapter.validateApeKeyInput(key, it) }
@@ -159,7 +159,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Replaces every value for one ASF attribute name with a single value. */
-    fun setAsfAttribute(attribute: AsfAttribute) {
+    public fun setAsfAttribute(attribute: AsfAttribute): Unit {
         add(
             "setAsfAttribute(${attribute.name})",
             { NativeSessionAdapter.validateAsfAttributeInput(attribute, it) }
@@ -170,7 +170,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Replaces the complete multivalue collection for one ASF attribute name. */
-    fun setAsfAttributes(name: String, attributes: List<AsfAttribute>) {
+    public fun setAsfAttributes(name: String, attributes: List<AsfAttribute>): Unit {
         val snapshot = attributes.toList()
         add(
             "setAsfAttributes($name)",
@@ -182,7 +182,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Appends one value to the named ASF attribute collection. */
-    fun addAsfAttribute(attribute: AsfAttribute) {
+    public fun addAsfAttribute(attribute: AsfAttribute): Unit {
         add(
             "addAsfAttribute(${attribute.name})",
             { NativeSessionAdapter.validateAsfAttributeInput(attribute, it) }
@@ -193,7 +193,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes the complete ASF attribute collection for [name]. */
-    fun removeAsfAttribute(name: String) {
+    public fun removeAsfAttribute(name: String): Unit {
         add(
             "removeAsfAttribute($name)",
             { NativeSessionAdapter.validateAsfAttributeNameInput(name, it) }
@@ -204,7 +204,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Creates or replaces one RIFF INFO field in the transaction Working Copy. */
-    fun setWavInfoField(id: String, value: String) {
+    public fun setWavInfoField(id: String, value: String): Unit {
         add(
             "setWavInfoField($id)",
             { NativeSessionAdapter.validateWavInfoFieldInput(id, value, it) }
@@ -215,7 +215,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes one RIFF INFO field from the transaction Working Copy. */
-    fun removeWavInfoField(id: String) {
+    public fun removeWavInfoField(id: String): Unit {
         add(
             "removeWavInfoField($id)",
             { NativeSessionAdapter.validateWavInfoFieldIdInput(id, it) }
@@ -226,7 +226,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Replaces or removes the raw WAV BEXT payload in transaction order. */
-    fun setWavBextData(data: ByteArray?) {
+    public fun setWavBextData(data: ByteArray?): Unit {
         val snapshot = data?.copyOf()
         add(
             "setWavBextData",
@@ -238,7 +238,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Replaces or removes the complete WAV iXML text payload in transaction order. */
-    fun setWavIXMLData(data: String?) {
+    public fun setWavIXMLData(data: String?): Unit {
         add(
             "setWavIXMLData",
             { NativeSessionAdapter.validateWavIXMLDataInput(data, it) }
@@ -249,7 +249,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Replaces or removes the raw FLAC BEXT application-block payload. */
-    fun setFlacBextData(data: ByteArray?) {
+    public fun setFlacBextData(data: ByteArray?): Unit {
         val snapshot = data?.copyOf()
         add(
             "setFlacBextData",
@@ -261,7 +261,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Replaces or removes the FLAC iXML application-block text payload. */
-    fun setFlacIXMLData(data: String?) = add(
+    public fun setFlacIXMLData(data: String?): Unit = add(
         "setFlacIXMLData",
         { NativeSessionAdapter.validateFlacIXMLDataInput(data, it) }
     ) {
@@ -270,7 +270,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Adds one direct-child Matroska SimpleTag. */
-    fun addMatroskaSimpleTag(tag: MatroskaSimpleTag) {
+    public fun addMatroskaSimpleTag(tag: MatroskaSimpleTag): Unit {
         val snapshot = copyMatroskaSimpleTag(tag)
         add(
             "addMatroskaSimpleTag(${snapshot.name})",
@@ -283,7 +283,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Replaces one direct-child Matroska SimpleTag at its current snapshot index. */
-    fun replaceMatroskaSimpleTag(index: Int, tag: MatroskaSimpleTag) {
+    public fun replaceMatroskaSimpleTag(index: Int, tag: MatroskaSimpleTag): Unit {
         require(index >= 0) { "Matroska SimpleTag index must not be negative." }
         val snapshot = copyMatroskaSimpleTag(tag)
         add(
@@ -297,7 +297,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes one direct-child Matroska SimpleTag at its current snapshot index. */
-    fun removeMatroskaSimpleTag(index: Int) {
+    public fun removeMatroskaSimpleTag(index: Int): Unit {
         require(index >= 0) { "Matroska SimpleTag index must not be negative." }
         add("removeMatroskaSimpleTag($index)") {
             it.removeMatroskaSimpleTag(index).asOutcome(
@@ -307,14 +307,14 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes all direct-child Matroska SimpleTags. */
-    fun removeAllMatroskaSimpleTags() = add("removeAllMatroskaSimpleTags") {
+    public fun removeAllMatroskaSimpleTags(): Unit = add("removeAllMatroskaSimpleTags") {
         it.removeAllMatroskaSimpleTags().asOutcome(
             "The Matroska SimpleTags could not be removed."
         )
     }
 
     /** Replaces every supported Matroska chapter edition. */
-    fun setMatroskaChapterEditions(editions: List<MatroskaChapterEdition>) {
+    public fun setMatroskaChapterEditions(editions: List<MatroskaChapterEdition>): Unit {
         val snapshot = editions.toList()
         add(
             "setMatroskaChapterEditions",
@@ -327,7 +327,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Adds one Matroska attachment. */
-    fun addMatroskaAttachment(attachment: MatroskaAttachmentInput) {
+    public fun addMatroskaAttachment(attachment: MatroskaAttachmentInput): Unit {
         val snapshot = copyMatroskaAttachmentInput(attachment)
         add(
             "addMatroskaAttachment(${snapshot.fileName})",
@@ -340,7 +340,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Replaces one Matroska attachment at its current snapshot index. */
-    fun replaceMatroskaAttachment(index: Int, attachment: MatroskaAttachmentInput) {
+    public fun replaceMatroskaAttachment(index: Int, attachment: MatroskaAttachmentInput): Unit {
         require(index >= 0) { "Matroska attachment index must not be negative." }
         val snapshot = copyMatroskaAttachmentInput(attachment)
         add(
@@ -354,7 +354,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes one Matroska attachment at its current snapshot index. */
-    fun removeMatroskaAttachment(index: Int) {
+    public fun removeMatroskaAttachment(index: Int): Unit {
         require(index >= 0) { "Matroska attachment index must not be negative." }
         add("removeMatroskaAttachment($index)") {
             it.removeMatroskaAttachment(index).asOutcome(
@@ -364,14 +364,14 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes all Matroska attachments. */
-    fun removeAllMatroskaAttachments() = add("removeAllMatroskaAttachments") {
+    public fun removeAllMatroskaAttachments(): Unit = add("removeAllMatroskaAttachments") {
         it.removeAllMatroskaAttachments().asOutcome(
             "The Matroska attachments could not be removed."
         )
     }
 
     /** Appends a complete raw ID3v2 frame representation. */
-    fun addId3v2Frame(frameData: ByteArray) {
+    public fun addId3v2Frame(frameData: ByteArray): Unit {
         val snapshot = frameData.copyOf()
         add(
             "addId3v2Frame",
@@ -383,7 +383,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Replaces an ID3v2 frame while retaining its position. */
-    fun replaceId3v2Frame(index: Int, frameData: ByteArray) {
+    public fun replaceId3v2Frame(index: Int, frameData: ByteArray): Unit {
         require(index >= 0) { "ID3v2 frame index must not be negative." }
         val snapshot = frameData.copyOf()
         add(
@@ -396,7 +396,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes one ID3v2 frame at its current snapshot index. */
-    fun removeId3v2Frame(index: Int) {
+    public fun removeId3v2Frame(index: Int): Unit {
         require(index >= 0) { "ID3v2 frame index must not be negative." }
         add("removeId3v2Frame($index)") {
             it.removeId3v2Frame(index)
@@ -405,7 +405,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes every ID3v2 frame with the selected four-character identifier. */
-    fun removeId3v2Frames(frameId: String) {
+    public fun removeId3v2Frames(frameId: String): Unit {
         add(
             "removeId3v2Frames($frameId)",
             { NativeSessionAdapter.validateId3v2FrameIdInput(frameId) }
@@ -416,13 +416,13 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Appends a typed ID3v2 frame after validating the current tag version and budgets. */
-    fun addId3v2TypedFrame(frame: Id3v2TypedFrame) = add("addId3v2TypedFrame(${frame.frameId})") {
+    public fun addId3v2TypedFrame(frame: Id3v2TypedFrame): Unit = add("addId3v2TypedFrame(${frame.frameId})") {
         it.addId3v2TypedFrame(frame)
         TagWriteTransactionOutcome()
     }
 
     /** Replaces a typed ID3v2 frame at its current snapshot index. */
-    fun replaceId3v2TypedFrame(index: Int, frame: Id3v2TypedFrame) {
+    public fun replaceId3v2TypedFrame(index: Int, frame: Id3v2TypedFrame): Unit {
         require(index >= 0) { "ID3v2 frame index must not be negative." }
         add("replaceId3v2TypedFrame($index, ${frame.frameId})") {
             it.replaceId3v2TypedFrame(index, frame)
@@ -431,7 +431,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Creates or replaces one MP4 item in the transaction's Working Copy. */
-    fun setMp4Item(item: Mp4Item) {
+    public fun setMp4Item(item: Mp4Item): Unit {
         add(
             "setMp4Item(${item.key})",
             { NativeSessionAdapter.validateMp4ItemInput(item, it) }
@@ -442,7 +442,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes one MP4 item from the transaction's Working Copy. */
-    fun removeMp4Item(key: String) {
+    public fun removeMp4Item(key: String): Unit {
         add(
             "removeMp4Item($key)",
             { NativeSessionAdapter.validateMp4KeyInput(key, it) }
@@ -453,7 +453,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Replaces the complete MP4 `covr` collection; an empty list removes it. */
-    fun setMp4CoverArt(coverArts: List<Mp4CoverArt>) {
+    public fun setMp4CoverArt(coverArts: List<Mp4CoverArt>): Unit {
         val snapshot = copyMp4CoverArt(coverArts)
         add(
             "setMp4CoverArt",
@@ -464,7 +464,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Appends one MP4 cover-art image. */
-    fun addMp4CoverArt(coverArt: Mp4CoverArt) {
+    public fun addMp4CoverArt(coverArt: Mp4CoverArt): Unit {
         val snapshot = coverArt
         add(
             "addMp4CoverArt",
@@ -475,7 +475,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Replaces one MP4 cover-art image at its current index. */
-    fun replaceMp4CoverArt(index: Int, coverArt: Mp4CoverArt) {
+    public fun replaceMp4CoverArt(index: Int, coverArt: Mp4CoverArt): Unit {
         require(index >= 0) { "MP4 cover-art index must not be negative." }
         val snapshot = coverArt
         add(
@@ -487,7 +487,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes one MP4 cover-art image at its current index. */
-    fun removeMp4CoverArt(index: Int) {
+    public fun removeMp4CoverArt(index: Int): Unit {
         require(index >= 0) { "MP4 cover-art index must not be negative." }
         add("removeMp4CoverArt($index)") {
             if (it.removeMp4CoverArt(index)) TagWriteTransactionOutcome() else notAppliedMp4CoverArt()
@@ -495,12 +495,12 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Explicitly removes the complete MP4 `covr` item, including opaque data. */
-    fun removeAllMp4CoverArt() = add("removeAllMp4CoverArt") {
+    public fun removeAllMp4CoverArt(): Unit = add("removeAllMp4CoverArt") {
         if (it.removeAllMp4CoverArt()) TagWriteTransactionOutcome() else notAppliedMp4CoverArt()
     }
 
     /** Replaces the raw ID3v1 genre byte without canonical-name conversion. */
-    fun setId3v1GenreNumber(genreNumber: Int) {
+    public fun setId3v1GenreNumber(genreNumber: Int): Unit {
         require(genreNumber in 0..255) {
             "ID3v1 genre number must be between 0 and 255."
         }
@@ -511,7 +511,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes unsupported metadata identifiers from one concrete tag family. */
-    fun removeTagUnsupportedProperties(type: AudioTagType, keys: Set<String>) {
+    public fun removeTagUnsupportedProperties(type: AudioTagType, keys: Set<String>): Unit {
         val snapshot = keys.toSet()
         add(
             "removeTagUnsupportedProperties($type)",
@@ -523,7 +523,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Replaces common complex-property records. */
-    fun setComplexProperties(key: String, values: List<Map<String, ComplexValue>>) {
+    public fun setComplexProperties(key: String, values: List<Map<String, ComplexValue>>): Unit {
         val snapshot = copyComplexProperties(values)
         add(
             "setComplexProperties($key)",
@@ -541,11 +541,11 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Replaces complex-property records in one concrete tag family. */
-    fun setTagComplexProperties(
+    public fun setTagComplexProperties(
         type: AudioTagType,
         key: String,
         values: List<Map<String, ComplexValue>>
-    ) {
+    ): Unit {
         val snapshot = copyComplexProperties(values)
         add(
             "setTagComplexProperties($type, $key)",
@@ -563,13 +563,13 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Adds an embedded picture and preserves pictures already present. */
-    fun addArtwork(input: ArtworkInput) = add(
+    public fun addArtwork(input: ArtworkInput): Unit = add(
         "addArtwork",
         { NativeSessionAdapter.validateArtworkInput(input, it) }
     ) { if (it.addArtwork(input)) TagWriteTransactionOutcome() else notAppliedArtwork() }
 
     /** Replaces the picture at its current snapshot index. */
-    fun replaceArtwork(index: Int, input: ArtworkInput) {
+    public fun replaceArtwork(index: Int, input: ArtworkInput): Unit {
         require(index >= 0) { "Artwork index must not be negative." }
         add(
             "replaceArtwork($index)",
@@ -578,7 +578,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes the picture at its current snapshot index. */
-    fun removeArtwork(index: Int) {
+    public fun removeArtwork(index: Int): Unit {
         require(index >= 0) { "Artwork index must not be negative." }
         add("removeArtwork($index)") {
             if (it.removeArtwork(index)) TagWriteTransactionOutcome() else notAppliedArtwork()
@@ -586,7 +586,7 @@ class TagWriteTransaction internal constructor() {
     }
 
     /** Removes all embedded pictures. */
-    fun removeAllArtwork() = add("removeAllArtwork") {
+    public fun removeAllArtwork(): Unit = add("removeAllArtwork") {
         if (it.removeAllArtwork()) TagWriteTransactionOutcome() else notAppliedArtwork()
     }
 
@@ -596,13 +596,13 @@ class TagWriteTransaction internal constructor() {
     )
 
     /** Creates an in-memory tag object for the selected family. */
-    fun createTag(type: AudioTagType) = add("createTag($type)") {
+    public fun createTag(type: AudioTagType): Unit = add("createTag($type)") {
         it.createTag(type)
         TagWriteTransactionOutcome()
     }
 
     /** Removes the selected tag family when the format supports selective strip. */
-    fun stripTag(type: AudioTagType) = add("stripTag($type)") {
+    public fun stripTag(type: AudioTagType): Unit = add("stripTag($type)") {
         it.stripTag(type)
         TagWriteTransactionOutcome()
     }

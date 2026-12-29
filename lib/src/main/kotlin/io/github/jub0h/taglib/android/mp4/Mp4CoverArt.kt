@@ -10,22 +10,22 @@ package io.github.jub0h.taglib.android.mp4
  * against the declared format. Existing empty payloads remain readable, but
  * empty payloads are rejected when this model is used for a write.
  */
-class Mp4CoverArt(
-    val format: Mp4CoverArtFormat,
+public class Mp4CoverArt(
+    public val format: Mp4CoverArtFormat,
     data: ByteArray
 ) {
     private val storedData: ByteArray
 
     /** Returns a defensive copy of the original image bytes. */
-    val data: ByteArray
+    public val data: ByteArray
         get() = storedData.clone()
 
     /** Returns the image size without exposing its backing array. */
-    val sizeBytes: Long
+    public val sizeBytes: Long
         get() = storedData.size.toLong()
 
     /** Returns the conventional MIME type for [format], or null when unknown. */
-    val mimeType: String?
+    public val mimeType: String?
         get() = when (format) {
             Mp4CoverArtFormat.JPEG -> "image/jpeg"
             Mp4CoverArtFormat.PNG -> "image/png"

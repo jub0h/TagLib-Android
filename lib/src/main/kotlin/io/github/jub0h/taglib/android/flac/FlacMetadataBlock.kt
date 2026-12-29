@@ -6,19 +6,19 @@ package io.github.jub0h.taglib.android.flac
  *
  * [payloadLength] excludes the four-byte FLAC metadata block header.
  */
-sealed interface FlacMetadataBlock {
-    val typeCode: Int
-    val payloadLength: Long
+public sealed interface FlacMetadataBlock {
+    public val typeCode: Int
+    public val payloadLength: Long
 
     /** A parsed FLAC PICTURE block. */
-    class Picture internal constructor(
-        val pictureType: Int,
-        val mimeType: String,
-        val description: String,
-        val width: Int,
-        val height: Int,
-        val colorDepth: Int,
-        val numberOfColors: Int,
+    public class Picture internal constructor(
+        public val pictureType: Int,
+        public val mimeType: String,
+        public val description: String,
+        public val width: Int,
+        public val height: Int,
+        public val colorDepth: Int,
+        public val numberOfColors: Int,
         data: ByteArray,
         override val payloadLength: Long
     ) : FlacMetadataBlock {
@@ -27,7 +27,7 @@ sealed interface FlacMetadataBlock {
         override val typeCode: Int = FlacMetadataBlock.PICTURE_BLOCK_TYPE
 
         /** Returns a detached copy of the image bytes. */
-        val data: ByteArray
+        public val data: ByteArray
             get() = imageData.copyOf()
 
         init {
@@ -49,7 +49,7 @@ sealed interface FlacMetadataBlock {
      * An opaque block payload created by the caller. TagLib cannot enumerate
      * existing unknown blocks from a FLAC file through its public File API.
      */
-    class Unknown internal constructor(
+    public class Unknown internal constructor(
         override val typeCode: Int,
         payload: ByteArray
     ) : FlacMetadataBlock {
@@ -58,7 +58,7 @@ sealed interface FlacMetadataBlock {
         override val payloadLength: Long = blockPayload.size.toLong()
 
         /** Returns a detached copy of the opaque block payload. */
-        val data: ByteArray
+        public val data: ByteArray
             get() = blockPayload.copyOf()
 
         init {
@@ -74,10 +74,10 @@ sealed interface FlacMetadataBlock {
             "Unknown(typeCode=$typeCode, payloadLength=$payloadLength)"
     }
 
-    companion object {
-        const val PICTURE_BLOCK_TYPE: Int = 6
-        const val FIRST_UNKNOWN_BLOCK_TYPE: Int = 7
-        const val LAST_UNKNOWN_BLOCK_TYPE: Int = 126
-        const val MAX_METADATA_BLOCK_PAYLOAD_BYTES: Long = 0x00FF_FFFFL
+    public companion object {
+        public const val PICTURE_BLOCK_TYPE: Int = 6
+        public const val FIRST_UNKNOWN_BLOCK_TYPE: Int = 7
+        public const val LAST_UNKNOWN_BLOCK_TYPE: Int = 126
+        public const val MAX_METADATA_BLOCK_PAYLOAD_BYTES: Long = 0x00FF_FFFFL
     }
 }

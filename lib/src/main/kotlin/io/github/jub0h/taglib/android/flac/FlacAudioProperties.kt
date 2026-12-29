@@ -9,15 +9,15 @@ package io.github.jub0h.taglib.android.flac
  * signature. An all-zero signature is preserved as reported by TagLib and
  * means that no checksum value was recorded in the stream.
  */
-class FlacAudioProperties internal constructor(
-    val bitsPerSample: Int,
-    val sampleFrames: Long,
+public class FlacAudioProperties internal constructor(
+    public val bitsPerSample: Int,
+    public val sampleFrames: Long,
     signature: ByteArray
 ) {
     private val signatureBytes = signature.copyOf()
 
     /** Returns a detached copy of the STREAMINFO MD5 signature (16 bytes, or empty if unavailable). */
-    val signature: ByteArray
+    public val signature: ByteArray
         get() = signatureBytes.copyOf()
 
     init {

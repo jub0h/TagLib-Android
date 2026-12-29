@@ -20,27 +20,27 @@ package io.github.jub0h.taglib.android.artwork
  * @property colorDepth Optional positive image color depth.
  * @property numberOfColors Optional positive number of colors.
  */
-class ArtworkInput @JvmOverloads constructor(
+public class ArtworkInput @JvmOverloads constructor(
     data: ByteArray,
-    val mimeType: String,
-    val description: String? = null,
-    val type: PictureType = PictureType.OTHER,
-    val nativeType: String? = null,
-    val width: Int? = null,
-    val height: Int? = null,
-    val colorDepth: Int? = null,
-    val numberOfColors: Int? = null
+    public val mimeType: String,
+    public val description: String? = null,
+    public val type: PictureType = PictureType.OTHER,
+    public val nativeType: String? = null,
+    public val width: Int? = null,
+    public val height: Int? = null,
+    public val colorDepth: Int? = null,
+    public val numberOfColors: Int? = null
 ) {
     private val content: ByteArray
 
     /** Returns a defensive copy of the supplied image bytes. */
-    val data: ByteArray
+    public val data: ByteArray
         get() = content.copyOf()
 
     internal fun copyDataForComplexProperty(): ByteArray = content.copyOf()
 
     /** Returns the number of supplied image bytes. */
-    val sizeBytes: Long
+    public val sizeBytes: Long
         get() = content.size.toLong()
 
     init {

@@ -4,7 +4,7 @@ import io.github.jub0h.taglib.android.core.AudioFormat
 import java.util.Collections
 
 /** The kind of opaque or unsupported metadata described by a preservation report. */
-enum class MetadataPreservationKind {
+public enum class MetadataPreservationKind {
     UNSUPPORTED_TAG_PROPERTY,
     ID3V2_HEADER,
     ID3V2_FRAME,
@@ -20,7 +20,7 @@ enum class MetadataPreservationKind {
 }
 
 /** What the current TagLib writer and binding safety checks establish for one record. */
-enum class MetadataPreservationState {
+public enum class MetadataPreservationState {
     /** The TagLib writer retains this record when unrelated supported metadata is edited. */
     PRESERVED_BY_TAGLIB,
 
@@ -35,7 +35,7 @@ enum class MetadataPreservationState {
 }
 
 /** A detached description of one opaque or preservation-sensitive metadata record. */
-data class MetadataPreservationEntry(
+public data class MetadataPreservationEntry(
     val kind: MetadataPreservationKind,
     val identifier: String,
     /** Position in the corresponding format-specific snapshot, when available. */
@@ -63,7 +63,7 @@ data class MetadataPreservationEntry(
 }
 
 /** A format-level limitation that prevents complete unknown-metadata inspection. */
-data class MetadataPreservationLimitation(
+public data class MetadataPreservationLimitation(
     val kind: MetadataPreservationKind,
     val detail: String
 ) {
@@ -83,34 +83,34 @@ data class MetadataPreservationLimitation(
  * format areas that cannot be fully inventoried. The report does not modify metadata
  * or perform a save.
  */
-class MetadataPreservationReport internal constructor(
-    val format: AudioFormat,
+public class MetadataPreservationReport internal constructor(
+    public val format: AudioFormat,
     entries: List<MetadataPreservationEntry>,
     limitations: List<MetadataPreservationLimitation>
 ) {
     /** Opaque and preservation-sensitive records found by the available inspectors. */
-    val entries: List<MetadataPreservationEntry> =
+    public val entries: List<MetadataPreservationEntry> =
         Collections.unmodifiableList(ArrayList(entries))
 
     /** Reasons why the report cannot fully classify or expose some source data. */
-    val limitations: List<MetadataPreservationLimitation> =
+    public val limitations: List<MetadataPreservationLimitation> =
         Collections.unmodifiableList(ArrayList(limitations))
 
     /** True when a record or format-specific area lacks a complete preservation guarantee. */
-    val hasUnverifiedPreservation: Boolean
+    public val hasUnverifiedPreservation: Boolean
         get() = limitations.isNotEmpty() || entries.any {
             it.state == MetadataPreservationState.PRESERVATION_NOT_VERIFIED ||
                 it.state == MetadataPreservationState.NOT_ENUMERABLE
         }
 
     /** True when the binding will reject a save to avoid losing a source record. */
-    val hasSaveProtection: Boolean
+    public val hasSaveProtection: Boolean
         get() = entries.any {
             it.state == MetadataPreservationState.SAVE_REJECTED_TO_PREVENT_DATA_LOSS
         }
 
     /** True when at least one metadata family or payload region cannot be fully enumerated. */
-    val hasNonEnumerableData: Boolean
+    public val hasNonEnumerableData: Boolean
         get() = entries.any {
             it.state == MetadataPreservationState.NOT_ENUMERABLE ||
                 (it.kind == MetadataPreservationKind.MATROSKA_EBML_ELEMENT && !it.payloadReadable)

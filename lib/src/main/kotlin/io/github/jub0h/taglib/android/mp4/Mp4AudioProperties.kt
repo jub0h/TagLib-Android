@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.mp4
 
 /** Codec families exposed by TagLib 2.3.2 for MP4 audio sample descriptions. */
-enum class Mp4AudioCodec {
+public enum class Mp4AudioCodec {
     UNKNOWN,
     AAC,
     ALAC,
@@ -19,7 +19,7 @@ enum class Mp4AudioCodec {
  * unavailable value. [codecId] preserves the sample-description FourCC even
  * when [codec] is [Mp4AudioCodec.UNKNOWN].
  */
-data class Mp4AudioProperties(
+public data class Mp4AudioProperties(
     val durationMillis: Long?,
     val bitrateKbps: Int?,
     val sampleRateHz: Int?,

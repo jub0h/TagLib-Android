@@ -106,7 +106,7 @@ import java.util.LinkedHashSet
  */
 internal object NativeSessionAdapter {
 
-    fun tagLibVersion(): VersionNumber {
+    public fun tagLibVersion(): VersionNumber {
         NativeBridge.ensureLoaded()
         return VersionNumber.fromCombinedVersion(NativeBridge.nativeGetTagLibVersion())
     }
@@ -124,7 +124,7 @@ internal object NativeSessionAdapter {
         "Band Logo", "Publisher Logo"
     )
 
-    fun lockFile(fileDescriptor: Int, nonBlocking: Boolean) {
+    public fun lockFile(fileDescriptor: Int, nonBlocking: Boolean) {
         NativeBridge.ensureLoaded()
         val error = NativeBridge.nativeLockFile(fileDescriptor, nonBlocking)
         if (error != 0) {
@@ -132,7 +132,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun unlockFile(fileDescriptor: Int) {
+    public fun unlockFile(fileDescriptor: Int) {
         NativeBridge.ensureLoaded()
         val error = NativeBridge.nativeUnlockFile(fileDescriptor)
         if (error != 0) {
@@ -140,7 +140,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun open(
+    public fun open(
         sourceFileDescriptor: Int,
         workingCopyFileDescriptor: Int,
         options: OpenOptions
@@ -192,7 +192,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun audioProperties(handle: Long): AudioProperties {
+    public fun audioProperties(handle: Long): AudioProperties {
         return translate {
             val native = NativeBridge.nativeGetAudioProperties(handle)
             AudioProperties(
@@ -204,7 +204,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun mp4AudioProperties(handle: Long): Mp4AudioProperties? = translate {
+    public fun mp4AudioProperties(handle: Long): Mp4AudioProperties? = translate {
         NativeBridge.nativeGetMp4AudioProperties(handle)?.let { native ->
             val codec = Mp4AudioCodec.values().getOrNull(native.codec)
                 ?: throw IllegalStateException("TagLib returned an unknown MP4 codec enum value.")
@@ -221,11 +221,11 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun hasMp4Tag(handle: Long): Boolean = translate {
+    public fun hasMp4Tag(handle: Long): Boolean = translate {
         NativeBridge.nativeHasMp4Tag(handle)
     }
 
-    fun apeFileInfo(handle: Long): ApeFileInfo? = translate {
+    public fun apeFileInfo(handle: Long): ApeFileInfo? = translate {
         NativeBridge.nativeGetApeFileInfo(handle)?.let { native ->
             ApeFileInfo(
                 hasApeTag = native.hasApeTag,
@@ -234,7 +234,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun apeAudioProperties(handle: Long): ApeAudioProperties? = translate {
+    public fun apeAudioProperties(handle: Long): ApeAudioProperties? = translate {
         NativeBridge.nativeGetApeAudioProperties(handle)?.let { native ->
             ApeAudioProperties(
                 version = native.version,
@@ -248,7 +248,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun mpcAudioProperties(handle: Long): MpcAudioProperties? = translate {
+    public fun mpcAudioProperties(handle: Long): MpcAudioProperties? = translate {
         NativeBridge.nativeGetMpcAudioProperties(handle)?.let { native ->
             MpcAudioProperties(
                 mpcVersion = native.mpcVersion.takeIf { it > 0 },
@@ -262,7 +262,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun ttaAudioProperties(handle: Long): TtaAudioProperties? = translate {
+    public fun ttaAudioProperties(handle: Long): TtaAudioProperties? = translate {
         NativeBridge.nativeGetTtaAudioProperties(handle)?.let { native ->
             TtaAudioProperties(
                 ttaVersion = native.ttaVersion.takeIf { it > 0 },
@@ -272,7 +272,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun wavPackAudioProperties(handle: Long): WavPackAudioProperties? = translate {
+    public fun wavPackAudioProperties(handle: Long): WavPackAudioProperties? = translate {
         NativeBridge.nativeGetWavPackAudioProperties(handle)?.let { native ->
             WavPackAudioProperties(
                 version = native.version,
@@ -284,7 +284,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun matroskaAudioProperties(handle: Long): MatroskaAudioProperties? = translate {
+    public fun matroskaAudioProperties(handle: Long): MatroskaAudioProperties? = translate {
         NativeBridge.nativeGetMatroskaAudioProperties(handle)?.let { native ->
             MatroskaAudioProperties(
                 docType = native.docType.takeIf { it.isNotEmpty() },
@@ -296,7 +296,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun matroskaTracks(handle: Long, limits: ResourceLimits): List<MatroskaTrack> = translate {
+    public fun matroskaTracks(handle: Long, limits: ResourceLimits): List<MatroskaTrack> = translate {
         val nativeItems = NativeBridge.nativeGetMatroskaTracks(handle)
         require(nativeItems.size <= limits.containerLimits.maxTotalContainerItems &&
             nativeItems.size <= limits.containerLimits.maxContainerItemsPerLevel) {
@@ -338,7 +338,7 @@ internal object NativeSessionAdapter {
         Collections.unmodifiableList(tracks)
     }
 
-    fun matroskaCuePoints(handle: Long, limits: ResourceLimits): List<MatroskaCuePoint> = translate {
+    public fun matroskaCuePoints(handle: Long, limits: ResourceLimits): List<MatroskaCuePoint> = translate {
         val nativeItems = NativeBridge.nativeGetMatroskaCuePoints(handle)
         require(nativeItems.size <= limits.containerLimits.maxContainerItemsPerLevel &&
             nativeItems.size <= limits.containerLimits.maxTotalContainerItems) {
@@ -381,7 +381,7 @@ internal object NativeSessionAdapter {
         Collections.unmodifiableList(points)
     }
 
-    fun matroskaSeekHeadEntries(handle: Long, limits: ResourceLimits): List<MatroskaSeekHeadEntry> = translate {
+    public fun matroskaSeekHeadEntries(handle: Long, limits: ResourceLimits): List<MatroskaSeekHeadEntry> = translate {
         val nativeItems = NativeBridge.nativeGetMatroskaSeekHeadEntries(handle)
         require(nativeItems.size <= limits.containerLimits.maxContainerItemsPerLevel &&
             nativeItems.size <= limits.containerLimits.maxTotalContainerItems) {
@@ -397,7 +397,7 @@ internal object NativeSessionAdapter {
         Collections.unmodifiableList(entries)
     }
 
-    fun matroskaEbmlSnapshot(handle: Long, limits: ResourceLimits): MatroskaEbmlSnapshot = translate {
+    public fun matroskaEbmlSnapshot(handle: Long, limits: ResourceLimits): MatroskaEbmlSnapshot = translate {
         val native = NativeBridge.nativeGetMatroskaEbmlSnapshot(handle)
             ?: throw IllegalStateException("The native Matroska EBML snapshot is unavailable for this format.")
         require(native.elements.size <= limits.containerLimits.maxTotalContainerItems) {
@@ -480,7 +480,7 @@ internal object NativeSessionAdapter {
         MatroskaEbmlSnapshot(Collections.unmodifiableList(elements), native.complete)
     }
 
-    fun readMatroskaEbmlBinaryElement(
+    public fun readMatroskaEbmlBinaryElement(
         handle: Long,
         index: Int,
         limits: ResourceLimits
@@ -495,13 +495,13 @@ internal object NativeSessionAdapter {
         result.copyOf()
     }
 
-    fun matroskaSimpleTags(handle: Long, limits: ResourceLimits): List<MatroskaSimpleTag> = translate {
+    public fun matroskaSimpleTags(handle: Long, limits: ResourceLimits): List<MatroskaSimpleTag> = translate {
         val tags = NativeBridge.nativeGetMatroskaSimpleTags(handle).map(::fromNativeMatroskaSimpleTag)
         validateMatroskaSimpleTagSnapshot(tags, limits)
         Collections.unmodifiableList(tags)
     }
 
-    fun addMatroskaSimpleTag(
+    public fun addMatroskaSimpleTag(
         handle: Long,
         tag: MatroskaSimpleTag,
         limits: ResourceLimits
@@ -515,7 +515,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun replaceMatroskaSimpleTag(
+    public fun replaceMatroskaSimpleTag(
         handle: Long,
         index: Int,
         tag: MatroskaSimpleTag,
@@ -533,7 +533,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun removeMatroskaSimpleTag(handle: Long, index: Int): Boolean {
+    public fun removeMatroskaSimpleTag(handle: Long, index: Int): Boolean {
         require(index >= 0) { "Matroska SimpleTag index must not be negative." }
         if (AudioCapability.MATROSKA_SIMPLE_TAGS_WRITE !in formatInfo(handle).capabilities) {
             return false
@@ -541,14 +541,14 @@ internal object NativeSessionAdapter {
         return translate { NativeBridge.nativeRemoveMatroskaSimpleTag(handle, index) }
     }
 
-    fun removeAllMatroskaSimpleTags(handle: Long): Boolean {
+    public fun removeAllMatroskaSimpleTags(handle: Long): Boolean {
         if (AudioCapability.MATROSKA_SIMPLE_TAGS_WRITE !in formatInfo(handle).capabilities) {
             return false
         }
         return translate { NativeBridge.nativeRemoveAllMatroskaSimpleTags(handle) }
     }
 
-    fun matroskaChapterEditions(
+    public fun matroskaChapterEditions(
         handle: Long,
         limits: ResourceLimits
     ): List<MatroskaChapterEdition> = translate {
@@ -558,7 +558,7 @@ internal object NativeSessionAdapter {
         Collections.unmodifiableList(editions)
     }
 
-    fun setMatroskaChapterEditions(
+    public fun setMatroskaChapterEditions(
         handle: Long,
         editions: List<MatroskaChapterEdition>,
         limits: ResourceLimits
@@ -575,7 +575,7 @@ internal object NativeSessionAdapter {
     }
 
 
-    fun matroskaAttachments(handle: Long, limits: ResourceLimits): List<MatroskaAttachment> =
+    public fun matroskaAttachments(handle: Long, limits: ResourceLimits): List<MatroskaAttachment> =
         translate {
             val nativeItems = NativeBridge.nativeGetMatroskaAttachments(handle)
             require(nativeItems.size <= limits.maxAttachmentCount) {
@@ -606,7 +606,7 @@ internal object NativeSessionAdapter {
             Collections.unmodifiableList(result)
         }
 
-    fun readMatroskaAttachment(
+    public fun readMatroskaAttachment(
         handle: Long,
         index: Int,
         limits: ResourceLimits
@@ -628,7 +628,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun addMatroskaAttachment(
+    public fun addMatroskaAttachment(
         handle: Long,
         attachment: MatroskaAttachmentInput,
         limits: ResourceLimits
@@ -653,7 +653,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun replaceMatroskaAttachment(
+    public fun replaceMatroskaAttachment(
         handle: Long,
         index: Int,
         attachment: MatroskaAttachmentInput,
@@ -677,13 +677,13 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun removeMatroskaAttachment(handle: Long, index: Int): Boolean {
+    public fun removeMatroskaAttachment(handle: Long, index: Int): Boolean {
         require(index >= 0) { "Matroska attachment index must not be negative." }
         if (AudioCapability.MATROSKA_ATTACHMENTS_REMOVE !in formatInfo(handle).capabilities) return false
         return translate { NativeBridge.nativeRemoveMatroskaAttachment(handle, index) }
     }
 
-    fun removeAllMatroskaAttachments(handle: Long): Boolean {
+    public fun removeAllMatroskaAttachments(handle: Long): Boolean {
         if (AudioCapability.MATROSKA_ATTACHMENTS_REMOVE !in formatInfo(handle).capabilities) return false
         return translate { NativeBridge.nativeRemoveAllMatroskaAttachments(handle) }
     }
@@ -711,7 +711,7 @@ internal object NativeSessionAdapter {
         return payload
     }
 
-    fun shortenAudioProperties(handle: Long): ShortenAudioProperties? = translate {
+    public fun shortenAudioProperties(handle: Long): ShortenAudioProperties? = translate {
         NativeBridge.nativeGetShortenAudioProperties(handle)?.let { native ->
             require(native.sampleFrames >= -1L) {
                 "The native Shorten sample-frame count is invalid."
@@ -725,7 +725,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun modAudioProperties(handle: Long): ModAudioProperties? = translate {
+    public fun modAudioProperties(handle: Long): ModAudioProperties? = translate {
         NativeBridge.nativeGetModAudioProperties(handle)?.let { native ->
             ModAudioProperties(
                 instrumentCount = native.instrumentCount,
@@ -734,7 +734,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun itAudioProperties(handle: Long): ItAudioProperties? = translate {
+    public fun itAudioProperties(handle: Long): ItAudioProperties? = translate {
         NativeBridge.nativeGetItAudioProperties(handle)?.let { native ->
             ItAudioProperties(
                 lengthInPatterns = native.lengthInPatterns,
@@ -756,7 +756,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun s3mAudioProperties(handle: Long): S3mAudioProperties? = translate {
+    public fun s3mAudioProperties(handle: Long): S3mAudioProperties? = translate {
         NativeBridge.nativeGetS3mAudioProperties(handle)?.let { native ->
             S3mAudioProperties(
                 lengthInPatterns = native.lengthInPatterns,
@@ -774,7 +774,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun xmAudioProperties(handle: Long): XmAudioProperties? = translate {
+    public fun xmAudioProperties(handle: Long): XmAudioProperties? = translate {
         NativeBridge.nativeGetXmAudioProperties(handle)?.let { native ->
             XmAudioProperties(
                 lengthInPatterns = native.lengthInPatterns,
@@ -790,7 +790,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun asfAudioProperties(handle: Long): AsfAudioProperties? = translate {
+    public fun asfAudioProperties(handle: Long): AsfAudioProperties? = translate {
         NativeBridge.nativeGetAsfAudioProperties(handle)?.let { native ->
             val codec = AsfAudioCodec.values().getOrNull(native.codec)
                 ?: AsfAudioCodec.UNKNOWN
@@ -804,7 +804,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun aiffAudioProperties(handle: Long): AiffAudioProperties? = translate {
+    public fun aiffAudioProperties(handle: Long): AiffAudioProperties? = translate {
         NativeBridge.nativeGetAiffAudioProperties(handle)?.let { native ->
             require(native.compressionType.isEmpty() || native.compressionType.size == 4) {
                 "TagLib returned an invalid AIFF compression identifier."
@@ -819,7 +819,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun wavAudioProperties(handle: Long): WavAudioProperties? = translate {
+    public fun wavAudioProperties(handle: Long): WavAudioProperties? = translate {
         NativeBridge.nativeGetWavAudioProperties(handle)?.let { native ->
             require(native.bitsPerSample == -1 || native.bitsPerSample > 0) {
                 "The native WAVE bit depth is invalid."
@@ -835,7 +835,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun dsdiffAudioProperties(handle: Long): DsdiffAudioProperties? = translate {
+    public fun dsdiffAudioProperties(handle: Long): DsdiffAudioProperties? = translate {
         NativeBridge.nativeGetDsdiffAudioProperties(handle)?.let { native ->
             require(native.bitsPerSample >= -1 && native.sampleCount >= -1L) {
                 "The native DSDIFF audio-properties snapshot contains invalid values."
@@ -847,7 +847,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun dsdiffChunkSnapshot(handle: Long, limits: ResourceLimits): DsdiffChunkSnapshot? = translate {
+    public fun dsdiffChunkSnapshot(handle: Long, limits: ResourceLimits): DsdiffChunkSnapshot? = translate {
         val native = NativeBridge.nativeGetDsdiffChunkSnapshot(handle) ?: return@translate null
         val maximumTotal = limits.containerLimits.maxTotalContainerItems
         val maximumPerLevel = limits.containerLimits.maxContainerItemsPerLevel
@@ -892,7 +892,7 @@ internal object NativeSessionAdapter {
         DsdiffChunkSnapshot(chunks, native.totalChunkCount)
     }
 
-    fun readDsdiffChunkData(handle: Long, index: Int, limits: ResourceLimits): ByteArray = translate {
+    public fun readDsdiffChunkData(handle: Long, index: Int, limits: ResourceLimits): ByteArray = translate {
         require(index >= 0) { "The DSDIFF chunk index must not be negative." }
         NativeBridge.nativeReadDsdiffChunkData(handle, index).also { bytes ->
             require(bytes.size.toLong() <= limits.maxMetadataBytes
@@ -902,7 +902,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun dsfAudioProperties(handle: Long): DsfAudioProperties? = translate {
+    public fun dsfAudioProperties(handle: Long): DsfAudioProperties? = translate {
         NativeBridge.nativeGetDsfAudioProperties(handle)?.let { native ->
             DsfAudioProperties(
                 formatVersion = native.formatVersion.takeIf { it >= 0 },
@@ -915,7 +915,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun decodeFlacPicture(payload: ByteArray): FlacMetadataBlock.Picture = translate {
+    public fun decodeFlacPicture(payload: ByteArray): FlacMetadataBlock.Picture = translate {
         NativeBridge.ensureLoaded()
         val native = NativeBridge.nativeParseFlacPicture(payload)
         require(native.typeCode == FlacMetadataBlock.PICTURE_BLOCK_TYPE) {
@@ -934,7 +934,7 @@ internal object NativeSessionAdapter {
         )
     }
 
-    fun renderFlacPicture(
+    public fun renderFlacPicture(
         pictureType: Int,
         mimeType: String,
         description: String,
@@ -951,12 +951,12 @@ internal object NativeSessionAdapter {
         )
     }
 
-    fun renderFlacUnknown(typeCode: Int, payload: ByteArray): ByteArray = translate {
+    public fun renderFlacUnknown(typeCode: Int, payload: ByteArray): ByteArray = translate {
         NativeBridge.ensureLoaded()
         NativeBridge.nativeRenderFlacUnknown(typeCode, payload)
     }
 
-    fun oggContainerInfo(handle: Long): OggContainerInfo? =
+    public fun oggContainerInfo(handle: Long): OggContainerInfo? =
         translate {
             val native = NativeBridge.nativeGetOggContainerInfo(handle)
                 ?: return@translate null
@@ -996,7 +996,7 @@ internal object NativeSessionAdapter {
             )
         }
 
-    fun readOggPage(handle: Long, index: Int): OggPageData? =
+    public fun readOggPage(handle: Long, index: Int): OggPageData? =
         translate {
             require(index >= 0) { "Ogg page index must not be negative." }
             val native = NativeBridge.nativeReadOggPage(handle, index)
@@ -1021,7 +1021,7 @@ internal object NativeSessionAdapter {
             OggPageData(info, native.data)
         }
 
-    fun flacAudioProperties(handle: Long): FlacAudioProperties? = translate {
+    public fun flacAudioProperties(handle: Long): FlacAudioProperties? = translate {
         val native = NativeBridge.nativeGetFlacAudioProperties(handle) ?: return@translate null
         FlacAudioProperties(
             bitsPerSample = native.bitsPerSample,
@@ -1030,7 +1030,7 @@ internal object NativeSessionAdapter {
         )
     }
 
-    fun vorbisAudioProperties(handle: Long): VorbisAudioProperties? = translate {
+    public fun vorbisAudioProperties(handle: Long): VorbisAudioProperties? = translate {
         NativeBridge.nativeGetVorbisAudioProperties(handle)?.let { native ->
             VorbisAudioProperties(
                 vorbisVersion = native.vorbisVersion,
@@ -1041,7 +1041,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun opusAudioProperties(handle: Long): OpusAudioProperties? = translate {
+    public fun opusAudioProperties(handle: Long): OpusAudioProperties? = translate {
         NativeBridge.nativeGetOpusAudioProperties(handle)?.let { native ->
             OpusAudioProperties(
                 opusVersion = native.opusVersion,
@@ -1051,7 +1051,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun speexAudioProperties(handle: Long): SpeexAudioProperties? = translate {
+    public fun speexAudioProperties(handle: Long): SpeexAudioProperties? = translate {
         NativeBridge.nativeGetSpeexAudioProperties(handle)?.let { native ->
             SpeexAudioProperties(
                 speexVersion = native.speexVersion,
@@ -1060,7 +1060,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun oggFlacAudioProperties(handle: Long): FlacAudioProperties? = translate {
+    public fun oggFlacAudioProperties(handle: Long): FlacAudioProperties? = translate {
         val native = NativeBridge.nativeGetOggFlacAudioProperties(handle)
             ?: return@translate null
         FlacAudioProperties(
@@ -1070,7 +1070,7 @@ internal object NativeSessionAdapter {
         )
     }
 
-    fun flacMetadataInfo(handle: Long): FlacMetadataInfo? = translate {
+    public fun flacMetadataInfo(handle: Long): FlacMetadataInfo? = translate {
         NativeBridge.nativeGetFlacMetadataInfo(handle)?.let { native ->
             FlacMetadataInfo(
                 hasID3v1Tag = native.hasID3v1Tag,
@@ -1082,7 +1082,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun flacIXMLData(handle: Long): String? = translate {
+    public fun flacIXMLData(handle: Long): String? = translate {
         NativeBridge.nativeGetFlacIXMLData(handle)?.takeIf { it.isNotEmpty() }
     }
 
@@ -1107,19 +1107,19 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun setFlacIXMLData(handle: Long, value: String?) {
+    public fun setFlacIXMLData(handle: Long, value: String?) {
         translate { NativeBridge.nativeSetFlacIXMLData(handle, value) }
     }
 
-    fun flacBextData(handle: Long): ByteArray? = translate {
+    public fun flacBextData(handle: Long): ByteArray? = translate {
         NativeBridge.nativeGetFlacBextData(handle)?.takeIf { it.isNotEmpty() }?.copyOf()
     }
 
-    fun setFlacBextData(handle: Long, value: ByteArray?) {
+    public fun setFlacBextData(handle: Long, value: ByteArray?) {
         translate { NativeBridge.nativeSetFlacBextData(handle, value) }
     }
 
-    fun mpegAudioProperties(handle: Long): MpegAudioProperties? = translate {
+    public fun mpegAudioProperties(handle: Long): MpegAudioProperties? = translate {
         val native = NativeBridge.nativeGetMpegAudioProperties(handle) ?: return@translate null
         val v = native.values
         fun optional(index: Int): Int? = v[index].takeIf { it >= 0L }?.toInt()
@@ -1154,7 +1154,7 @@ internal object NativeSessionAdapter {
         )
     }
 
-    fun xiphCommentInfo(handle: Long): XiphCommentInfo? = translate {
+    public fun xiphCommentInfo(handle: Long): XiphCommentInfo? = translate {
         val native = NativeBridge.nativeGetXiphCommentInfo(handle)
             ?: return@translate null
         require(native.fieldCount >= 0L) {
@@ -1166,7 +1166,7 @@ internal object NativeSessionAdapter {
         )
     }
 
-    fun formatInfo(handle: Long): AudioFormatInfo {
+    public fun formatInfo(handle: Long): AudioFormatInfo {
         return translate {
             val native = NativeBridge.nativeGetFormatInfo(handle)
             AudioFormatInfo.fromNative(
@@ -1193,7 +1193,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun tagSnapshot(handle: Long): TagMetadataSnapshot {
+    public fun tagSnapshot(handle: Long): TagMetadataSnapshot {
         return translate {
             val native = NativeBridge.nativeGetTagSnapshot(handle)
             val properties = LinkedHashMap<String, List<String>>(
@@ -1215,7 +1215,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun tagSnapshots(handle: Long): List<AudioTagSnapshot> =
+    public fun tagSnapshots(handle: Long): List<AudioTagSnapshot> =
         translate {
             Collections.unmodifiableList(
                 NativeBridge.nativeGetTagFamilySnapshots(handle).map { native ->
@@ -1235,23 +1235,23 @@ internal object NativeSessionAdapter {
             )
         }
 
-    fun hasTag(handle: Long, type: AudioTagType): Boolean = translate {
+    public fun hasTag(handle: Long, type: AudioTagType): Boolean = translate {
         NativeBridge.nativeHasTag(handle, type.name)
     }
 
-    fun createTag(handle: Long, type: AudioTagType) {
+    public fun createTag(handle: Long, type: AudioTagType) {
         translate { NativeBridge.nativeCreateTag(handle, type.name) }
     }
 
-    fun stripTag(handle: Long, type: AudioTagType) {
+    public fun stripTag(handle: Long, type: AudioTagType) {
         translate { NativeBridge.nativeStripTag(handle, type.name) }
     }
 
-    fun id3v1TagInfo(handle: Long): IntArray? = translate {
+    public fun id3v1TagInfo(handle: Long): IntArray? = translate {
         NativeBridge.nativeGetId3v1TagInfo(handle)
     }
 
-    fun id3v2TagInfo(handle: Long): Id3v2TagInfo? = translate {
+    public fun id3v2TagInfo(handle: Long): Id3v2TagInfo? = translate {
         NativeBridge.nativeGetId3v2TagInfo(handle)?.let { native ->
             Id3v2TagInfo(
                 majorVersion = native.majorVersion,
@@ -1271,7 +1271,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun id3v2Frames(handle: Long): List<Id3v2FrameInfo> = translate {
+    public fun id3v2Frames(handle: Long): List<Id3v2FrameInfo> = translate {
         Collections.unmodifiableList(NativeBridge.nativeGetId3v2Frames(handle).map { native ->
             Id3v2FrameInfo(
                 index = native.index,
@@ -1291,13 +1291,13 @@ internal object NativeSessionAdapter {
         })
     }
 
-    fun apeItems(handle: Long, limits: ResourceLimits): List<ApeItem> = translate {
+    public fun apeItems(handle: Long, limits: ResourceLimits): List<ApeItem> = translate {
         val items = NativeBridge.nativeGetApeItems(handle).map(::fromNativeApeItem)
         validateApeSnapshot(items, limits)
         Collections.unmodifiableList(items)
     }
 
-    fun apeItem(handle: Long, key: String, limits: ResourceLimits): ApeItem? {
+    public fun apeItem(handle: Long, key: String, limits: ResourceLimits): ApeItem? {
         validateApeKeyInput(key, limits)
         return translate {
             NativeBridge.nativeGetApeItem(handle, key)?.let(::fromNativeApeItem)?.also {
@@ -1306,7 +1306,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun apeTagInfo(handle: Long): ApeTagInfo? = translate {
+    public fun apeTagInfo(handle: Long): ApeTagInfo? = translate {
         NativeBridge.nativeGetApeTagInfo(handle)?.let { native ->
             ApeTagInfo(
                 presentInSource = native.presentInSource,
@@ -1321,23 +1321,23 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun setApeItem(handle: Long, item: ApeItem, limits: ResourceLimits) {
+    public fun setApeItem(handle: Long, item: ApeItem, limits: ResourceLimits) {
         validateApeItemInput(item, limits)
         translate { NativeBridge.nativeSetApeItem(handle, toNativeApeItem(item)) }
     }
 
-    fun removeApeItem(handle: Long, key: String, limits: ResourceLimits) {
+    public fun removeApeItem(handle: Long, key: String, limits: ResourceLimits) {
         validateApeKeyInput(key, limits)
         translate { NativeBridge.nativeRemoveApeItem(handle, key) }
     }
 
-    fun asfAttributes(handle: Long, limits: ResourceLimits): List<AsfAttribute> = translate {
+    public fun asfAttributes(handle: Long, limits: ResourceLimits): List<AsfAttribute> = translate {
         val attributes = NativeBridge.nativeGetAsfAttributes(handle).map(::fromNativeAsfAttribute)
         validateAsfSnapshot(attributes, limits)
         Collections.unmodifiableList(attributes)
     }
 
-    fun asfAttributes(handle: Long, name: String, limits: ResourceLimits): List<AsfAttribute> {
+    public fun asfAttributes(handle: Long, name: String, limits: ResourceLimits): List<AsfAttribute> {
         validateAsfAttributeNameInput(name, limits)
         return translate {
             val attributes = NativeBridge.nativeGetAsfAttributesForName(handle, name)
@@ -1347,17 +1347,17 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun hasAsfAttribute(handle: Long, name: String, limits: ResourceLimits): Boolean {
+    public fun hasAsfAttribute(handle: Long, name: String, limits: ResourceLimits): Boolean {
         validateAsfAttributeNameInput(name, limits)
         return translate { NativeBridge.nativeHasAsfAttribute(handle, name) }
     }
 
-    fun setAsfAttribute(handle: Long, attribute: AsfAttribute, limits: ResourceLimits) {
+    public fun setAsfAttribute(handle: Long, attribute: AsfAttribute, limits: ResourceLimits) {
         validateAsfAttributeInput(attribute, limits)
         translate { NativeBridge.nativeSetAsfAttribute(handle, toNativeAsfAttribute(attribute)) }
     }
 
-    fun setAsfAttributes(
+    public fun setAsfAttributes(
         handle: Long, name: String, attributes: List<AsfAttribute>, limits: ResourceLimits
     ) {
         validateAsfAttributesInput(name, attributes, limits)
@@ -1365,17 +1365,17 @@ internal object NativeSessionAdapter {
         translate { NativeBridge.nativeSetAsfAttributes(handle, name, snapshot) }
     }
 
-    fun addAsfAttribute(handle: Long, attribute: AsfAttribute, limits: ResourceLimits) {
+    public fun addAsfAttribute(handle: Long, attribute: AsfAttribute, limits: ResourceLimits) {
         validateAsfAttributeInput(attribute, limits)
         translate { NativeBridge.nativeAddAsfAttribute(handle, toNativeAsfAttribute(attribute)) }
     }
 
-    fun removeAsfAttribute(handle: Long, name: String, limits: ResourceLimits) {
+    public fun removeAsfAttribute(handle: Long, name: String, limits: ResourceLimits) {
         validateAsfAttributeNameInput(name, limits)
         translate { NativeBridge.nativeRemoveAsfAttribute(handle, name) }
     }
 
-    fun wavInfoFields(handle: Long, limits: ResourceLimits): List<WavInfoField> = translate {
+    public fun wavInfoFields(handle: Long, limits: ResourceLimits): List<WavInfoField> = translate {
         val fields = NativeBridge.nativeGetWavInfoFields(handle).map { native ->
             WavInfoField(native.id, native.value)
         }
@@ -1383,7 +1383,7 @@ internal object NativeSessionAdapter {
         Collections.unmodifiableList(fields)
     }
 
-    fun wavInfoField(handle: Long, id: String, limits: ResourceLimits): WavInfoField? {
+    public fun wavInfoField(handle: Long, id: String, limits: ResourceLimits): WavInfoField? {
         validateWavInfoFieldIdInput(id, limits)
         return translate {
             NativeBridge.nativeGetWavInfoField(handle, id)?.let { native ->
@@ -1394,17 +1394,17 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun setWavInfoField(handle: Long, id: String, value: String, limits: ResourceLimits) {
+    public fun setWavInfoField(handle: Long, id: String, value: String, limits: ResourceLimits) {
         validateWavInfoFieldInput(id, value, limits)
         translate { NativeBridge.nativeSetWavInfoField(handle, id, value) }
     }
 
-    fun removeWavInfoField(handle: Long, id: String, limits: ResourceLimits) {
+    public fun removeWavInfoField(handle: Long, id: String, limits: ResourceLimits) {
         validateWavInfoFieldIdInput(id, limits)
         translate { NativeBridge.nativeRemoveWavInfoField(handle, id) }
     }
 
-    fun riffChunkSnapshot(handle: Long, limits: ResourceLimits): RiffChunkSnapshot? = translate {
+    public fun riffChunkSnapshot(handle: Long, limits: ResourceLimits): RiffChunkSnapshot? = translate {
         val native = NativeBridge.nativeGetRiffChunkSnapshot(handle) ?: return@translate null
         val maximumCount = minOf(
             limits.containerLimits.maxContainerItemsPerLevel,
@@ -1434,7 +1434,7 @@ internal object NativeSessionAdapter {
         RiffChunkSnapshot(chunks, native.totalChunkCount)
     }
 
-    fun readRiffChunkData(handle: Long, index: Int, limits: ResourceLimits): ByteArray = translate {
+    public fun readRiffChunkData(handle: Long, index: Int, limits: ResourceLimits): ByteArray = translate {
         require(index >= 0) { "The RIFF chunk index must not be negative." }
         NativeBridge.nativeReadRiffChunkData(handle, index).also { bytes ->
             require(bytes.size.toLong() <= limits.maxMetadataBytes
@@ -1444,30 +1444,30 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun wavBroadcastInfo(handle: Long): WavBroadcastInfo? = translate {
+    public fun wavBroadcastInfo(handle: Long): WavBroadcastInfo? = translate {
         NativeBridge.nativeGetWavBroadcastInfo(handle)?.let { native ->
             WavBroadcastInfo(native.hasBextData, native.hasIXMLData)
         }
     }
 
-    fun wavBextData(handle: Long, limits: ResourceLimits): ByteArray? = translate {
+    public fun wavBextData(handle: Long, limits: ResourceLimits): ByteArray? = translate {
         NativeBridge.nativeGetWavBextData(handle)?.also {
             validateWavBextDataInput(it, limits)
         }
     }
 
-    fun setWavBextData(handle: Long, value: ByteArray?, limits: ResourceLimits) {
+    public fun setWavBextData(handle: Long, value: ByteArray?, limits: ResourceLimits) {
         validateWavBextDataInput(value, limits)
         translate { NativeBridge.nativeSetWavBextData(handle, value) }
     }
 
-    fun wavIXMLData(handle: Long, limits: ResourceLimits): String? = translate {
+    public fun wavIXMLData(handle: Long, limits: ResourceLimits): String? = translate {
         NativeBridge.nativeGetWavIXMLData(handle)?.also {
             validateWavIXMLDataInput(it, limits)
         }
     }
 
-    fun setWavIXMLData(handle: Long, value: String?, limits: ResourceLimits) {
+    public fun setWavIXMLData(handle: Long, value: String?, limits: ResourceLimits) {
         validateWavIXMLDataInput(value, limits)
         translate { NativeBridge.nativeSetWavIXMLData(handle, value) }
     }
@@ -2196,7 +2196,7 @@ internal object NativeSessionAdapter {
         return ApeItem(native.key, value, native.readOnly)
     }
 
-    fun mp4Chapters(
+    public fun mp4Chapters(
         handle: Long,
         system: Mp4ChapterSystem,
         limits: ResourceLimits
@@ -2245,7 +2245,7 @@ internal object NativeSessionAdapter {
         Mp4ChapterList(system, state, Collections.unmodifiableList(chapters))
     }
 
-    fun setMp4Chapters(
+    public fun setMp4Chapters(
         handle: Long,
         system: Mp4ChapterSystem,
         chapters: List<Mp4Chapter>,
@@ -2258,7 +2258,7 @@ internal object NativeSessionAdapter {
         return true
     }
 
-    fun removeMp4Chapters(handle: Long, system: Mp4ChapterSystem): Boolean {
+    public fun removeMp4Chapters(handle: Long, system: Mp4ChapterSystem): Boolean {
         translate { NativeBridge.nativeRemoveMp4Chapters(handle, system.ordinal) }
         return true
     }
@@ -2320,7 +2320,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun mp4Atoms(
+    public fun mp4Atoms(
         handle: Long,
         limits: ResourceLimits,
         snapshotOwner: Any
@@ -2370,7 +2370,7 @@ internal object NativeSessionAdapter {
         Collections.unmodifiableList(atoms)
     }
 
-    fun mp4AtomPayload(
+    public fun mp4AtomPayload(
         handle: Long,
         atom: Mp4Atom,
         limits: ResourceLimits,
@@ -2397,16 +2397,16 @@ internal object NativeSessionAdapter {
         payload.clone()
     }
 
-    fun mp4Items(handle: Long): List<Mp4Item> = translate {
+    public fun mp4Items(handle: Long): List<Mp4Item> = translate {
         Collections.unmodifiableList(NativeBridge.nativeGetMp4Items(handle).map(::fromNativeMp4Item))
     }
 
-    fun mp4Item(handle: Long, key: String, limits: ResourceLimits): Mp4Item? {
+    public fun mp4Item(handle: Long, key: String, limits: ResourceLimits): Mp4Item? {
         validateMp4KeyInput(key, limits)
         return translate { NativeBridge.nativeGetMp4Item(handle, key)?.let(::fromNativeMp4Item) }
     }
 
-    fun mp4ItemHandler(handle: Long, key: String, limits: ResourceLimits): Mp4ItemHandler {
+    public fun mp4ItemHandler(handle: Long, key: String, limits: ResourceLimits): Mp4ItemHandler {
         validateMp4KeyInput(key, limits)
         return translate {
             NativeBridge.nativeGetMp4ItemHandler(handle, key)
@@ -2414,12 +2414,12 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun setMp4Item(handle: Long, item: Mp4Item, limits: ResourceLimits) {
+    public fun setMp4Item(handle: Long, item: Mp4Item, limits: ResourceLimits) {
         val native = toNativeMp4Item(item, limits)
         translate { NativeBridge.nativeSetMp4Item(handle, native) }
     }
 
-    fun removeMp4Item(handle: Long, key: String, limits: ResourceLimits) {
+    public fun removeMp4Item(handle: Long, key: String, limits: ResourceLimits) {
         validateMp4KeyInput(key, limits)
         translate { NativeBridge.nativeRemoveMp4Item(handle, key) }
     }
@@ -2683,12 +2683,12 @@ internal object NativeSessionAdapter {
         return Mp4Item(native.key, value, native.atomDataType, handler)
     }
 
-    fun addId3v2Frame(handle: Long, frameData: ByteArray, limits: ResourceLimits) {
+    public fun addId3v2Frame(handle: Long, frameData: ByteArray, limits: ResourceLimits) {
         validateId3v2FrameDataInput(frameData, limits)
         translate { NativeBridge.nativeAddId3v2Frame(handle, frameData.clone()) }
     }
 
-    fun replaceId3v2Frame(
+    public fun replaceId3v2Frame(
         handle: Long, index: Int, frameData: ByteArray, limits: ResourceLimits
     ) {
         require(index >= 0) { "Frame index must not be negative." }
@@ -2696,12 +2696,12 @@ internal object NativeSessionAdapter {
         translate { NativeBridge.nativeReplaceId3v2Frame(handle, index, frameData.clone()) }
     }
 
-    fun removeId3v2Frame(handle: Long, index: Int) {
+    public fun removeId3v2Frame(handle: Long, index: Int) {
         require(index >= 0) { "Frame index must not be negative." }
         translate { NativeBridge.nativeRemoveId3v2Frame(handle, index) }
     }
 
-    fun removeId3v2Frames(handle: Long, frameId: String) {
+    public fun removeId3v2Frames(handle: Long, frameId: String) {
         validateId3v2FrameIdInput(frameId)
         translate { NativeBridge.nativeRemoveId3v2Frames(handle, frameId) }
     }
@@ -2719,16 +2719,16 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun setId3v1GenreNumber(handle: Long, genreNumber: Int) {
+    public fun setId3v1GenreNumber(handle: Long, genreNumber: Int) {
         translate { NativeBridge.nativeSetId3v1GenreNumber(handle, genreNumber) }
     }
 
-    fun id3v1Genres(): List<String> = translate {
+    public fun id3v1Genres(): List<String> = translate {
         NativeBridge.ensureLoaded()
         Collections.unmodifiableList(NativeBridge.nativeGetId3v1Genres().toList())
     }
 
-    fun tagProperties(handle: Long, type: AudioTagType): Map<String, List<String>> =
+    public fun tagProperties(handle: Long, type: AudioTagType): Map<String, List<String>> =
         translate {
             val native = NativeBridge.nativeGetTagProperties(handle, type.name)
             val properties = LinkedHashMap<String, List<String>>(native.propertyKeys.size)
@@ -2739,22 +2739,22 @@ internal object NativeSessionAdapter {
             Collections.unmodifiableMap(properties)
         }
 
-    fun setTagProperties(
+    public fun setTagProperties(
         handle: Long, type: AudioTagType, properties: Map<String, List<String>>, limits: ResourceLimits
     ): TagWriteResult = applyTagProperties(handle, type, properties, limits,
         { session, tag, keys, values -> NativeBridge.nativeSetTagProperties(session, tag, keys, values) })
 
-    fun updateTagProperties(
+    public fun updateTagProperties(
         handle: Long, type: AudioTagType, properties: Map<String, List<String>>, limits: ResourceLimits
     ): TagWriteResult = applyTagProperties(handle, type, properties, limits,
         { session, tag, keys, values -> NativeBridge.nativeUpdateTagProperties(session, tag, keys, values) })
 
-    fun mergeTagProperties(
+    public fun mergeTagProperties(
         handle: Long, type: AudioTagType, properties: Map<String, List<String>>, limits: ResourceLimits
     ): TagWriteResult = applyTagProperties(handle, type, properties, limits,
         { session, tag, keys, values -> NativeBridge.nativeMergeTagProperties(session, tag, keys, values) })
 
-    fun removeTagProperties(
+    public fun removeTagProperties(
         handle: Long, type: AudioTagType, keys: Set<String>, limits: ResourceLimits
     ): TagWriteResult {
         require(keys.size <= limits.maxTextFields) { "The property keys exceed maxTextFields." }
@@ -2789,7 +2789,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun removeTagUnsupportedProperties(
+    public fun removeTagUnsupportedProperties(
         handle: Long, type: AudioTagType, keys: Set<String>, limits: ResourceLimits
     ) {
         require(keys.size <= limits.maxTextFields) {
@@ -2804,7 +2804,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun setProperties(
+    public fun setProperties(
         handle: Long,
         properties: Map<String, List<String>>,
         limits: ResourceLimits
@@ -2813,7 +2813,7 @@ internal object NativeSessionAdapter {
         { session, keys, values -> NativeBridge.nativeSetProperties(session, keys, values) }
     )
 
-    fun updateProperties(
+    public fun updateProperties(
         handle: Long,
         properties: Map<String, List<String>>,
         limits: ResourceLimits
@@ -2822,7 +2822,7 @@ internal object NativeSessionAdapter {
         { session, keys, values -> NativeBridge.nativeUpdateProperties(session, keys, values) }
     )
 
-    fun mergeProperties(
+    public fun mergeProperties(
         handle: Long,
         properties: Map<String, List<String>>,
         limits: ResourceLimits
@@ -2831,7 +2831,7 @@ internal object NativeSessionAdapter {
         { session, keys, values -> NativeBridge.nativeMergeProperties(session, keys, values) }
     )
 
-    fun removeProperties(
+    public fun removeProperties(
         handle: Long,
         keys: Set<String>,
         limits: ResourceLimits
@@ -2894,7 +2894,7 @@ internal object NativeSessionAdapter {
         return TagWriteResult(unhandled, emptyList())
     }
 
-    fun removeUnsupportedProperties(handle: Long, keys: Set<String>, limits: ResourceLimits) {
+    public fun removeUnsupportedProperties(handle: Long, keys: Set<String>, limits: ResourceLimits) {
         require(keys.size <= limits.maxTextFields) {
             "The unsupported property identifiers exceed maxTextFields."
         }
@@ -2909,11 +2909,11 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun complexPropertyKeys(handle: Long): List<String> = translate {
+    public fun complexPropertyKeys(handle: Long): List<String> = translate {
         Collections.unmodifiableList(NativeBridge.nativeGetComplexPropertyKeys(handle).toList())
     }
 
-    fun complexProperties(
+    public fun complexProperties(
         handle: Long,
         key: String,
         limits: ResourceLimits
@@ -3150,7 +3150,7 @@ internal object NativeSessionAdapter {
         budget?.validateText(value, "An artwork description")
     }
 
-    fun setComplexProperties(
+    public fun setComplexProperties(
         handle: Long,
         key: String,
         values: List<Map<String, ComplexValue>>,
@@ -3178,14 +3178,14 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun tagComplexPropertyKeys(handle: Long, type: AudioTagType): List<String> =
+    public fun tagComplexPropertyKeys(handle: Long, type: AudioTagType): List<String> =
         translate {
             Collections.unmodifiableList(
                 NativeBridge.nativeGetTagComplexPropertyKeys(handle, type.name).toList()
             )
         }
 
-    fun tagComplexProperties(
+    public fun tagComplexProperties(
         handle: Long, type: AudioTagType, key: String, limits: ResourceLimits
     ): List<Map<String, ComplexValue>> {
         validateComplexKey(key, limits)
@@ -3213,7 +3213,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun setTagComplexProperties(
+    public fun setTagComplexProperties(
         handle: Long, type: AudioTagType, key: String,
         values: List<Map<String, ComplexValue>>, limits: ResourceLimits
     ): Boolean {
@@ -3251,7 +3251,7 @@ internal object NativeSessionAdapter {
         private var textFields = 0L
         private var totalItems = 0L
 
-        fun validateText(value: String, description: String) {
+        public fun validateText(value: String, description: String) {
             require('\u0000' !in value) { "$description must not contain a NUL character." }
             var index = 0
             while (index < value.length) {
@@ -3281,7 +3281,7 @@ internal object NativeSessionAdapter {
             }
         }
 
-        fun addBytes(size: Int, description: String) {
+        public fun addBytes(size: Int, description: String) {
             val bytes = size.toLong()
             require(bytes <= limits.maxMetadataBytes - totalBytes) {
                 "$description exceeds maxMetadataBytes."
@@ -3289,7 +3289,7 @@ internal object NativeSessionAdapter {
             totalBytes += bytes
         }
 
-        fun addItems(count: Int, depth: Int) {
+        public fun addItems(count: Int, depth: Int) {
             require(depth <= limits.containerLimits.maxContainerDepth) {
                 "Complex-property data exceeds maxContainerDepth."
             }
@@ -3449,7 +3449,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun artworkInfo(handle: Long): List<ArtworkInfo> {
+    public fun artworkInfo(handle: Long): List<ArtworkInfo> {
         return translate {
             val nativeItems = NativeBridge.nativeGetArtworkInfo(handle)
             Collections.unmodifiableList(nativeItems.map { native ->
@@ -3469,7 +3469,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun artwork(handle: Long, index: Int): EmbeddedPicture {
+    public fun artwork(handle: Long, index: Int): EmbeddedPicture {
         require(index >= 0) { "Artwork index must not be negative." }
         return translate {
             val native = NativeBridge.nativeGetArtwork(handle, index)
@@ -3490,7 +3490,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun ioMetrics(handle: Long): TagSessionMetrics {
+    public fun ioMetrics(handle: Long): TagSessionMetrics {
         return translate {
             val native = NativeBridge.nativeGetIoMetrics(handle)
             TagSessionMetrics(
@@ -3508,16 +3508,16 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun save(handle: Long): Boolean = translate {
+    public fun save(handle: Long): Boolean = translate {
         NativeBridge.nativeSave(handle, 0, 0)
     }
 
-    fun save(handle: Long, style: MatroskaWriteStyle): Boolean {
+    public fun save(handle: Long, style: MatroskaWriteStyle): Boolean {
         val nativeStyle = style.ordinal + 1
         return translate { NativeBridge.nativeSave(handle, 0, nativeStyle) }
     }
 
-    fun save(handle: Long, version: Id3v2WriteVersion): Boolean {
+    public fun save(handle: Long, version: Id3v2WriteVersion): Boolean {
         val nativeVersion = when (version) {
             Id3v2WriteVersion.V2_3 -> 3
             Id3v2WriteVersion.V2_4 -> 4
@@ -3525,15 +3525,15 @@ internal object NativeSessionAdapter {
         return translate { NativeBridge.nativeSave(handle, nativeVersion, 0) }
     }
 
-    fun invalidateWriteState(handle: Long) {
+    public fun invalidateWriteState(handle: Long) {
         translate { NativeBridge.nativeInvalidateWriteState(handle) }
     }
 
-    fun isWriteFailed(handle: Long): Boolean = translate {
+    public fun isWriteFailed(handle: Long): Boolean = translate {
         NativeBridge.nativeIsWriteFailed(handle)
     }
 
-    fun publish(
+    public fun publish(
         handle: Long,
         directoryFileDescriptor: Int,
         destinationName: String,
@@ -3553,7 +3553,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun publishContentUri(handle: Long, destinationFileDescriptor: Int): Int {
+    public fun publishContentUri(handle: Long, destinationFileDescriptor: Int): Int {
         require(destinationFileDescriptor >= 0) {
             "The content destination descriptor must be valid."
         }
@@ -3562,7 +3562,7 @@ internal object NativeSessionAdapter {
         }
     }
 
-    fun close(handle: Long) {
+    public fun close(handle: Long) {
         translate {
             NativeBridge.nativeClose(handle)
         }

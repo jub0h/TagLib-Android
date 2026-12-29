@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.mp4
 
 /** Detached snapshot of one MP4 metadata item. */
-data class Mp4Item(
+public data class Mp4Item(
     val key: String,
     val value: Mp4ItemValue,
     /** Raw MP4 data-atom type, 255 for STEM values, or -1 when opaque. */
@@ -13,7 +13,7 @@ data class Mp4Item(
     /** Handler selected by TagLib. UNKNOWN is accepted for newly constructed values. */
     val handler: Mp4ItemHandler = Mp4ItemHandler.UNKNOWN
 ) {
-    val type: Mp4ItemType
+    public val type: Mp4ItemType
         get() = when (value) {
             is Mp4ItemValue.BooleanValue -> Mp4ItemType.BOOL
             is Mp4ItemValue.IntValue -> Mp4ItemType.INT

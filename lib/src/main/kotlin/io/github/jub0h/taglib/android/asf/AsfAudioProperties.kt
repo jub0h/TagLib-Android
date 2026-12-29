@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.asf
 
 /** ASF audio codec families recognized by TagLib 2.3.2. */
-enum class AsfAudioCodec {
+public enum class AsfAudioCodec {
     UNKNOWN,
     WMA1,
     WMA2,
@@ -16,7 +16,7 @@ enum class AsfAudioCodec {
  * strings are exposed as null; [codec] remains UNKNOWN when TagLib cannot map
  * the source codec identifier to one of its supported families.
  */
-data class AsfAudioProperties(
+public data class AsfAudioProperties(
     val bitsPerSample: Int?,
     val codec: AsfAudioCodec,
     val codecName: String?,

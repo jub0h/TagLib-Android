@@ -10,7 +10,7 @@ import io.github.jub0h.taglib.android.TagSession
  * represent the parsed value. Sample rate, channel count, bitrate, and duration
  * remain available through [TagSession.audioProperties].
  */
-data class DsdiffAudioProperties(
+public data class DsdiffAudioProperties(
     val bitsPerSample: Int?,
     val sampleCount: Long?
 ) {

@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.matroska
 
 /** Detached properties decoded from one Matroska TrackEntry. */
-data class MatroskaTrack internal constructor(
+public data class MatroskaTrack internal constructor(
     val trackNumber: Long?,
     val trackUid: Long?,
     val trackType: Long?,

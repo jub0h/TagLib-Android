@@ -6,7 +6,7 @@ import io.github.jub0h.taglib.android.core.AudioFormat
  * Identifies the native artwork representation selected by the active parser.
  * This describes storage capabilities, not validation of the image bytes.
  */
-enum class ArtworkStorageFormat {
+public enum class ArtworkStorageFormat {
     ID3V2_APIC,
     FLAC_PICTURE_BLOCK,
     XIPH_COMMENT_PICTURE,
@@ -26,7 +26,7 @@ enum class ArtworkStorageFormat {
  * [hasNativeImageFormatEnum] distinguishes a native format enum such as MP4's
  * `CoverArt::Format` from representations that store a MIME string instead.
  */
-data class ArtworkFormatDetails(
+public data class ArtworkFormatDetails(
     val storageFormat: ArtworkStorageFormat,
     val nativeTypeName: String,
     val supportsDescription: Boolean,
@@ -39,7 +39,7 @@ data class ArtworkFormatDetails(
     val formatMutationSupported: Boolean,
     val limitation: String? = null
 ) {
-    companion object {
+    public companion object {
         internal fun forFormat(format: AudioFormat): ArtworkFormatDetails = when (format) {
             AudioFormat.MPEG -> ArtworkFormatDetails(
                 ArtworkStorageFormat.ID3V2_APIC, "ID3v2::AttachedPictureFrame",

@@ -1,13 +1,13 @@
 package io.github.jub0h.taglib.android.matroska
 
 /** One Matroska cue point; timeTicks uses the Segment TimestampScale context. */
-data class MatroskaCuePoint internal constructor(
+public data class MatroskaCuePoint internal constructor(
     val timeTicks: Long,
     val positions: List<MatroskaCueTrackPosition>
 )
 
 /** Detached location and optional timing fields for one track at a cue point. */
-data class MatroskaCueTrackPosition internal constructor(
+public data class MatroskaCueTrackPosition internal constructor(
     val trackNumber: Long,
     val clusterPosition: Long,
     val relativePosition: Long?,

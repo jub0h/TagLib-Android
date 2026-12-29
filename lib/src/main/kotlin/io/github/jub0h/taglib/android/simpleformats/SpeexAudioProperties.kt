@@ -8,7 +8,7 @@ import io.github.jub0h.taglib.android.core.AudioProperties
  * [bitrateNominal] is preserved exactly as returned by TagLib. Common bitrate
  * information remains available from [AudioProperties].
  */
-data class SpeexAudioProperties(
+public data class SpeexAudioProperties(
     val speexVersion: Int,
     val bitrateNominal: Int
 )

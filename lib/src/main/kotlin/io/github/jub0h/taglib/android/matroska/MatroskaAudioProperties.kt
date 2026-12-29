@@ -18,7 +18,7 @@ import io.github.jub0h.taglib.android.TagSession
  * depth fields therefore describe TagLib's aggregate audio-properties result,
  * not a complete track inventory.
  */
-data class MatroskaAudioProperties(
+public data class MatroskaAudioProperties(
     val docType: String?,
     val docTypeVersion: Int?,
     val codecName: String?,

@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.mp4
 
 /** Identifies the concrete value type stored by a TagLib MP4 item. */
-enum class Mp4ItemType {
+public enum class Mp4ItemType {
     BOOL,
     INT,
     INT_PAIR,
@@ -16,7 +16,7 @@ enum class Mp4ItemType {
 }
 
 /** Identifies the TagLib ItemFactory handler selected for an MP4 item key. */
-enum class Mp4ItemHandler {
+public enum class Mp4ItemHandler {
     UNKNOWN,
     FREE_FORM,
     INT_PAIR,
@@ -35,14 +35,14 @@ enum class Mp4ItemHandler {
 }
 
 /** Image encoding values used by TagLib's MP4::CoverArt. */
-enum class Mp4CoverArtFormat(val nativeValue: Int) {
+public enum class Mp4CoverArtFormat(public val nativeValue: Int) {
     UNKNOWN(0),
     GIF(12),
     JPEG(13),
     PNG(14),
     BMP(27);
 
-    companion object {
+    public companion object {
         internal fun fromNative(value: Int): Mp4CoverArtFormat =
             entries.firstOrNull { it.nativeValue == value } ?: UNKNOWN
     }

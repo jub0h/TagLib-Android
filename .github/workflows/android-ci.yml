@@ -84,3 +84,11 @@ jobs:
             -Dorg.gradle.internal.repository.max.tentatives=6
             -Dorg.gradle.internal.repository.initial.backoff=5000
         run: ./gradlew :lib:lintDebug --stacktrace
+
+      - name: Verify Kotlin binary API compatibility
+        if: hashFiles('lib/api/lib.api') != ''
+        run: ./gradlew :lib:releaseApiCheck --stacktrace
+
+      - name: Report missing Kotlin binary API baseline
+        if: hashFiles('lib/api/lib.api') == ''
+        run: echo "::warning::The Kotlin binary API baseline is not committed yet. Generate it once with :lib:releaseApiDump and commit lib/api/lib.api."

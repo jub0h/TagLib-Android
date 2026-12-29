@@ -9,13 +9,13 @@ import java.util.Collections
  * exposes direct chapters and their displays, but not nested chapter atoms,
  * chapter tracks, segment references, or chapter processes.
  */
-class MatroskaChapterEdition @JvmOverloads constructor(
-    val uid: Long = 0L,
-    val isDefault: Boolean = false,
-    val isOrdered: Boolean = false,
+public class MatroskaChapterEdition @JvmOverloads constructor(
+    public val uid: Long = 0L,
+    public val isDefault: Boolean = false,
+    public val isOrdered: Boolean = false,
     chapters: List<MatroskaChapter>
 ) {
     /** Immutable direct-child chapters in their original order. */
-    val chapters: List<MatroskaChapter> =
+    public val chapters: List<MatroskaChapter> =
         Collections.unmodifiableList(chapters.toList())
 }

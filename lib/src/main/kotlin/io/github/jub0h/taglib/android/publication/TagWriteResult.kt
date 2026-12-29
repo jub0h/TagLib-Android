@@ -17,7 +17,7 @@ import java.util.LinkedHashMap
  * @property removedUnsupportedProperties Unsupported metadata entries
  * explicitly removed as part of the operation, when applicable.
  */
-class TagWriteResult(
+public class TagWriteResult(
     unhandledProperties: Map<String, List<String>>,
     removedUnsupportedProperties: List<String>
 ) {
@@ -25,13 +25,13 @@ class TagWriteResult(
     /**
      * Properties that the format could not apply.
      */
-    val unhandledProperties: Map<String, List<String>> =
+    public val unhandledProperties: Map<String, List<String>> =
         immutableProperties(unhandledProperties)
 
     /**
      * Unsupported metadata entries explicitly removed as part of the operation.
      */
-    val removedUnsupportedProperties: List<String> =
+    public val removedUnsupportedProperties: List<String> =
         Collections.unmodifiableList(
             ArrayList(removedUnsupportedProperties)
         )
@@ -42,12 +42,12 @@ class TagWriteResult(
      * This does not indicate whether the modified audio file has been saved
      * or published to its destination.
      */
-    val isComplete: Boolean
+    public val isComplete: Boolean
         get() = unhandledProperties.isEmpty()
 
     private companion object {
 
-        fun immutableProperties(
+        public fun immutableProperties(
             source: Map<String, List<String>>
         ): Map<String, List<String>> {
             val copy = LinkedHashMap<String, List<String>>(source.size)

@@ -6,7 +6,7 @@ package io.github.jub0h.taglib.android.diagnostics
  * [nativeCode] remains available on [TagLibDiagnostic] so unknown future values
  * are not discarded when a newer native backend is paired with an older API.
  */
-enum class TagLibDiagnosticCode {
+public enum class TagLibDiagnosticCode {
     INVALID_ARGUMENT,
     SOURCE_OPEN_FAILED,
     SOURCE_PERMISSION_DENIED,
@@ -36,7 +36,7 @@ enum class TagLibDiagnosticCode {
  * optional platform-specific POSIX error number. Resource measurements are
  * present only when the native layer measured them.
  */
-data class TagLibDiagnostic(
+public data class TagLibDiagnostic(
     val code: TagLibDiagnosticCode,
     val nativeCode: Int,
     val operation: String,

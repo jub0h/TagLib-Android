@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.mpeg
 
 /** MPEG-specific technical properties reported by TagLib. */
-data class MpegAudioProperties(
+public data class MpegAudioProperties(
     /** Common properties measured or inferred by TagLib. */
     val durationMillis: Long?,
     val bitrateKbps: Int?,
@@ -26,11 +26,11 @@ data class MpegAudioProperties(
     val vbrHeader: MpegVbrHeader?
 )
 
-enum class MpegVersion { MPEG_1, MPEG_2, MPEG_2_5, MPEG_4 }
+public enum class MpegVersion { MPEG_1, MPEG_2, MPEG_2_5, MPEG_4 }
 
-enum class MpegChannelMode { STEREO, JOINT_STEREO, DUAL_CHANNEL, SINGLE_CHANNEL }
+public enum class MpegChannelMode { STEREO, JOINT_STEREO, DUAL_CHANNEL, SINGLE_CHANNEL }
 
-enum class MpegChannelConfiguration {
+public enum class MpegChannelConfiguration {
     CUSTOM,
     FRONT_CENTER,
     FRONT_LEFT_RIGHT,

@@ -3,7 +3,7 @@ package io.github.jub0h.taglib.android.publication
 /**
  * Selects the verification work performed after publishing a content URI.
  */
-enum class PublishMode {
+public enum class PublishMode {
     /** Publishes using the existing provider checks without a read-back hash. */
     FAST,
 

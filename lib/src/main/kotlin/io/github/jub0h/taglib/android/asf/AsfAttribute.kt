@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.asf
 
 /** One detached ASF attribute value, including its language and stream selectors. */
-data class AsfAttribute(
+public data class AsfAttribute(
     val name: String,
     val value: AsfAttributeValue,
     val language: Int = 0,

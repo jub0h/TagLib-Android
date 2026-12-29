@@ -21,7 +21,7 @@ import java.io.File
  * Opening and metadata operations are synchronous and perform file I/O and
  * parsing. They must be called away from the Android main thread.
  */
-object TagLib {
+public object TagLib {
 
     /**
      * Returns the version reported by TagLib's `runtimeVersion()` API.
@@ -31,7 +31,7 @@ object TagLib {
      * linked TagLib library.
      */
     @JvmStatic
-    fun version(): VersionNumber = NativeSessionAdapter.tagLibVersion()
+    public fun version(): VersionNumber = NativeSessionAdapter.tagLibVersion()
 
     /**
      * Returns the version configured for this TagLib-Android binding build.
@@ -40,7 +40,7 @@ object TagLib {
      * Development builds default to `0.0.0-dev` until a release version is set.
      */
     @JvmStatic
-    fun bindingVersion(): String = BuildConfig.BINDING_VERSION
+    public fun bindingVersion(): String = BuildConfig.BINDING_VERSION
 
     /**
      * Opens a local file for read access.
@@ -53,7 +53,7 @@ object TagLib {
     @JvmStatic
     @JvmOverloads
     @Throws(TagLibException::class)
-    fun open(
+    public fun open(
         file: File,
         options: OpenOptions = OpenOptions.DEFAULT
     ): TagSession {
@@ -86,7 +86,7 @@ object TagLib {
     @JvmStatic
     @JvmOverloads
     @Throws(TagLibException::class)
-    fun open(
+    public fun open(
         descriptor: ParcelFileDescriptor,
         options: OpenOptions = OpenOptions.DEFAULT
     ): TagSession {
@@ -110,7 +110,7 @@ object TagLib {
     @JvmStatic
     @JvmOverloads
     @Throws(TagLibException::class)
-    fun open(
+    public fun open(
         context: Context,
         file: File,
         options: OpenOptions = OpenOptions.DEFAULT
@@ -138,7 +138,7 @@ object TagLib {
     @JvmStatic
     @JvmOverloads
     @Throws(TagLibException::class)
-    fun open(
+    public fun open(
         path: String,
         options: OpenOptions = OpenOptions.DEFAULT
     ): TagSession {
@@ -164,7 +164,7 @@ object TagLib {
     @JvmStatic
     @JvmOverloads
     @Throws(TagLibException::class)
-    fun open(
+    public fun open(
         context: Context,
         path: String,
         options: OpenOptions = OpenOptions.DEFAULT
@@ -193,7 +193,7 @@ object TagLib {
     @JvmStatic
     @JvmOverloads
     @Throws(TagLibException::class)
-    fun open(
+    public fun open(
         context: Context,
         uri: Uri,
         options: OpenOptions = OpenOptions.DEFAULT
@@ -244,7 +244,7 @@ object TagLib {
      */
     @JvmStatic
     @Throws(TagLibException::class)
-    fun requestWritePermission(context: Context, uris: List<Uri>): IntentSender {
+    public fun requestWritePermission(context: Context, uris: List<Uri>): IntentSender {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             throw UnsupportedOperationException(
                 "MediaStore write requests require Android 11 (API 30) or newer."
@@ -263,10 +263,10 @@ object TagLib {
 
     @android.annotation.TargetApi(Build.VERSION_CODES.R)
     private object MediaStoreApi30 {
-        fun isMediaStoreUri(uri: Uri): Boolean =
+        public fun isMediaStoreUri(uri: Uri): Boolean =
             uri.scheme.equals("content", ignoreCase = true) && uri.authority == MediaStore.AUTHORITY
 
-        fun createWriteRequest(
+        public fun createWriteRequest(
             contentResolver: ContentResolver,
             uris: List<Uri>
         ): IntentSender = MediaStore.createWriteRequest(contentResolver, uris).intentSender

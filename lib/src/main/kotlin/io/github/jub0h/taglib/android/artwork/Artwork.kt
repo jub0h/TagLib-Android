@@ -9,7 +9,7 @@ import io.github.jub0h.taglib.android.core.ComplexValue
  * [UNKNOWN] is used when TagLib reports a category not represented here. The
  * original TagLib category remains available through [ArtworkInfo.nativeType].
  */
-enum class PictureType {
+public enum class PictureType {
     OTHER,
     FILE_ICON,
     OTHER_FILE_ICON,
@@ -33,7 +33,7 @@ enum class PictureType {
     PUBLISHER_LOGO,
     UNKNOWN;
 
-    companion object {
+    public companion object {
         internal fun fromNative(value: String?): PictureType {
             val normalized = value.orEmpty().filter(Char::isLetterOrDigit).uppercase()
             return when (normalized) {
@@ -70,7 +70,7 @@ enum class PictureType {
  * A MIME type or dimensions may be absent or may reflect untrusted file
  * metadata; consumers must not treat them as proof that the bytes are valid.
  */
-data class ArtworkInfo(
+public data class ArtworkInfo(
     val index: Int,
     val sizeBytes: Long,
     val mimeType: String?,
@@ -90,8 +90,8 @@ data class ArtworkInfo(
  * defensive copy. The internal JNI path may adopt a freshly allocated native
  * transport array without making an unnecessary second copy.
  */
-class EmbeddedPicture private constructor(
-    val info: ArtworkInfo,
+public class EmbeddedPicture private constructor(
+    public val info: ArtworkInfo,
     data: ByteArray,
     copyData: Boolean
 ) {
@@ -100,15 +100,15 @@ class EmbeddedPicture private constructor(
     private val content = if (copyData) data.copyOf() else data
 
     /** Returns a defensive copy of the original embedded image bytes. */
-    val data: ByteArray
+    public val data: ByteArray
         get() = content.copyOf()
 
     /** Returns the number of original image bytes. */
-    val sizeBytes: Long
+    public val sizeBytes: Long
         get() = content.size.toLong()
 
     internal companion object {
-        fun fromNativeData(info: ArtworkInfo, data: ByteArray): EmbeddedPicture =
+        public fun fromNativeData(info: ArtworkInfo, data: ByteArray): EmbeddedPicture =
             EmbeddedPicture(info, data, false)
     }
 }

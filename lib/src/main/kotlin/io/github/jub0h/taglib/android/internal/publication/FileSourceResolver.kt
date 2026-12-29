@@ -28,7 +28,7 @@ internal object FileSourceResolver {
      * Only the resulting filesystem location may be retained by a session;
      * neither the supplied context nor its application context is retained.
      */
-    fun workingDirectory(context: Context): File {
+    public fun workingDirectory(context: Context): File {
         val applicationContext = context.applicationContext ?: context
         return File(
             File(applicationContext.noBackupFilesDir, "taglib-android"),
@@ -43,7 +43,7 @@ internal object FileSourceResolver {
      * returns. The returned descriptor is owned by the TagSession. Seekability
      * and regular-file requirements are checked again by the native stream layer.
      */
-    fun duplicate(source: ParcelFileDescriptor): ParcelFileDescriptor {
+    public fun duplicate(source: ParcelFileDescriptor): ParcelFileDescriptor {
         if (!source.fileDescriptor.valid()) {
             throw TagLibSourceException(
                 "The source parcel descriptor is no longer valid."
@@ -68,7 +68,7 @@ internal object FileSourceResolver {
     /**
      * Opens a local filesystem file in read-only mode.
      */
-    fun open(file: File): ParcelFileDescriptor {
+    public fun open(file: File): ParcelFileDescriptor {
         return try {
             ParcelFileDescriptor.open(
                 file,
@@ -93,7 +93,7 @@ internal object FileSourceResolver {
      * Multiple hard links are rejected because replacing one directory entry
      * would otherwise silently detach it from the other names.
      */
-    fun openPublicationTarget(
+    public fun openPublicationTarget(
         file: File,
         source: ParcelFileDescriptor
     ): LocalPublicationTarget {
@@ -162,7 +162,7 @@ internal object FileSourceResolver {
     /**
      * Resolves a supported Android URI into a parcel descriptor.
      */
-    fun open(
+    public fun open(
         context: Context,
         uri: Uri
     ): ParcelFileDescriptor {

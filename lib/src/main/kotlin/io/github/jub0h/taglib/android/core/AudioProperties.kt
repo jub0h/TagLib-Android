@@ -18,7 +18,7 @@ package io.github.jub0h.taglib.android.core
  * @property sampleRateHz Audio sample rate in hertz.
  * @property channels Number of audio channels.
  */
-data class AudioProperties(
+public data class AudioProperties(
     val durationMillis: Long?,
     val bitrateKbps: Int?,
     val sampleRateHz: Int?,
@@ -32,15 +32,15 @@ data class AudioProperties(
      * This value is derived from [durationMillis] and is null when no
      * non-negative duration measurement is available.
      */
-    val lengthInSeconds: Long?
+    public val lengthInSeconds: Long?
         get() = durationMillis?.div(1_000L)
 
     /** Audio duration in milliseconds, using TagLib's `lengthInMilliseconds()` value. */
-    val lengthInMilliseconds: Long?
+    public val lengthInMilliseconds: Long?
         get() = durationMillis
 
     /** Compatibility alias for [lengthInSeconds]. */
-    val durationSeconds: Long?
+    public val durationSeconds: Long?
         get() = lengthInSeconds
 }
 
@@ -54,7 +54,7 @@ data class AudioProperties(
  * [io.github.jub0h.taglib.android.matroska.MatroskaReadStyle] because that
  * option also controls container scanning and mutation safety.
  */
-enum class AudioPropertiesReadStyle {
+public enum class AudioPropertiesReadStyle {
     /** Read as little of the source as possible. */
     FAST,
 

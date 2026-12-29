@@ -12,7 +12,7 @@ import io.github.jub0h.taglib.android.OpenOptions
  * window, because unseen Tags, Attachments, or Chapters cannot be ruled out.
  * Choose AVERAGE or ACCURATE when a large file may need metadata mutation.
  */
-enum class MatroskaReadStyle {
+public enum class MatroskaReadStyle {
     FAST,
     AVERAGE,
     ACCURATE
@@ -28,7 +28,7 @@ enum class MatroskaReadStyle {
  * Tags block, attachments, chapters, or other reported complex elements, so
  * deferred attachment payloads and unmodelled tag children are not discarded.
  */
-enum class MatroskaWriteStyle {
+public enum class MatroskaWriteStyle {
     COMPACT,
     DO_NOT_SHRINK,
     AVOID_INSERT

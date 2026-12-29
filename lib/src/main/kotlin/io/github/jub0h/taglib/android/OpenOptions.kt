@@ -12,7 +12,7 @@ import io.github.jub0h.taglib.android.matroska.MatroskaReadStyle
  * The numeric defaults are provisional until they have been measured against
  * the project's real and adversarial audio corpus.
  */
-enum class ResourceProfile {
+public enum class ResourceProfile {
     SAFE_DEFAULTS,
     RELAXED
 }
@@ -38,7 +38,7 @@ enum class ResourceProfile {
  * @property maxEbmlBinaryElementBytes Maximum size of one explicitly requested EBML binary element.
  * @property maxTotalEbmlBinaryBytes Maximum cumulative EBML binary bytes read by one session.
  */
-data class ResourceLimits @JvmOverloads constructor(
+public data class ResourceLimits @JvmOverloads constructor(
     val maxFileSizeBytes: Long?,
     val maxSingleReadBytes: Int,
     val maxMetadataBytes: Long,
@@ -137,7 +137,7 @@ data class ResourceLimits @JvmOverloads constructor(
         }
     }
 
-    companion object {
+    public companion object {
         private const val DEFAULT_MAX_ARTWORK_BYTES = 8L * 1024L * 1024L
         private const val DEFAULT_MAX_ARTWORK_COUNT = 16
         private const val DEFAULT_MAX_TOTAL_ARTWORK_BYTES = 24L * 1024L * 1024L
@@ -180,18 +180,18 @@ data class ResourceLimits @JvmOverloads constructor(
  * The resulting options are captured by the native session and cannot be
  * changed while that session is parsing.
  */
-class OpenOptions @JvmOverloads constructor(
-    val profile: ResourceProfile = ResourceProfile.SAFE_DEFAULTS,
+public class OpenOptions @JvmOverloads constructor(
+    public val profile: ResourceProfile = ResourceProfile.SAFE_DEFAULTS,
     resourceLimits: ResourceLimits? = null,
-    val matroskaReadStyle: MatroskaReadStyle = MatroskaReadStyle.FAST,
-    val audioPropertiesReadStyle: AudioPropertiesReadStyle = AudioPropertiesReadStyle.AVERAGE
+    public val matroskaReadStyle: MatroskaReadStyle = MatroskaReadStyle.FAST,
+    public val audioPropertiesReadStyle: AudioPropertiesReadStyle = AudioPropertiesReadStyle.AVERAGE
 ) {
-    val resourceLimits: ResourceLimits =
+    public val resourceLimits: ResourceLimits =
         resourceLimits ?: ResourceLimitProfiles.forProfile(profile)
 
-    companion object {
+    public companion object {
         @JvmField
-        val DEFAULT = OpenOptions()
+        public val DEFAULT: OpenOptions = OpenOptions()
     }
 }
 
@@ -201,7 +201,7 @@ class OpenOptions @JvmOverloads constructor(
  */
 private object ResourceLimitProfiles {
 
-    fun forProfile(profile: ResourceProfile): ResourceLimits {
+    public fun forProfile(profile: ResourceProfile): ResourceLimits {
         return when (profile) {
             ResourceProfile.SAFE_DEFAULTS -> ResourceLimits(
                 maxFileSizeBytes = 8L * 1024L * 1024L * 1024L,

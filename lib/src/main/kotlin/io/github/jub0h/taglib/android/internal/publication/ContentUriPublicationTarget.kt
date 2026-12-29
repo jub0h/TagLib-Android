@@ -20,7 +20,7 @@ internal class ContentUriPublicationTarget(
     private var retainedResolver: ContentResolver? = contentResolver
     private var retainedUri: Uri? = uri
 
-    fun openWritableDescriptor(): ParcelFileDescriptor {
+    public fun openWritableDescriptor(): ParcelFileDescriptor {
         val resolver = retainedResolver
             ?: throw IllegalStateException("The content publication target is closed.")
         val destinationUri = retainedUri
@@ -61,7 +61,7 @@ internal class ContentUriPublicationTarget(
      * A provider that refuses read access, or fails while streaming the
      * descriptor, produces UNAVAILABLE rather than a false verification.
      */
-    fun verifyReadable(expectedSize: Long, expectedDigest: ByteArray): VerificationResult {
+    public fun verifyReadable(expectedSize: Long, expectedDigest: ByteArray): VerificationResult {
         val resolver = retainedResolver ?: return VerificationResult.UNAVAILABLE
         val destinationUri = retainedUri ?: return VerificationResult.UNAVAILABLE
         val descriptor = try {
@@ -127,7 +127,7 @@ internal class ContentUriPublicationTarget(
 
     @TargetApi(Build.VERSION_CODES.Q)
     private object Api29 {
-        fun open(resolver: ContentResolver, uri: Uri): ParcelFileDescriptor? {
+        public fun open(resolver: ContentResolver, uri: Uri): ParcelFileDescriptor? {
             return try {
                 resolver.openFileDescriptor(uri, "rw")
             } catch (cause: android.app.RecoverableSecurityException) {

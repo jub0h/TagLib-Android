@@ -8,17 +8,17 @@ package io.github.jub0h.taglib.android.riff
  * TagLib and is empty for standard AIFF. Bit depth is null when TagLib reports
  * no positive value; the unsigned sample-frame count preserves zero.
  */
-class AiffAudioProperties internal constructor(
-    val bitsPerSample: Int?,
-    val sampleFrames: Long?,
-    val isAiffC: Boolean,
+public class AiffAudioProperties internal constructor(
+    public val bitsPerSample: Int?,
+    public val sampleFrames: Long?,
+    public val isAiffC: Boolean,
     compressionType: ByteArray,
-    val compressionName: String
+    public val compressionName: String
 ) {
     private val compressionTypeBytes = compressionType.copyOf()
 
     /** Returns a detached copy of the raw AIFF-C compression identifier. */
-    val compressionType: ByteArray
+    public val compressionType: ByteArray
         get() = compressionTypeBytes.copyOf()
 
     init {

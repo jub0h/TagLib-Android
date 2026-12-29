@@ -18,7 +18,7 @@ import io.github.jub0h.taglib.android.diagnostics.TagLibDiagnosticCode
  */
 internal object NativeExceptionMapper {
 
-    fun toPublic(cause: NativeTagLibException): Exception {
+    public fun toPublic(cause: NativeTagLibException): Exception {
         val exception = when (cause.code) {
             NativeErrorCode.INVALID_ARGUMENT -> if (
                 cause.operation == "publish" || cause.operation == "publishContentUri"

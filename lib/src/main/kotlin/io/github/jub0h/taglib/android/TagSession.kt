@@ -4,6 +4,7 @@ import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import android.util.Log
 import io.github.jub0h.taglib.android.ape.ApeAudioProperties
 import io.github.jub0h.taglib.android.ape.ApeFileInfo
 import io.github.jub0h.taglib.android.ape.ApeItem
@@ -98,9 +99,13 @@ import io.github.jub0h.taglib.android.tracker.S3mAudioProperties
 import io.github.jub0h.taglib.android.tracker.XmAudioProperties
 import java.io.Closeable
 import java.io.IOException
+import java.lang.ref.PhantomReference
+import java.lang.ref.ReferenceQueue
 import java.security.MessageDigest
 import java.util.Collections
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Represents an opened audio source, its native TagLib parser, an optional
@@ -113,7 +118,7 @@ import java.util.UUID
  * not run on the Android main thread. Mutations and save affect only a private
  * Working Copy; publish explicitly writes that copy to the original destination.
  */
-class TagSession internal constructor(
+public class TagSession internal constructor(
     private val parcelFileDescriptor: ParcelFileDescriptor,
     options: OpenOptions,
     internal val workingCopy: WorkingCopy?,
@@ -126,38 +131,41 @@ class TagSession internal constructor(
     private val resourceLimits = options.resourceLimits
     private var closed = false
     private val nativeHandle: Long
+    private val cleanupSession: () -> Throwable?
 
     init {
+        var openedNativeHandle = 0L
+        var cleanupAction: TagSessionCleanupAction? = null
+
         try {
-            nativeHandle = NativeSessionAdapter.open(
+            openedNativeHandle = NativeSessionAdapter.open(
                 sourceFileDescriptor = parcelFileDescriptor.fd,
                 workingCopyFileDescriptor = workingCopy?.parcelFileDescriptor?.fd ?: -1,
                 options = options
             )
-            check(nativeHandle != 0L) {
+            check(openedNativeHandle != 0L) {
                 "The native backend returned an invalid session handle."
             }
+            nativeHandle = openedNativeHandle
+
+            val action = TagSessionCleanupAction(
+                nativeHandle = openedNativeHandle,
+                sourceDescriptor = parcelFileDescriptor,
+                workingCopy = workingCopy,
+                publicationTarget = publicationTarget,
+                contentUriPublicationTarget = contentUriPublicationTarget
+            )
+            cleanupAction = action
+            cleanupSession = TagSessionCleanupRegistry.register(this, action)
         } catch (failure: Throwable) {
-            try {
-                parcelFileDescriptor.close()
-            } catch (cleanupFailure: Throwable) {
-                failure.addSuppressed(cleanupFailure)
-            }
-            try {
-                workingCopy?.close()
-            } catch (cleanupFailure: Throwable) {
-                failure.addSuppressed(cleanupFailure)
-            }
-            try {
-                publicationTarget?.close()
-            } catch (cleanupFailure: Throwable) {
-                failure.addSuppressed(cleanupFailure)
-            }
-            try {
-                contentUriPublicationTarget?.close()
-            } catch (cleanupFailure: Throwable) {
-                failure.addSuppressed(cleanupFailure)
-            }
+            val action = cleanupAction ?: TagSessionCleanupAction(
+                nativeHandle = openedNativeHandle,
+                sourceDescriptor = parcelFileDescriptor,
+                workingCopy = workingCopy,
+                publicationTarget = publicationTarget,
+                contentUriPublicationTarget = contentUriPublicationTarget
+            )
+            action.cleanup()?.let(failure::addSuppressed)
             throw failure
         }
     }
@@ -165,14 +173,14 @@ class TagSession internal constructor(
     /**
      * Indicates whether this session has been closed.
      */
-    val isClosed: Boolean
+    public val isClosed: Boolean
         get() = synchronized(lock) { closed }
 
     /**
      * Returns a detached snapshot of common technical audio properties.
      */
     @get:Throws(TagLibException::class)
-    val audioProperties: AudioProperties
+    public val audioProperties: AudioProperties
         get() = withNativeSession(NativeSessionAdapter::audioProperties)
 
     /**
@@ -182,12 +190,12 @@ class TagSession internal constructor(
      * work performed outside the binding's instrumented stream and budget helpers.
      */
     @get:Throws(TagLibException::class)
-    val ioMetrics: TagSessionMetrics
+    public val ioMetrics: TagSessionMetrics
         get() = withNativeSession(NativeSessionAdapter::ioMetrics)
 
     /** Returns DSDIFF-specific bit depth and sample-count properties, or null for other formats. */
     @get:Throws(TagLibException::class)
-    val dsdiffAudioProperties: DsdiffAudioProperties?
+    public val dsdiffAudioProperties: DsdiffAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::dsdiffAudioProperties)
 
     /**
@@ -195,7 +203,7 @@ class TagSession internal constructor(
      * Child records refer to their root container through [DsdiffChunkInfo.parentIndex].
      */
     @get:Throws(TagLibException::class)
-    val dsdiffChunkSnapshot: DsdiffChunkSnapshot?
+    public val dsdiffChunkSnapshot: DsdiffChunkSnapshot?
         get() = withNativeSession { handle ->
             NativeSessionAdapter.dsdiffChunkSnapshot(handle, resourceLimits)
         }
@@ -205,7 +213,7 @@ class TagSession internal constructor(
      * Obtain a fresh [dsdiffChunkSnapshot] after any metadata mutation that may rewrite chunks.
      */
     @Throws(TagLibException::class)
-    fun readDsdiffChunkData(index: Int): ByteArray {
+    public fun readDsdiffChunkData(index: Int): ByteArray {
         require(index >= 0) { "The DSDIFF chunk index must not be negative." }
         return withNativeSession { handle ->
             NativeSessionAdapter.readDsdiffChunkData(handle, index, resourceLimits)
@@ -214,62 +222,62 @@ class TagSession internal constructor(
 
     /** Returns AIFF/AIFF-C technical properties, or null for other formats. */
     @get:Throws(TagLibException::class)
-    val aiffAudioProperties: AiffAudioProperties?
+    public val aiffAudioProperties: AiffAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::aiffAudioProperties)
 
     /** Returns detached WAVE format ID, bit depth, and sample-frame properties, or null when unavailable. */
     @get:Throws(TagLibException::class)
-    val wavAudioProperties: WavAudioProperties?
+    public val wavAudioProperties: WavAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::wavAudioProperties)
 
     /** Returns a detached DSF-specific audio-properties snapshot for DSF sessions. */
     @get:Throws(TagLibException::class)
-    val dsfAudioProperties: DsfAudioProperties?
+    public val dsfAudioProperties: DsfAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::dsfAudioProperties)
 
     /** Returns MP4-specific technical properties, or null for non-MP4 sessions. */
     @get:Throws(TagLibException::class)
-    val mp4AudioProperties: Mp4AudioProperties?
+    public val mp4AudioProperties: Mp4AudioProperties?
         get() = withNativeSession(NativeSessionAdapter::mp4AudioProperties)
 
     /** Returns MPEG-specific properties, or null for non-MPEG sessions. */
     @get:Throws(TagLibException::class)
-    val mpegProperties: MpegAudioProperties?
+    public val mpegProperties: MpegAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::mpegAudioProperties)
 
     /** Returns FLAC-specific technical properties, or null for non-FLAC sessions. */
     @get:Throws(TagLibException::class)
-    val flacAudioProperties: FlacAudioProperties?
+    public val flacAudioProperties: FlacAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::flacAudioProperties)
 
     /** Returns FLAC metadata-presence flags, or null for non-FLAC sessions. */
     @get:Throws(TagLibException::class)
-    val flacMetadataInfo: FlacMetadataInfo?
+    public val flacMetadataInfo: FlacMetadataInfo?
         get() = withNativeSession(NativeSessionAdapter::flacMetadataInfo)
 
     /** Returns Vorbis identification-header properties, or null for other formats. */
     @get:Throws(TagLibException::class)
-    val vorbisAudioProperties: VorbisAudioProperties?
+    public val vorbisAudioProperties: VorbisAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::vorbisAudioProperties)
 
     /** Returns Opus identification-header properties, or null for other formats. */
     @get:Throws(TagLibException::class)
-    val opusAudioProperties: OpusAudioProperties?
+    public val opusAudioProperties: OpusAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::opusAudioProperties)
 
     /** Returns Speex identification-header properties, or null for other formats. */
     @get:Throws(TagLibException::class)
-    val speexAudioProperties: SpeexAudioProperties?
+    public val speexAudioProperties: SpeexAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::speexAudioProperties)
 
     /** Returns Ogg FLAC STREAMINFO properties using the shared FLAC model, or null for other formats. */
     @get:Throws(TagLibException::class)
-    val oggFlacAudioProperties: FlacAudioProperties?
+    public val oggFlacAudioProperties: FlacAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::oggFlacAudioProperties)
 
     /** Returns the physical pages and logical streams of an Ogg container, or null for non-Ogg files. */
     @get:Throws(TagLibException::class)
-    val oggContainerInfo: OggContainerInfo?
+    public val oggContainerInfo: OggContainerInfo?
         get() = withNativeSession(NativeSessionAdapter::oggContainerInfo)
 
     /**
@@ -277,7 +285,7 @@ class TagSession internal constructor(
      * Returns null for non-Ogg sessions and rejects indexes outside the page list.
      */
     @Throws(TagLibException::class)
-    fun readOggPage(index: Int): OggPageData? {
+    public fun readOggPage(index: Int): OggPageData? {
         require(index >= 0) { "Ogg page index must not be negative." }
         return withNativeSession { handle -> NativeSessionAdapter.readOggPage(handle, index) }
     }
@@ -289,7 +297,7 @@ class TagSession internal constructor(
      */
     @get:Throws(TagLibException::class)
     @set:Throws(TagLibException::class)
-    var flacIXMLData: String?
+    public var flacIXMLData: String?
         get() = withNativeSession(NativeSessionAdapter::flacIXMLData)
         set(value) {
             NativeSessionAdapter.validateFlacIXMLDataInput(value, resourceLimits)
@@ -303,7 +311,7 @@ class TagSession internal constructor(
      */
     @get:Throws(TagLibException::class)
     @set:Throws(TagLibException::class)
-    var flacBextData: ByteArray?
+    public var flacBextData: ByteArray?
         get() = withNativeSession(NativeSessionAdapter::flacBextData)?.copyOf()
         set(value) {
             NativeSessionAdapter.validateFlacBextDataInput(value, resourceLimits)
@@ -314,7 +322,7 @@ class TagSession internal constructor(
 
     /** Returns a detached XiphComment snapshot when the parser exposes one. */
     @get:Throws(TagLibException::class)
-    val xiphCommentInfo: XiphCommentInfo?
+    public val xiphCommentInfo: XiphCommentInfo?
         get() = withNativeSession(NativeSessionAdapter::xiphCommentInfo)
 
     /**
@@ -324,7 +332,7 @@ class TagSession internal constructor(
      * Sessions opened without Context remain read-only and parse the original.
      */
     @get:Throws(TagLibException::class)
-    val formatInfo: AudioFormatInfo
+    public val formatInfo: AudioFormatInfo
         get() = withNativeSession(NativeSessionAdapter::formatInfo)
 
     /**
@@ -333,7 +341,7 @@ class TagSession internal constructor(
      * by empty snapshots with [AudioTagSnapshot.presentInSource] set to false.
      */
     @Throws(TagLibException::class)
-    fun tagSnapshots(): List<AudioTagSnapshot> = withNativeSession { handle ->
+    public fun tagSnapshots(): List<AudioTagSnapshot> = withNativeSession { handle ->
         NativeSessionAdapter.tagSnapshots(handle)
     }
 
@@ -348,7 +356,7 @@ class TagSession internal constructor(
      * remain the source of raw payload data.
      */
     @Throws(TagLibException::class)
-    fun metadataPreservationReport(): MetadataPreservationReport = withNativeSession { handle ->
+    public fun metadataPreservationReport(): MetadataPreservationReport = withNativeSession { handle ->
         val format = NativeSessionAdapter.formatInfo(handle).format
         val entries = ArrayList<MetadataPreservationEntry>()
         val limitations = ArrayList<MetadataPreservationLimitation>()
@@ -627,13 +635,13 @@ class TagSession internal constructor(
      * Checks whether [type] was present in the source when this session opened.
      */
     @Throws(TagLibException::class)
-    fun hasTag(type: AudioTagType): Boolean = withNativeSession { handle ->
+    public fun hasTag(type: AudioTagType): Boolean = withNativeSession { handle ->
         NativeSessionAdapter.hasTag(handle, type)
     }
 
     /** Returns whether the current MP4 atom tree contains `moov/udta/meta/ilst`. */
     @Throws(TagLibException::class)
-    fun hasMp4Tag(): Boolean = withNativeSession(NativeSessionAdapter::hasMp4Tag)
+    public fun hasMp4Tag(): Boolean = withNativeSession(NativeSessionAdapter::hasMp4Tag)
 
     /**
      * Creates the in-memory tag object for [type] when the format exposes it.
@@ -641,7 +649,7 @@ class TagSession internal constructor(
      * and [save] is called.
      */
     @Throws(TagLibException::class)
-    fun createTag(type: AudioTagType) {
+    public fun createTag(type: AudioTagType): Unit {
         withNativeSession { handle -> NativeSessionAdapter.createTag(handle, type) }
     }
 
@@ -654,7 +662,7 @@ class TagSession internal constructor(
      * direct children because TagLib removes that complete container.
      */
     @Throws(TagLibException::class)
-    fun stripTag(type: AudioTagType) {
+    public fun stripTag(type: AudioTagType): Unit {
         withNativeSession { handle -> NativeSessionAdapter.stripTag(handle, type) }
     }
 
@@ -664,7 +672,7 @@ class TagSession internal constructor(
      * or the movie duration and are not stored as independent fields.
      */
     @Throws(TagLibException::class)
-    fun mp4Chapters(system: Mp4ChapterSystem): Mp4ChapterList = withNativeSession { handle ->
+    public fun mp4Chapters(system: Mp4ChapterSystem): Mp4ChapterList = withNativeSession { handle ->
         NativeSessionAdapter.mp4Chapters(handle, system, resourceLimits)
     }
 
@@ -674,7 +682,7 @@ class TagSession internal constructor(
      * durations are derived metadata and are ignored by this write operation.
      */
     @Throws(TagLibException::class)
-    fun setMp4Chapters(system: Mp4ChapterSystem, chapters: List<Mp4Chapter>): Boolean {
+    public fun setMp4Chapters(system: Mp4ChapterSystem, chapters: List<Mp4Chapter>): Boolean {
         val snapshot = chapters.toList()
         NativeSessionAdapter.validateMp4ChaptersInput(system, snapshot, resourceLimits)
         return withNativeSession { handle ->
@@ -684,7 +692,7 @@ class TagSession internal constructor(
 
     /** Removes only the selected MP4 chapter representation from the Working Copy. */
     @Throws(TagLibException::class)
-    fun removeMp4Chapters(system: Mp4ChapterSystem): Boolean = withNativeSession { handle ->
+    public fun removeMp4Chapters(system: Mp4ChapterSystem): Boolean = withNativeSession { handle ->
         NativeSessionAdapter.removeMp4Chapters(handle, system)
     }
 
@@ -694,7 +702,7 @@ class TagSession internal constructor(
      * mutation. Atom payload bytes are read separately through [mp4AtomPayload].
      */
     @Throws(TagLibException::class)
-    fun mp4Atoms(): List<Mp4Atom> = withNativeSession { handle ->
+    public fun mp4Atoms(): List<Mp4Atom> = withNativeSession { handle ->
         NativeSessionAdapter.mp4Atoms(handle, resourceLimits, mp4AtomSnapshotOwner)
     }
 
@@ -704,43 +712,43 @@ class TagSession internal constructor(
      * by maxMetadataBytes. The returned byte array is detached from the source.
      */
     @Throws(TagLibException::class)
-    fun mp4AtomPayload(atom: Mp4Atom): ByteArray = withNativeSession { handle ->
+    public fun mp4AtomPayload(atom: Mp4Atom): ByteArray = withNativeSession { handle ->
         NativeSessionAdapter.mp4AtomPayload(handle, atom, resourceLimits, mp4AtomSnapshotOwner)
     }
 
     /** Returns a detached snapshot of APE items in TagLib map-key order. */
     @Throws(TagLibException::class)
-    fun apeItems(): List<ApeItem> = withNativeSession { handle ->
+    public fun apeItems(): List<ApeItem> = withNativeSession { handle ->
         NativeSessionAdapter.apeItems(handle, resourceLimits)
     }
 
     /** Returns one APE item using APE's case-insensitive key lookup, or null. */
     @Throws(TagLibException::class)
-    fun apeItem(key: String): ApeItem? = withNativeSession { handle ->
+    public fun apeItem(key: String): ApeItem? = withNativeSession { handle ->
         NativeSessionAdapter.apeItem(handle, key, resourceLimits)
     }
 
     /** Returns detached ASF attributes in TagLib map-key and per-key value order. */
     @Throws(TagLibException::class)
-    fun asfAttributes(): List<AsfAttribute> = withNativeSession { handle ->
+    public fun asfAttributes(): List<AsfAttribute> = withNativeSession { handle ->
         NativeSessionAdapter.asfAttributes(handle, resourceLimits)
     }
 
     /** Returns all values for one exact ASF attribute name, or an empty list. */
     @Throws(TagLibException::class)
-    fun asfAttributes(name: String): List<AsfAttribute> = withNativeSession { handle ->
+    public fun asfAttributes(name: String): List<AsfAttribute> = withNativeSession { handle ->
         NativeSessionAdapter.asfAttributes(handle, name, resourceLimits)
     }
 
     /** Returns whether the exact ASF attribute name is present. */
     @Throws(TagLibException::class)
-    fun hasAsfAttribute(name: String): Boolean = withNativeSession { handle ->
+    public fun hasAsfAttribute(name: String): Boolean = withNativeSession { handle ->
         NativeSessionAdapter.hasAsfAttribute(handle, name, resourceLimits)
     }
 
     /** Replaces every value for [attribute.name] with this one attribute value. */
     @Throws(TagLibException::class)
-    fun setAsfAttribute(attribute: AsfAttribute) {
+    public fun setAsfAttribute(attribute: AsfAttribute): Unit {
         NativeSessionAdapter.validateAsfAttributeInput(attribute, resourceLimits)
         withNativeSession { handle ->
             NativeSessionAdapter.setAsfAttribute(handle, attribute, resourceLimits)
@@ -749,7 +757,7 @@ class TagSession internal constructor(
 
     /** Replaces the complete multivalue collection for [name]. */
     @Throws(TagLibException::class)
-    fun setAsfAttributes(name: String, attributes: List<AsfAttribute>) {
+    public fun setAsfAttributes(name: String, attributes: List<AsfAttribute>): Unit {
         val snapshot = attributes.toList()
         NativeSessionAdapter.validateAsfAttributesInput(name, snapshot, resourceLimits)
         withNativeSession { handle ->
@@ -759,7 +767,7 @@ class TagSession internal constructor(
 
     /** Appends one value without replacing the existing ASF attribute values. */
     @Throws(TagLibException::class)
-    fun addAsfAttribute(attribute: AsfAttribute) {
+    public fun addAsfAttribute(attribute: AsfAttribute): Unit {
         NativeSessionAdapter.validateAsfAttributeInput(attribute, resourceLimits)
         withNativeSession { handle ->
             NativeSessionAdapter.addAsfAttribute(handle, attribute, resourceLimits)
@@ -768,7 +776,7 @@ class TagSession internal constructor(
 
     /** Removes every value for the exact ASF attribute [name]. */
     @Throws(TagLibException::class)
-    fun removeAsfAttribute(name: String) {
+    public fun removeAsfAttribute(name: String): Unit {
         NativeSessionAdapter.validateAsfAttributeNameInput(name, resourceLimits)
         withNativeSession { handle ->
             NativeSessionAdapter.removeAsfAttribute(handle, name, resourceLimits)
@@ -777,37 +785,37 @@ class TagSession internal constructor(
 
     /** Returns APE source/footer information, or null for formats without APE_V2. */
     @get:Throws(TagLibException::class)
-    val apeTagInfo: ApeTagInfo?
+    public val apeTagInfo: ApeTagInfo?
         get() = withNativeSession(NativeSessionAdapter::apeTagInfo)
 
     /** Returns original APE and ID3v1 tag presence for Monkey's Audio files, or null for other formats. */
     @get:Throws(TagLibException::class)
-    val apeFileInfo: ApeFileInfo?
+    public val apeFileInfo: ApeFileInfo?
         get() = withNativeSession(NativeSessionAdapter::apeFileInfo)
 
     /** Returns Monkey's Audio-specific technical properties, or null for other formats. */
     @get:Throws(TagLibException::class)
-    val apeAudioProperties: ApeAudioProperties?
+    public val apeAudioProperties: ApeAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::apeAudioProperties)
 
     /** Returns Musepack-specific technical properties, or null for other formats. */
     @get:Throws(TagLibException::class)
-    val mpcAudioProperties: MpcAudioProperties?
+    public val mpcAudioProperties: MpcAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::mpcAudioProperties)
 
     /** Returns TrueAudio-specific technical properties, or null for other formats. */
     @get:Throws(TagLibException::class)
-    val ttaAudioProperties: TtaAudioProperties?
+    public val ttaAudioProperties: TtaAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::ttaAudioProperties)
 
     /** Returns WavPack-specific technical properties, or null for other formats or an unparsed stream header. */
     @get:Throws(TagLibException::class)
-    val wavPackAudioProperties: WavPackAudioProperties?
+    public val wavPackAudioProperties: WavPackAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::wavPackAudioProperties)
 
     /** Returns Matroska-specific technical properties, or null for non-Matroska sessions. */
     @get:Throws(TagLibException::class)
-    val matroskaAudioProperties: MatroskaAudioProperties?
+    public val matroskaAudioProperties: MatroskaAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::matroskaAudioProperties)
 
 
@@ -818,32 +826,32 @@ class TagSession internal constructor(
      * window; use AVERAGE or ACCURATE when a complete Segment scan is required.
      */
     @Throws(TagLibException::class)
-    fun matroskaSimpleTags(): List<MatroskaSimpleTag> = withNativeSession { handle ->
+    public fun matroskaSimpleTags(): List<MatroskaSimpleTag> = withNativeSession { handle ->
         NativeSessionAdapter.matroskaSimpleTags(handle, resourceLimits)
     }
 
     /** Adds a Matroska SimpleTag when the source can be safely rewritten; otherwise returns false. */
     @Throws(TagLibException::class)
-    fun addMatroskaSimpleTag(tag: MatroskaSimpleTag): Boolean = withNativeSession { handle ->
+    public fun addMatroskaSimpleTag(tag: MatroskaSimpleTag): Boolean = withNativeSession { handle ->
         NativeSessionAdapter.addMatroskaSimpleTag(handle, tag, resourceLimits)
     }
 
     /** Replaces the SimpleTag at [index] when the source can be safely rewritten. */
     @Throws(TagLibException::class)
-    fun replaceMatroskaSimpleTag(index: Int, tag: MatroskaSimpleTag): Boolean =
+    public fun replaceMatroskaSimpleTag(index: Int, tag: MatroskaSimpleTag): Boolean =
         withNativeSession { handle ->
             NativeSessionAdapter.replaceMatroskaSimpleTag(handle, index, tag, resourceLimits)
         }
 
     /** Removes the SimpleTag at [index]; returns false when unsupported or absent. */
     @Throws(TagLibException::class)
-    fun removeMatroskaSimpleTag(index: Int): Boolean = withNativeSession { handle ->
+    public fun removeMatroskaSimpleTag(index: Int): Boolean = withNativeSession { handle ->
         NativeSessionAdapter.removeMatroskaSimpleTag(handle, index)
     }
 
     /** Removes all direct-child SimpleTags; returns false when unsupported or already empty. */
     @Throws(TagLibException::class)
-    fun removeAllMatroskaSimpleTags(): Boolean = withNativeSession { handle ->
+    public fun removeAllMatroskaSimpleTags(): Boolean = withNativeSession { handle ->
         NativeSessionAdapter.removeAllMatroskaSimpleTags(handle)
     }
 
@@ -853,7 +861,7 @@ class TagSession internal constructor(
      * Nested ChapterAtom elements and EBML references not exposed by TagLib 2.3.2 are omitted.
      */
     @Throws(TagLibException::class)
-    fun matroskaChapterEditions(): List<MatroskaChapterEdition> = withNativeSession { handle ->
+    public fun matroskaChapterEditions(): List<MatroskaChapterEdition> = withNativeSession { handle ->
         NativeSessionAdapter.matroskaChapterEditions(handle, resourceLimits)
     }
 
@@ -862,7 +870,7 @@ class TagSession internal constructor(
      * the Chapters element. Returns false when the source is not eligible for safe mutation.
      */
     @Throws(TagLibException::class)
-    fun setMatroskaChapterEditions(editions: List<MatroskaChapterEdition>): Boolean =
+    public fun setMatroskaChapterEditions(editions: List<MatroskaChapterEdition>): Boolean =
         withNativeSession { handle ->
             NativeSessionAdapter.setMatroskaChapterEditions(handle, editions, resourceLimits)
         }
@@ -870,31 +878,31 @@ class TagSession internal constructor(
 
     /** Returns detached per-track Matroska properties, including audio and video tracks. */
     @Throws(TagLibException::class)
-    fun matroskaTracks(): List<MatroskaTrack> = withNativeSession { handle ->
+    public fun matroskaTracks(): List<MatroskaTrack> = withNativeSession { handle ->
         NativeSessionAdapter.matroskaTracks(handle, resourceLimits)
     }
 
     /** Returns detached Matroska cue points and their track positions. */
     @Throws(TagLibException::class)
-    fun matroskaCuePoints(): List<MatroskaCuePoint> = withNativeSession { handle ->
+    public fun matroskaCuePoints(): List<MatroskaCuePoint> = withNativeSession { handle ->
         NativeSessionAdapter.matroskaCuePoints(handle, resourceLimits)
     }
 
     /** Returns detached SeekHead entries with Segment-relative and resolved file offsets. */
     @Throws(TagLibException::class)
-    fun matroskaSeekHeadEntries(): List<MatroskaSeekHeadEntry> = withNativeSession { handle ->
+    public fun matroskaSeekHeadEntries(): List<MatroskaSeekHeadEntry> = withNativeSession { handle ->
         NativeSessionAdapter.matroskaSeekHeadEntries(handle, resourceLimits)
     }
 
     /** Returns a bounded structural EBML snapshot without exposing element payload bytes. */
     @Throws(TagLibException::class)
-    fun matroskaEbmlSnapshot(): MatroskaEbmlSnapshot = withNativeSession { handle ->
+    public fun matroskaEbmlSnapshot(): MatroskaEbmlSnapshot = withNativeSession { handle ->
         NativeSessionAdapter.matroskaEbmlSnapshot(handle, resourceLimits)
     }
 
     /** Reads one selected EBML binary payload under per-element and cumulative session budgets. */
     @Throws(TagLibException::class)
-    fun readMatroskaEbmlBinaryElement(index: Int): ByteArray {
+    public fun readMatroskaEbmlBinaryElement(index: Int): ByteArray {
         require(index >= 0) { "Matroska EBML element index must not be negative." }
         return withNativeSession { handle ->
             NativeSessionAdapter.readMatroskaEbmlBinaryElement(handle, index, resourceLimits)
@@ -903,13 +911,13 @@ class TagSession internal constructor(
 
     /** Returns ordered Matroska attachment metadata without transferring payload bytes. */
     @Throws(TagLibException::class)
-    fun matroskaAttachments(): List<MatroskaAttachment> = withNativeSession { handle ->
+    public fun matroskaAttachments(): List<MatroskaAttachment> = withNativeSession { handle ->
         NativeSessionAdapter.matroskaAttachments(handle, resourceLimits)
     }
 
     /** Reads only the selected attachment payload, subject to the configured attachment limits. */
     @Throws(TagLibException::class)
-    fun readMatroskaAttachment(index: Int): ByteArray {
+    public fun readMatroskaAttachment(index: Int): ByteArray {
         require(index >= 0) { "Matroska attachment index must not be negative." }
         return withNativeSession { handle ->
             NativeSessionAdapter.readMatroskaAttachment(handle, index, resourceLimits)
@@ -918,14 +926,14 @@ class TagSession internal constructor(
 
     /** Adds an attachment when the source can be safely rewritten; otherwise returns false. */
     @Throws(TagLibException::class)
-    fun addMatroskaAttachment(attachment: MatroskaAttachmentInput): Boolean =
+    public fun addMatroskaAttachment(attachment: MatroskaAttachmentInput): Boolean =
         withNativeSession { handle ->
             NativeSessionAdapter.addMatroskaAttachment(handle, attachment, resourceLimits)
         }
 
     /** Replaces one attachment at its current snapshot index. */
     @Throws(TagLibException::class)
-    fun replaceMatroskaAttachment(index: Int, attachment: MatroskaAttachmentInput): Boolean {
+    public fun replaceMatroskaAttachment(index: Int, attachment: MatroskaAttachmentInput): Boolean {
         require(index >= 0) { "Matroska attachment index must not be negative." }
         return withNativeSession { handle ->
             NativeSessionAdapter.replaceMatroskaAttachment(handle, index, attachment, resourceLimits)
@@ -934,7 +942,7 @@ class TagSession internal constructor(
 
     /** Removes one attachment at its current snapshot index. */
     @Throws(TagLibException::class)
-    fun removeMatroskaAttachment(index: Int): Boolean {
+    public fun removeMatroskaAttachment(index: Int): Boolean {
         require(index >= 0) { "Matroska attachment index must not be negative." }
         return withNativeSession { handle ->
             NativeSessionAdapter.removeMatroskaAttachment(handle, index)
@@ -943,55 +951,55 @@ class TagSession internal constructor(
 
     /** Removes all attachments when the source is eligible for safe mutation. */
     @Throws(TagLibException::class)
-    fun removeAllMatroskaAttachments(): Boolean = withNativeSession { handle ->
+    public fun removeAllMatroskaAttachments(): Boolean = withNativeSession { handle ->
         NativeSessionAdapter.removeAllMatroskaAttachments(handle)
     }
 
     /** Returns Shorten-specific technical properties, or null for other formats or an unavailable properties object. */
     @get:Throws(TagLibException::class)
-    val shortenAudioProperties: ShortenAudioProperties?
+    public val shortenAudioProperties: ShortenAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::shortenAudioProperties)
 
     /** Returns MOD-specific module properties, or null for non-MOD sessions. */
     @get:Throws(TagLibException::class)
-    val modAudioProperties: ModAudioProperties?
+    public val modAudioProperties: ModAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::modAudioProperties)
 
     /** Returns Impulse Tracker-specific module properties, or null for non-IT sessions. */
     @get:Throws(TagLibException::class)
-    val itAudioProperties: ItAudioProperties?
+    public val itAudioProperties: ItAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::itAudioProperties)
 
     /** Returns Scream Tracker 3-specific module properties, or null for non-S3M sessions. */
     @get:Throws(TagLibException::class)
-    val s3mAudioProperties: S3mAudioProperties?
+    public val s3mAudioProperties: S3mAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::s3mAudioProperties)
 
     /** Returns Extended Module-specific properties, or null for non-XM sessions. */
     @get:Throws(TagLibException::class)
-    val xmAudioProperties: XmAudioProperties?
+    public val xmAudioProperties: XmAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::xmAudioProperties)
 
     /** Returns ASF-specific technical audio properties, or null for other formats. */
     @get:Throws(TagLibException::class)
-    val asfAudioProperties: AsfAudioProperties?
+    public val asfAudioProperties: AsfAudioProperties?
         get() = withNativeSession(NativeSessionAdapter::asfAudioProperties)
 
     /** Returns every RIFF INFO field in TagLib map-key order for WAV sessions. */
     @Throws(TagLibException::class)
-    fun wavInfoFields(): List<WavInfoField> = withNativeSession { handle ->
+    public fun wavInfoFields(): List<WavInfoField> = withNativeSession { handle ->
         NativeSessionAdapter.wavInfoFields(handle, resourceLimits)
     }
 
     /** Returns one exact four-byte RIFF INFO field, or null when it is absent. */
     @Throws(TagLibException::class)
-    fun wavInfoField(id: String): WavInfoField? = withNativeSession { handle ->
+    public fun wavInfoField(id: String): WavInfoField? = withNativeSession { handle ->
         NativeSessionAdapter.wavInfoField(handle, id, resourceLimits)
     }
 
     /** Creates or replaces a RIFF INFO field; an empty value removes that field. */
     @Throws(TagLibException::class)
-    fun setWavInfoField(id: String, value: String) {
+    public fun setWavInfoField(id: String, value: String): Unit {
         NativeSessionAdapter.validateWavInfoFieldInput(id, value, resourceLimits)
         withNativeSession { handle ->
             NativeSessionAdapter.setWavInfoField(handle, id, value, resourceLimits)
@@ -1000,7 +1008,7 @@ class TagSession internal constructor(
 
     /** Removes one RIFF INFO field. Removing an absent field is a no-op. */
     @Throws(TagLibException::class)
-    fun removeWavInfoField(id: String) {
+    public fun removeWavInfoField(id: String): Unit {
         NativeSessionAdapter.validateWavInfoFieldIdInput(id, resourceLimits)
         withNativeSession { handle ->
             NativeSessionAdapter.removeWavInfoField(handle, id, resourceLimits)
@@ -1009,12 +1017,12 @@ class TagSession internal constructor(
 
     /** Returns BEXT/iXML chunk presence for WAV, or null for other formats. */
     @get:Throws(TagLibException::class)
-    val wavBroadcastInfo: WavBroadcastInfo?
+    public val wavBroadcastInfo: WavBroadcastInfo?
         get() = withNativeSession(NativeSessionAdapter::wavBroadcastInfo)
 
     /** Returns the detached top-level RIFF chunk layout for WAV, or null for other formats. */
     @get:Throws(TagLibException::class)
-    val riffChunkSnapshot: RiffChunkSnapshot?
+    public val riffChunkSnapshot: RiffChunkSnapshot?
         get() = withNativeSession { handle ->
             NativeSessionAdapter.riffChunkSnapshot(handle, resourceLimits)
         }
@@ -1025,7 +1033,7 @@ class TagSession internal constructor(
      * Copy mutations or saves that can change the chunk layout.
      */
     @Throws(TagLibException::class)
-    fun readRiffChunkData(index: Int): ByteArray {
+    public fun readRiffChunkData(index: Int): ByteArray {
         require(index >= 0) { "The RIFF chunk index must not be negative." }
         return withNativeSession { handle ->
             NativeSessionAdapter.readRiffChunkData(handle, index, resourceLimits)
@@ -1039,7 +1047,7 @@ class TagSession internal constructor(
      */
     @get:Throws(TagLibException::class)
     @set:Throws(TagLibException::class)
-    var wavBextData: ByteArray?
+    public var wavBextData: ByteArray?
         get() = withNativeSession { handle ->
             NativeSessionAdapter.wavBextData(handle, resourceLimits)?.copyOf()
         }
@@ -1058,7 +1066,7 @@ class TagSession internal constructor(
      */
     @get:Throws(TagLibException::class)
     @set:Throws(TagLibException::class)
-    var wavIXMLData: String?
+    public var wavIXMLData: String?
         get() = withNativeSession { handle ->
             NativeSessionAdapter.wavIXMLData(handle, resourceLimits)
         }
@@ -1071,7 +1079,7 @@ class TagSession internal constructor(
 
     /** Creates or replaces one APE item in the Working Copy. */
     @Throws(TagLibException::class)
-    fun setApeItem(item: ApeItem) {
+    public fun setApeItem(item: ApeItem): Unit {
         NativeSessionAdapter.validateApeItemInput(item, resourceLimits)
         withNativeSession { handle ->
             NativeSessionAdapter.setApeItem(handle, item, resourceLimits)
@@ -1080,7 +1088,7 @@ class TagSession internal constructor(
 
     /** Removes one non-read-only APE item from the Working Copy. */
     @Throws(TagLibException::class)
-    fun removeApeItem(key: String) {
+    public fun removeApeItem(key: String): Unit {
         NativeSessionAdapter.validateApeKeyInput(key, resourceLimits)
         withNativeSession { handle ->
             NativeSessionAdapter.removeApeItem(handle, key, resourceLimits)
@@ -1095,19 +1103,19 @@ class TagSession internal constructor(
      * TagLib's ItemMap model.
      */
     @Throws(TagLibException::class)
-    fun mp4Items(): List<Mp4Item> = withNativeSession { handle ->
+    public fun mp4Items(): List<Mp4Item> = withNativeSession { handle ->
         NativeSessionAdapter.mp4Items(handle)
     }
 
     /** Returns one detached MP4 item snapshot, or null when [key] is absent. */
     @Throws(TagLibException::class)
-    fun mp4Item(key: String): Mp4Item? = withNativeSession { handle ->
+    public fun mp4Item(key: String): Mp4Item? = withNativeSession { handle ->
         NativeSessionAdapter.mp4Item(handle, key, resourceLimits)
     }
 
     /** Returns the ItemFactory handler TagLib selects for [key]. */
     @Throws(TagLibException::class)
-    fun mp4ItemHandler(key: String): Mp4ItemHandler = withNativeSession { handle ->
+    public fun mp4ItemHandler(key: String): Mp4ItemHandler = withNativeSession { handle ->
         NativeSessionAdapter.mp4ItemHandler(handle, key, resourceLimits)
     }
 
@@ -1117,7 +1125,7 @@ class TagSession internal constructor(
      * in TagLib's standalone STEM atom rather than inside `ilst`.
      */
     @Throws(TagLibException::class)
-    fun setMp4Item(item: Mp4Item) {
+    public fun setMp4Item(item: Mp4Item): Unit {
         withNativeSession { handle ->
             NativeSessionAdapter.setMp4Item(handle, item, resourceLimits)
         }
@@ -1125,7 +1133,7 @@ class TagSession internal constructor(
 
     /** Removes one MP4 item-map entry from the Working Copy, including `stem`. */
     @Throws(TagLibException::class)
-    fun removeMp4Item(key: String) {
+    public fun removeMp4Item(key: String): Unit {
         withNativeSession { handle ->
             NativeSessionAdapter.removeMp4Item(handle, key, resourceLimits)
         }
@@ -1138,7 +1146,7 @@ class TagSession internal constructor(
      * available through [mp4Item] as an opaque item and is not coerced here.
      */
     @Throws(TagLibException::class)
-    fun mp4CoverArt(): List<Mp4CoverArt> = withNativeSession { handle ->
+    public fun mp4CoverArt(): List<Mp4CoverArt> = withNativeSession { handle ->
         val state = readMp4CoverArtState(handle)
         val coverArts = state.coverArts ?: throw IllegalStateException(
             "The MP4 covr item is preserved but cannot be interpreted as a CoverArtList. " +
@@ -1153,7 +1161,7 @@ class TagSession internal constructor(
      * existing `covr` item that TagLib preserved without a typed CoverArtList.
      */
     @Throws(TagLibException::class)
-    fun setMp4CoverArt(coverArts: List<Mp4CoverArt>): Boolean {
+    public fun setMp4CoverArt(coverArts: List<Mp4CoverArt>): Boolean {
         NativeSessionAdapter.validateMp4CoverArtInput(coverArts, resourceLimits)
         val snapshot = coverArts.map { Mp4CoverArt(it.format, it.copyData()) }
         return withNativeSession { handle ->
@@ -1170,7 +1178,7 @@ class TagSession internal constructor(
 
     /** Adds one image to the end of the MP4 `covr` collection. Returns false when the current item is opaque. */
     @Throws(TagLibException::class)
-    fun addMp4CoverArt(coverArt: Mp4CoverArt): Boolean {
+    public fun addMp4CoverArt(coverArt: Mp4CoverArt): Boolean {
         NativeSessionAdapter.validateMp4CoverArtInput(listOf(coverArt), resourceLimits)
         val snapshot = Mp4CoverArt(coverArt.format, coverArt.copyData())
         return withNativeSession { handle ->
@@ -1182,7 +1190,7 @@ class TagSession internal constructor(
 
     /** Replaces one image at its current MP4 `covr` index. Returns false when the current item is opaque. */
     @Throws(TagLibException::class)
-    fun replaceMp4CoverArt(index: Int, coverArt: Mp4CoverArt): Boolean {
+    public fun replaceMp4CoverArt(index: Int, coverArt: Mp4CoverArt): Boolean {
         require(index >= 0) { "MP4 cover-art index must not be negative." }
         NativeSessionAdapter.validateMp4CoverArtInput(listOf(coverArt), resourceLimits)
         val snapshot = Mp4CoverArt(coverArt.format, coverArt.copyData())
@@ -1198,7 +1206,7 @@ class TagSession internal constructor(
 
     /** Removes one image at its current MP4 `covr` index. Returns false when the current item is opaque. */
     @Throws(TagLibException::class)
-    fun removeMp4CoverArt(index: Int): Boolean {
+    public fun removeMp4CoverArt(index: Int): Boolean {
         require(index >= 0) { "MP4 cover-art index must not be negative." }
         return withNativeSession { handle ->
             val state = readMp4CoverArtState(handle)
@@ -1212,7 +1220,7 @@ class TagSession internal constructor(
 
     /** Explicitly removes the complete MP4 `covr` item, including opaque data. */
     @Throws(TagLibException::class)
-    fun removeAllMp4CoverArt(): Boolean = withNativeSession { handle ->
+    public fun removeAllMp4CoverArt(): Boolean = withNativeSession { handle ->
         // Removal is explicit and does not need to deserialize the existing item.
         NativeSessionAdapter.removeMp4Item(handle, "covr", resourceLimits)
         true
@@ -1288,7 +1296,7 @@ class TagSession internal constructor(
      * is present. Frame identifiers retain TagLib's parsed order and duplicates.
      */
     @Throws(TagLibException::class)
-    fun id3v2TagInfo(): Id3v2TagInfo? = withNativeSession { handle ->
+    public fun id3v2TagInfo(): Id3v2TagInfo? = withNativeSession { handle ->
         NativeSessionAdapter.id3v2TagInfo(handle)
     }
 
@@ -1297,7 +1305,7 @@ class TagSession internal constructor(
      * Each frame's binary representation is a TagLib-rendered copy.
      */
     @Throws(TagLibException::class)
-    fun id3v2Frames(): List<Id3v2FrameInfo> = withNativeSession { handle ->
+    public fun id3v2Frames(): List<Id3v2FrameInfo> = withNativeSession { handle ->
         NativeSessionAdapter.id3v2Frames(handle)
     }
 
@@ -1309,7 +1317,7 @@ class TagSession internal constructor(
      * or unrecognized frames remain available as [Id3v2TypedFrame.Opaque].
      */
     @Throws(TagLibException::class)
-    fun id3v2TypedFrames(): List<Id3v2TypedFrame> = withNativeSession { handle ->
+    public fun id3v2TypedFrames(): List<Id3v2TypedFrame> = withNativeSession { handle ->
         val info = NativeSessionAdapter.id3v2TagInfo(handle)
             ?: return@withNativeSession emptyList()
         decodeTypedId3v2Frames(info, NativeSessionAdapter.id3v2Frames(handle))
@@ -1321,7 +1329,7 @@ class TagSession internal constructor(
      * path, which performs TagLib parsing and resource-budget checks.
      */
     @Throws(TagLibException::class)
-    fun addId3v2TypedFrame(frame: Id3v2TypedFrame) {
+    public fun addId3v2TypedFrame(frame: Id3v2TypedFrame): Unit {
         withNativeSession { handle ->
             val info = NativeSessionAdapter.id3v2TagInfo(handle)
                 ?: throw IllegalStateException("An existing ID3v2 tag is required.")
@@ -1347,7 +1355,7 @@ class TagSession internal constructor(
      * position. Encoding support matches [addId3v2TypedFrame].
      */
     @Throws(TagLibException::class)
-    fun replaceId3v2TypedFrame(index: Int, frame: Id3v2TypedFrame) {
+    public fun replaceId3v2TypedFrame(index: Int, frame: Id3v2TypedFrame): Unit {
         require(index >= 0) { "Frame index must not be negative." }
         withNativeSession { handle ->
             val info = NativeSessionAdapter.id3v2TagInfo(handle)
@@ -1603,7 +1611,7 @@ class TagSession internal constructor(
 
     /** Returns every frame with [frameId], preserving their relative order. */
     @Throws(TagLibException::class)
-    fun id3v2Frames(frameId: String): List<Id3v2FrameInfo> {
+    public fun id3v2Frames(frameId: String): List<Id3v2FrameInfo> {
         require(frameId.length in 3..4 && frameId.all { it in 'A'..'Z' || it in '0'..'9' }) {
             "ID3v2 frame ID must contain three or four uppercase ASCII letters or digits."
         }
@@ -1612,14 +1620,14 @@ class TagSession internal constructor(
 
     /** Returns the frame at [index], or null when the index is outside the frame list. */
     @Throws(TagLibException::class)
-    fun id3v2Frame(index: Int): Id3v2FrameInfo? {
+    public fun id3v2Frame(index: Int): Id3v2FrameInfo? {
         require(index >= 0) { "Frame index must not be negative." }
         return id3v2Frames().firstOrNull { it.index == index }
     }
 
     /** Adds a frame from its complete ID3v2 frame representation (header and payload). */
     @Throws(TagLibException::class)
-    fun addId3v2Frame(frameData: ByteArray) {
+    public fun addId3v2Frame(frameData: ByteArray): Unit {
         withNativeSession { handle ->
             NativeSessionAdapter.addId3v2Frame(handle, frameData, resourceLimits)
         }
@@ -1631,7 +1639,7 @@ class TagSession internal constructor(
      * sequence without copying or deleting the unaffected frames.
      */
     @Throws(TagLibException::class)
-    fun replaceId3v2Frame(index: Int, frameData: ByteArray) {
+    public fun replaceId3v2Frame(index: Int, frameData: ByteArray): Unit {
         withNativeSession { handle ->
             NativeSessionAdapter.replaceId3v2Frame(handle, index, frameData, resourceLimits)
         }
@@ -1639,19 +1647,19 @@ class TagSession internal constructor(
 
     /** Removes the frame at [index]. */
     @Throws(TagLibException::class)
-    fun removeId3v2Frame(index: Int) {
+    public fun removeId3v2Frame(index: Int): Unit {
         withNativeSession { handle -> NativeSessionAdapter.removeId3v2Frame(handle, index) }
     }
 
     /** Removes every frame whose four-character ID matches [frameId]. */
     @Throws(TagLibException::class)
-    fun removeId3v2Frames(frameId: String) {
+    public fun removeId3v2Frames(frameId: String): Unit {
         withNativeSession { handle -> NativeSessionAdapter.removeId3v2Frames(handle, frameId) }
     }
 
     /** Returns the raw unsigned ID3v1 genre byte, or null when no ID3v1 tag exists. */
     @Throws(TagLibException::class)
-    fun id3v1GenreNumber(): Int? = id3v1TagInfo()?.genreNumber
+    public fun id3v1GenreNumber(): Int? = id3v1TagInfo()?.genreNumber
 
     /**
      * Sets the raw ID3v1 genre byte without converting it through the canonical
@@ -1660,7 +1668,7 @@ class TagSession internal constructor(
      * The change remains in the Working Copy until [save] is called.
      */
     @Throws(TagLibException::class)
-    fun setId3v1GenreNumber(genreNumber: Int) {
+    public fun setId3v1GenreNumber(genreNumber: Int): Unit {
         require(genreNumber in 0..255) { "ID3v1 genre number must be between 0 and 255." }
         withNativeSession { handle ->
             NativeSessionAdapter.setId3v1GenreNumber(handle, genreNumber)
@@ -1672,11 +1680,11 @@ class TagSession internal constructor(
      * the TagUnion's preferred family.
      */
     @Throws(TagLibException::class)
-    fun properties(type: AudioTagType): Map<String, List<String>> =
+    public fun properties(type: AudioTagType): Map<String, List<String>> =
         withNativeSession { handle -> NativeSessionAdapter.tagProperties(handle, type) }
 
     @Throws(TagLibException::class)
-    fun setProperties(
+    public fun setProperties(
         type: AudioTagType,
         properties: Map<String, List<String>>
     ): TagWriteResult = withNativeSession { handle ->
@@ -1684,7 +1692,7 @@ class TagSession internal constructor(
     }
 
     @Throws(TagLibException::class)
-    fun updateProperties(
+    public fun updateProperties(
         type: AudioTagType,
         properties: Map<String, List<String>>
     ): TagWriteResult = withNativeSession { handle ->
@@ -1692,7 +1700,7 @@ class TagSession internal constructor(
     }
 
     @Throws(TagLibException::class)
-    fun mergeProperties(
+    public fun mergeProperties(
         type: AudioTagType,
         properties: Map<String, List<String>>
     ): TagWriteResult = withNativeSession { handle ->
@@ -1700,13 +1708,13 @@ class TagSession internal constructor(
     }
 
     @Throws(TagLibException::class)
-    fun removeProperties(type: AudioTagType, keys: Set<String>): TagWriteResult =
+    public fun removeProperties(type: AudioTagType, keys: Set<String>): TagWriteResult =
         withNativeSession { handle ->
             NativeSessionAdapter.removeTagProperties(handle, type, keys, resourceLimits)
         }
 
     @Throws(TagLibException::class)
-    fun removeUnsupportedProperties(type: AudioTagType, keys: Set<String>) {
+    public fun removeUnsupportedProperties(type: AudioTagType, keys: Set<String>): Unit {
         withNativeSession { handle ->
             NativeSessionAdapter.removeTagUnsupportedProperties(
                 handle, type, keys, resourceLimits
@@ -1715,13 +1723,13 @@ class TagSession internal constructor(
     }
 
     @Throws(TagLibException::class)
-    fun complexPropertyKeys(type: AudioTagType): List<String> =
+    public fun complexPropertyKeys(type: AudioTagType): List<String> =
         withNativeSession { handle ->
             NativeSessionAdapter.tagComplexPropertyKeys(handle, type)
         }
 
     @Throws(TagLibException::class)
-    fun complexProperties(
+    public fun complexProperties(
         type: AudioTagType,
         key: String
     ): List<Map<String, ComplexValue>> = withNativeSession { handle ->
@@ -1729,7 +1737,7 @@ class TagSession internal constructor(
     }
 
     @Throws(TagLibException::class)
-    fun setComplexProperties(
+    public fun setComplexProperties(
         type: AudioTagType,
         key: String,
         values: List<Map<String, ComplexValue>>
@@ -1766,7 +1774,7 @@ class TagSession internal constructor(
      * Changes remain in the private Working Copy until [save] is called.
      */
     @Throws(TagLibException::class)
-    fun updateProperties(properties: Map<String, List<String>>): TagWriteResult {
+    public fun updateProperties(properties: Map<String, List<String>>): TagWriteResult {
         return withNativeSession { handle ->
             NativeSessionAdapter.updateProperties(handle, properties, resourceLimits)
         }
@@ -1778,7 +1786,7 @@ class TagSession internal constructor(
      * Changes remain in the private Working Copy until [save] is called.
      */
     @Throws(TagLibException::class)
-    fun mergeProperties(properties: Map<String, List<String>>): TagWriteResult {
+    public fun mergeProperties(properties: Map<String, List<String>>): TagWriteResult {
         return withNativeSession { handle ->
             NativeSessionAdapter.mergeProperties(handle, properties, resourceLimits)
         }
@@ -1790,7 +1798,7 @@ class TagSession internal constructor(
      * Changes remain in the private Working Copy until [save] is called.
      */
     @Throws(TagLibException::class)
-    fun removeProperties(keys: Set<String>): TagWriteResult {
+    public fun removeProperties(keys: Set<String>): TagWriteResult {
         return withNativeSession { handle ->
             NativeSessionAdapter.removeProperties(handle, keys, resourceLimits)
         }
@@ -1802,7 +1810,7 @@ class TagSession internal constructor(
      * The returned list is a detached immutable snapshot.
      */
     @Throws(TagLibException::class)
-    fun complexPropertyKeys(): List<String> = withNativeSession { handle ->
+    public fun complexPropertyKeys(): List<String> = withNativeSession { handle ->
         NativeSessionAdapter.complexPropertyKeys(handle)
     }
 
@@ -1813,7 +1821,7 @@ class TagSession internal constructor(
      * binary values are detached from the native parser.
      */
     @Throws(TagLibException::class)
-    fun complexProperties(key: String): List<Map<String, ComplexValue>> =
+    public fun complexProperties(key: String): List<Map<String, ComplexValue>> =
         withNativeSession { handle ->
             NativeSessionAdapter.complexProperties(handle, key, resourceLimits)
         }
@@ -1825,7 +1833,7 @@ class TagSession internal constructor(
      * operation. Changes remain in the private Working Copy until [save].
      */
     @Throws(TagLibException::class)
-    fun setComplexProperties(
+    public fun setComplexProperties(
         key: String,
         values: List<Map<String, ComplexValue>>
     ): Boolean = withNativeSession { handle ->
@@ -1850,7 +1858,7 @@ class TagSession internal constructor(
      * Publication remains a separate [publish] call.
      */
     @Throws(TagLibException::class)
-    fun writeTransaction(
+    public fun writeTransaction(
         block: TagWriteTransaction.() -> Unit
     ): TagWriteTransactionResult = executeWriteTransaction(
         transaction = TagWriteTransaction().apply(block),
@@ -1863,7 +1871,7 @@ class TagSession internal constructor(
      * version-selectable save path; unsupported formats reject the save.
      */
     @Throws(TagLibException::class)
-    fun writeTransaction(
+    public fun writeTransaction(
         version: Id3v2WriteVersion,
         block: TagWriteTransaction.() -> Unit
     ): TagWriteTransactionResult = executeWriteTransaction(
@@ -1873,7 +1881,7 @@ class TagSession internal constructor(
 
     /** Applies an ordered transaction and saves Matroska using [style]. */
     @Throws(TagLibException::class)
-    fun writeTransaction(
+    public fun writeTransaction(
         style: MatroskaWriteStyle,
         block: TagWriteTransaction.() -> Unit
     ): TagWriteTransactionResult = executeWriteTransaction(
@@ -1985,7 +1993,7 @@ class TagSession internal constructor(
      * destination is never modified by this operation.
      */
     @Throws(TagLibException::class)
-    fun save() {
+    public fun save(): Unit {
         withNativeSession { handle -> NativeSessionAdapter.save(handle) }
     }
 
@@ -1997,7 +2005,7 @@ class TagSession internal constructor(
      * not changed until [publish] is called.
      */
     @Throws(TagLibException::class)
-    fun save(version: Id3v2WriteVersion) {
+    public fun save(version: Id3v2WriteVersion): Unit {
         withNativeSession { handle -> NativeSessionAdapter.save(handle, version) }
     }
 
@@ -2012,7 +2020,7 @@ class TagSession internal constructor(
      * this overload.
      */
     @Throws(TagLibException::class)
-    fun save(style: MatroskaWriteStyle) {
+    public fun save(style: MatroskaWriteStyle): Unit {
         withNativeSession { handle -> NativeSessionAdapter.save(handle, style) }
     }
 
@@ -2022,7 +2030,7 @@ class TagSession internal constructor(
      * Local destinations retain their existing atomic publication behavior.
      */
     @Throws(TagLibException::class)
-    fun publish(): TagPublicationResult = publish(PublishMode.VERIFIED)
+    public fun publish(): TagPublicationResult = publish(PublishMode.VERIFIED)
 
     /**
      * Publishes the saved Working Copy. [mode] controls post-publication
@@ -2030,7 +2038,7 @@ class TagSession internal constructor(
      * retains its existing atomic replacement and durability checks.
      */
     @Throws(TagLibException::class)
-    fun publish(mode: PublishMode): TagPublicationResult {
+    public fun publish(mode: PublishMode): TagPublicationResult {
         return withNativeSession { handle ->
             check(workingCopy != null) {
                 "Publication requires a Context-backed Working Copy."
@@ -2215,7 +2223,7 @@ class TagSession internal constructor(
      * per-image validation result.
      */
     @Throws(TagLibException::class)
-    fun artworkFormatDetails(): ArtworkFormatDetails = withNativeSession { handle ->
+    public fun artworkFormatDetails(): ArtworkFormatDetails = withNativeSession { handle ->
         ArtworkFormatDetails.forFormat(NativeSessionAdapter.formatInfo(handle).format)
     }
 
@@ -2228,7 +2236,7 @@ class TagSession internal constructor(
      * @throws IndexOutOfBoundsException If no picture exists at [index].
      */
     @Throws(TagLibException::class)
-    fun getArtwork(index: Int): EmbeddedPicture {
+    public fun getArtwork(index: Int): EmbeddedPicture {
         require(index >= 0) { "Artwork index must not be negative." }
         return withNativeSession { handle ->
             NativeSessionAdapter.artwork(handle, index)
@@ -2241,7 +2249,7 @@ class TagSession internal constructor(
      * mutation or TagLib declines the complete picture collection.
      */
     @Throws(TagLibException::class)
-    fun addArtwork(input: ArtworkInput): Boolean {
+    public fun addArtwork(input: ArtworkInput): Boolean {
         NativeSessionAdapter.validateArtworkInput(input, resourceLimits)
         return mutateArtwork { records -> records.add(input.toComplexProperty()) }
     }
@@ -2251,7 +2259,7 @@ class TagSession internal constructor(
      * Returns false if artwork mutation is unsupported or TagLib declines the collection.
      */
     @Throws(TagLibException::class)
-    fun replaceArtwork(index: Int, input: ArtworkInput): Boolean {
+    public fun replaceArtwork(index: Int, input: ArtworkInput): Boolean {
         require(index >= 0) { "Artwork index must not be negative." }
         NativeSessionAdapter.validateArtworkInput(input, resourceLimits)
         return mutateArtwork { records ->
@@ -2265,7 +2273,7 @@ class TagSession internal constructor(
      * Returns false if artwork mutation is unsupported or TagLib declines the collection.
      */
     @Throws(TagLibException::class)
-    fun removeArtwork(index: Int): Boolean {
+    public fun removeArtwork(index: Int): Boolean {
         require(index >= 0) { "Artwork index must not be negative." }
         return mutateArtwork { records ->
             require(index < records.size) { "No embedded picture exists at index $index." }
@@ -2278,7 +2286,7 @@ class TagSession internal constructor(
      * Returns false if artwork mutation is unsupported or TagLib declines the empty collection.
      */
     @Throws(TagLibException::class)
-    fun removeAllArtwork(): Boolean = mutateArtwork { records -> records.clear() }
+    public fun removeAllArtwork(): Boolean = mutateArtwork { records -> records.clear() }
 
     private inline fun mutateArtwork(
         mutation: (MutableList<Map<String, ComplexValue>>) -> Unit
@@ -2400,60 +2408,7 @@ class TagSession internal constructor(
             }
             closed = true
 
-            var failure: Throwable? = null
-
-            try {
-                NativeSessionAdapter.close(nativeHandle)
-            } catch (cause: Throwable) {
-                failure = cause
-            }
-
-            try {
-                parcelFileDescriptor.close()
-            } catch (cause: Throwable) {
-                val cleanupFailure = TagLibCleanupException(
-                    "Failed to close the Android source descriptor.",
-                    cause
-                )
-                if (failure == null) {
-                    failure = cleanupFailure
-                } else {
-                    failure.addSuppressed(cleanupFailure)
-                }
-            }
-
-            try {
-                workingCopy?.close()
-            } catch (cause: Throwable) {
-                val cleanupFailure = TagLibCleanupException(
-                    "Failed to remove or release the private working copy.",
-                    cause
-                )
-                if (failure == null) {
-                    failure = cleanupFailure
-                } else {
-                    failure.addSuppressed(cleanupFailure)
-                }
-            }
-
-            try {
-                publicationTarget?.close()
-            } catch (cause: Throwable) {
-                val cleanupFailure = TagLibCleanupException(
-                    "Failed to close the local publication directory descriptor.", cause
-                )
-                if (failure == null) failure = cleanupFailure else failure.addSuppressed(cleanupFailure)
-            }
-
-            try {
-                contentUriPublicationTarget?.close()
-            } catch (cause: Throwable) {
-                val cleanupFailure = TagLibCleanupException(
-                    "Failed to release the content URI publication target.", cause
-                )
-                if (failure == null) failure = cleanupFailure else failure.addSuppressed(cleanupFailure)
-            }
-
+            val failure = cleanupSession()
             if (failure != null) {
                 if (failure is Error) {
                     throw failure
@@ -2465,6 +2420,157 @@ class TagSession internal constructor(
                         failure
                     )
                 }
+            }
+        }
+    }
+}
+
+private class TagSessionCleanupAction(
+    private val nativeHandle: Long,
+    private val sourceDescriptor: ParcelFileDescriptor,
+    private val workingCopy: WorkingCopy?,
+    private val publicationTarget: LocalPublicationTarget?,
+    private val contentUriPublicationTarget: ContentUriPublicationTarget?
+) {
+    private val cleaned = AtomicBoolean(false)
+
+    fun cleanup(): Throwable? {
+        if (!cleaned.compareAndSet(false, true)) {
+            return null
+        }
+
+        var failure: Throwable? = null
+
+        fun record(cause: Throwable, message: String? = null) {
+            val reported = if (message == null) cause else TagLibCleanupException(message, cause)
+            val existing = failure
+            if (existing == null) {
+                failure = reported
+            } else if (existing !== reported) {
+                try {
+                    existing.addSuppressed(reported)
+                } catch (_: Throwable) {
+                    // Failure aggregation must not interrupt release of later resources.
+                }
+            }
+        }
+
+        try {
+            if (nativeHandle != 0L) {
+                NativeSessionAdapter.close(nativeHandle)
+            }
+        } catch (cause: Throwable) {
+            record(cause)
+        }
+
+        try {
+            sourceDescriptor.close()
+        } catch (cause: Throwable) {
+            record(cause, "Failed to close the Android source descriptor.")
+        }
+
+        try {
+            workingCopy?.close()
+        } catch (cause: Throwable) {
+            record(cause, "Failed to remove or release the private working copy.")
+        }
+
+        try {
+            publicationTarget?.close()
+        } catch (cause: Throwable) {
+            record(cause, "Failed to close the local publication directory descriptor.")
+        }
+
+        try {
+            contentUriPublicationTarget?.close()
+        } catch (cause: Throwable) {
+            record(cause, "Failed to release the content URI publication target.")
+        }
+
+        return failure
+    }
+}
+
+private class TagSessionPhantomReference(
+    session: TagSession,
+    queue: ReferenceQueue<TagSession>,
+    val cleanupAction: TagSessionCleanupAction
+) : PhantomReference<TagSession>(session, queue)
+
+private object TagSessionCleanupRegistry {
+    private const val LOG_TAG = "TagLib-Android"
+    private const val THREAD_NAME = "TagLib-Android-SessionCleanup"
+
+    private val queue = ReferenceQueue<TagSession>()
+    private val retainedReferences = ConcurrentHashMap.newKeySet<TagSessionPhantomReference>()
+    private val workerStarted = AtomicBoolean(false)
+
+    fun register(
+        session: TagSession,
+        cleanupAction: TagSessionCleanupAction
+    ): () -> Throwable? {
+        ensureWorkerStarted()
+
+        val reference = TagSessionPhantomReference(session, queue, cleanupAction)
+        retainedReferences.add(reference)
+
+        return {
+            retainedReferences.remove(reference)
+            reference.clear()
+            cleanupAction.cleanup()
+        }
+    }
+
+    private fun ensureWorkerStarted() {
+        if (!workerStarted.compareAndSet(false, true)) {
+            return
+        }
+
+        try {
+            Thread({ processQueue() }, THREAD_NAME).apply {
+                isDaemon = true
+            }.start()
+        } catch (failure: Throwable) {
+            workerStarted.set(false)
+            throw failure
+        }
+    }
+
+    private fun processQueue() {
+        while (true) {
+            val reference = try {
+                queue.remove() as TagSessionPhantomReference
+            } catch (_: InterruptedException) {
+                continue
+            }
+
+            retainedReferences.remove(reference)
+            try {
+                try {
+                    Log.w(
+                        LOG_TAG,
+                        "A TagSession was garbage-collected without close(); fallback cleanup is running."
+                    )
+                } catch (_: Throwable) {
+                    // Logging must never prevent native and descriptor cleanup.
+                }
+
+                val failure = reference.cleanupAction.cleanup()
+                if (failure != null) {
+                    try {
+                        Log.e(LOG_TAG, "Fallback cleanup of an abandoned TagSession failed.", failure)
+                    } catch (_: Throwable) {
+                        // Keep the dedicated cleanup worker alive even if logging fails.
+                    }
+                }
+            } catch (failure: Throwable) {
+                try {
+                    Log.e(LOG_TAG, "Unexpected failure while cleaning an abandoned TagSession.", failure)
+                } catch (_: Throwable) {
+                    // Keep the dedicated cleanup worker alive even if logging fails.
+                }
+            } finally {
+                reference.clear()
             }
         }
     }

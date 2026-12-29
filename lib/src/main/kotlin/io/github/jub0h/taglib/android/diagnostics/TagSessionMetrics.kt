@@ -23,7 +23,7 @@ package io.github.jub0h.taglib.android.diagnostics
  * @property artworkCount Artwork payload transfers recorded by the session.
  * @property artworkBytesTransferred Sum of artwork payload bytes transferred by the session.
  */
-data class TagSessionMetrics(
+public data class TagSessionMetrics(
     val bytesRead: Long,
     val readCalls: Long,
     val seekCalls: Long,

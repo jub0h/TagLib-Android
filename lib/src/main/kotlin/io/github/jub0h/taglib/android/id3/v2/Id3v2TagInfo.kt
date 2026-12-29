@@ -21,35 +21,35 @@ import java.util.Collections
  * @property paddingBytes Derived padding size, or null when it cannot be determined reliably.
  * @property frameIdsInOrder Frame identifiers in TagLib's parsed order, including duplicates.
  */
-class Id3v2TagInfo internal constructor(
-    val majorVersion: Int,
-    val revisionNumber: Int,
-    val unsynchronisation: Boolean,
-    val hasExtendedHeader: Boolean,
-    val extendedHeaderSizeBytes: Long?,
-    val experimentalIndicator: Boolean,
-    val footerPresent: Boolean,
-    val tagSizeBytes: Long,
-    val completeTagSizeBytes: Long,
-    val paddingBytes: Long?,
+public class Id3v2TagInfo internal constructor(
+    public val majorVersion: Int,
+    public val revisionNumber: Int,
+    public val unsynchronisation: Boolean,
+    public val hasExtendedHeader: Boolean,
+    public val extendedHeaderSizeBytes: Long?,
+    public val experimentalIndicator: Boolean,
+    public val footerPresent: Boolean,
+    public val tagSizeBytes: Long,
+    public val completeTagSizeBytes: Long,
+    public val paddingBytes: Long?,
     frameIds: List<String>
 ) {
     /** Immutable frame identifier sequence in original parsed order. */
-    val frameIdsInOrder: List<String> =
+    public val frameIdsInOrder: List<String> =
         Collections.unmodifiableList(ArrayList(frameIds))
 
     /** Number of parsed frames. */
-    val frameCount: Int
+    public val frameCount: Int
         get() = frameIdsInOrder.size
 
-    companion object {
+    public companion object {
         /** Maximum representable ID3v2 tag-body size (28-bit synchsafe integer). */
-        const val MAX_TAG_BODY_SIZE_BYTES: Long = 0x0FFFFFFFL
+        public const val MAX_TAG_BODY_SIZE_BYTES: Long = 0x0FFFFFFFL
 
         /** ID3v2 header size. */
-        const val HEADER_SIZE_BYTES: Int = 10
+        public const val HEADER_SIZE_BYTES: Int = 10
 
         /** ID3v2 footer size when present. */
-        const val FOOTER_SIZE_BYTES: Int = 10
+        public const val FOOTER_SIZE_BYTES: Int = 10
     }
 }

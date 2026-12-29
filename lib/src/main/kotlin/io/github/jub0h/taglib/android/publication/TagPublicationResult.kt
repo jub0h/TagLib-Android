@@ -1,10 +1,10 @@
 package io.github.jub0h.taglib.android.publication
 
 /** Describes the visibility, verification, and durability outcome of a completed publication. */
-data class TagPublicationResult(
+public data class TagPublicationResult(
     val status: Status
 ) {
-    enum class Status {
+    public enum class Status {
         /** A local replacement is visible and its parent directory was synchronized. */
         PUBLISHED_DURABLE,
 
@@ -30,25 +30,25 @@ data class TagPublicationResult(
         PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABILITY_UNCONFIRMED
     }
 
-    val isPublished: Boolean
+    public val isPublished: Boolean
         get() = true
 
-    val isAtomic: Boolean
+    public val isAtomic: Boolean
         get() = status == Status.PUBLISHED_DURABLE ||
                 status == Status.PUBLISHED_DURABILITY_UNCONFIRMED
 
     /** True only when a post-publication read-back matched the saved Working Copy. */
-    val isVerified: Boolean
+    public val isVerified: Boolean
         get() = status == Status.PUBLISHED_CONTENT_URI_VERIFIED_DURABLE ||
                 status == Status.PUBLISHED_CONTENT_URI_VERIFIED_DURABILITY_UNCONFIRMED
 
     /** True when VERIFIED mode was requested, even if the provider denied read-back access. */
-    val isVerificationRequested: Boolean
+    public val isVerificationRequested: Boolean
         get() = isVerified ||
                 status == Status.PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABLE ||
                 status == Status.PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABILITY_UNCONFIRMED
 
-    val isDurabilityConfirmed: Boolean
+    public val isDurabilityConfirmed: Boolean
         get() = status == Status.PUBLISHED_DURABLE ||
                 status == Status.PUBLISHED_CONTENT_URI_DURABLE ||
                 status == Status.PUBLISHED_CONTENT_URI_VERIFIED_DURABLE ||

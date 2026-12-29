@@ -11,7 +11,7 @@ import io.github.jub0h.taglib.android.TagSession
  * 32-bit TagLib value. The channel count is available from
  * [TagSession.audioProperties].
  */
-data class XmAudioProperties(
+public data class XmAudioProperties(
     val lengthInPatterns: Int,
     val version: Int,
     val restartPosition: Int,
@@ -34,7 +34,7 @@ data class XmAudioProperties(
         require(bpmSpeed in 0..0xFFFF)
     }
 
-    companion object {
-        const val FLAG_LINEAR_FREQUENCY_TABLE = 0x0001
+    public companion object {
+        public const val FLAG_LINEAR_FREQUENCY_TABLE: Int = 0x0001
     }
 }

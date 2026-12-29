@@ -10,7 +10,7 @@ import io.github.jub0h.taglib.android.TagSession
  * are raw unsigned 8-bit values. [stereo] is TagLib's decoded stereo flag.
  * The channel count is available from [TagSession.audioProperties].
  */
-data class ItAudioProperties(
+public data class ItAudioProperties(
     val lengthInPatterns: Int,
     val stereo: Boolean,
     val instrumentCount: Int,
@@ -44,17 +44,17 @@ data class ItAudioProperties(
         require(pitchWheelDepth in 0..0xFF)
     }
 
-    companion object {
-        const val FLAG_STEREO = 0x0001
-        const val FLAG_VOL0_MIX_OPTIMIZATIONS = 0x0002
-        const val FLAG_USE_INSTRUMENTS = 0x0004
-        const val FLAG_LINEAR_SLIDES = 0x0008
-        const val FLAG_OLD_EFFECTS = 0x0010
-        const val FLAG_LINK_EFFECTS = 0x0020
-        const val FLAG_USE_MIDI_PITCH_CONTROLLER = 0x0040
-        const val FLAG_REQUEST_EMBEDDED_MIDI_CONFIG = 0x0080
+    public companion object {
+        public const val FLAG_STEREO: Int = 0x0001
+        public const val FLAG_VOL0_MIX_OPTIMIZATIONS: Int = 0x0002
+        public const val FLAG_USE_INSTRUMENTS: Int = 0x0004
+        public const val FLAG_LINEAR_SLIDES: Int = 0x0008
+        public const val FLAG_OLD_EFFECTS: Int = 0x0010
+        public const val FLAG_LINK_EFFECTS: Int = 0x0020
+        public const val FLAG_USE_MIDI_PITCH_CONTROLLER: Int = 0x0040
+        public const val FLAG_REQUEST_EMBEDDED_MIDI_CONFIG: Int = 0x0080
 
-        const val SPECIAL_MESSAGE_ATTACHED = 0x0001
-        const val SPECIAL_MIDI_CONFIG_EMBEDDED = 0x0008
+        public const val SPECIAL_MESSAGE_ATTACHED: Int = 0x0001
+        public const val SPECIAL_MIDI_CONFIG_EMBEDDED: Int = 0x0008
     }
 }

@@ -20,7 +20,7 @@ import io.github.jub0h.taglib.android.TagSession
  * upstream stub: its common metadata properties are always empty and it does
  * not represent a persisted metadata block.
  */
-data class ShortenAudioProperties(
+public data class ShortenAudioProperties(
     val shortenVersion: Int,
     val fileType: Int,
     val bitsPerSample: Int,

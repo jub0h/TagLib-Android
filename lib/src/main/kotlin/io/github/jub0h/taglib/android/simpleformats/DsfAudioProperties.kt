@@ -7,7 +7,7 @@ package io.github.jub0h.taglib.android.simpleformats
  * are represented as null when TagLib's signed accessors cannot represent the source value.
  * [sampleCount] is exposed only when TagLib returns a non-negative signed 64-bit value.
  */
-data class DsfAudioProperties(
+public data class DsfAudioProperties(
     val formatVersion: Int?,
     val formatId: Int?,
     val channelType: Int?,

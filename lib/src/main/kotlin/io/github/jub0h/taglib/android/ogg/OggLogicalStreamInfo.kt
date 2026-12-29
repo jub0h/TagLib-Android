@@ -1,7 +1,7 @@
 package io.github.jub0h.taglib.android.ogg
 
 /** Aggregated structural information for one Ogg logical stream serial. */
-data class OggLogicalStreamInfo(
+public data class OggLogicalStreamInfo(
     val serialNumber: Long,
     val pageCount: Int,
     val firstPageSequenceNumber: Long,
