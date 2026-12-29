@@ -44,7 +44,15 @@ def synchsafe(value: int) -> bytes:
 
 def compressed_id3_frame(expanded_size: int) -> bytes:
     expanded = b"A" * expanded_size
-    payload = struct.pack(">I", expanded_size) + zlib.compress(expanded)
+    # TagLib decodes this 4-byte "decompressed size" prefix with
+    # SynchData::toUInt() (synchsafe, 7 bits/byte) for both the ID3v2.3
+    # compression flag and the ID3v2.4 data-length indicator -- it is
+    # NOT a plain 32-bit big-endian integer. Encoding it with
+    # struct.pack(">I", ...) makes TagLib read back a different,
+    # smaller value than intended (e.g. 67108865 decodes as 8388609),
+    # which can trip maxCompressionRatio instead of the intended
+    # maxExpandedBytesPerFrame check.
+    payload = synchsafe(expanded_size) + zlib.compress(expanded)
     frame = b"TIT2" + be32(len(payload)) + b"\x00\x80" + payload
     tag_payload = frame
     return b"ID3\x03\x00\x00" + synchsafe(len(tag_payload)) + tag_payload
