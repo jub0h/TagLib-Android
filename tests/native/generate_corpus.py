@@ -128,7 +128,10 @@ def main(destination: str) -> None:
     write(root, "flac", "missing-streaminfo.bin", b"fLaC" + bytes([0x81, 0, 0, 0]))
     write(root, "flac", "zero-length-block.bin", b"fLaC" + bytes([0x80, 0, 0, 0]))
     write(root, "flac", "block-overrun.bin", b"fLaC" + bytes([0x81, 0, 0, 20]) + bytes(3))
-    write(root, "flac", "max-length-block-resource-limit.bin", b"fLaC" + bytes([0x01, 0xff, 0xff, 0xff]))
+    # Keep STREAMINFO first so the parser reaches the oversized PADDING payload read.
+    write(root, "flac", "max-length-block-resource-limit.bin",
+          b"fLaC" + bytes([0x00, 0, 0, 34]) + bytes(34)
+          + bytes([0x81, 0xff, 0xff, 0xff]))
     write(root, "flac", "picture-short-header.bin", b"fLaC" + bytes([0x86, 0, 0, 10]) + b"PICT")
     write(root, "flac", "picture-large-declared-resource-limit.bin",
           b"fLaC" + bytes([0x00, 0, 0, 34]) + bytes(34)
