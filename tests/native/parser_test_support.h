@@ -9,9 +9,27 @@ namespace taglib_android::testing {
 enum class ParserFormat {
     Id3,
     Flac,
-    Ogg,
+    OggVorbis,
+    Ogg = OggVorbis,
+    OggFlac,
+    OggOpus,
+    OggSpeex,
     Mp4,
-    Ape
+    Ape,
+    Asf,
+    Wav,
+    Aiff,
+    Dsf,
+    Dsdiff,
+    Mpc,
+    Shorten,
+    TrueAudio,
+    WavPack,
+    Matroska,
+    Mod,
+    It,
+    S3m,
+    Xm
 };
 
 struct FaultParseResult final {
@@ -43,7 +61,9 @@ ParseResult parseBytes(
         size_t size,
         uint64_t maxScanBytes = 8U * 1024U * 1024U,
         unsigned int maxContainerItems = 16384U,
-        uint64_t maxCompressionRatio = 64U);
+        uint64_t maxCompressionRatio = 64U,
+        unsigned int maxContainerDepth = 32U,
+        unsigned int maxContainerItemsPerLevel = 4096U);
 
 FaultParseResult parseWithInjectedFault(
         ParserFormat format,

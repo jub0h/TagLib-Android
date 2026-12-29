@@ -18,10 +18,26 @@
 #include "taglib_android_compression_budget.h"
 #include "taglib_android_container_budget.h"
 #include "apefile.h"
+#include "asffile.h"
+#include "aifffile.h"
+#include "dsdifffile.h"
+#include "dsffile.h"
 #include "flacfile.h"
+#include "itfile.h"
+#include "matroskafile.h"
+#include "modfile.h"
+#include "mpcfile.h"
 #include "mpegfile.h"
 #include "mp4file.h"
-#include "vorbisfile.h"
+#include "oggflacfile.h"
+#include "opusfile.h"
+#include "s3mfile.h"
+#include "shortenfile.h"
+#include "speexfile.h"
+#include "trueaudiofile.h"
+#include "wavfile.h"
+#include "wavpackfile.h"
+#include "xmfile.h"
 
 namespace taglib_android::testing {
 namespace {
@@ -144,8 +160,20 @@ bool runParser(ParserFormat format, TagLib::IOStream *stream) {
             TagLib::FLAC::File parser(stream, false, TagLib::AudioProperties::Fast);
             return parser.isValid();
         }
-        case ParserFormat::Ogg: {
+        case ParserFormat::OggVorbis: {
             TagLib::Ogg::Vorbis::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::OggFlac: {
+            TagLib::Ogg::FLAC::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::OggOpus: {
+            TagLib::Ogg::Opus::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::OggSpeex: {
+            TagLib::Ogg::Speex::File parser(stream, false, TagLib::AudioProperties::Fast);
             return parser.isValid();
         }
         case ParserFormat::Mp4: {
@@ -156,6 +184,62 @@ bool runParser(ParserFormat format, TagLib::IOStream *stream) {
             TagLib::APE::File parser(stream, false, TagLib::AudioProperties::Fast);
             return parser.isValid();
         }
+        case ParserFormat::Asf: {
+            TagLib::ASF::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::Wav: {
+            TagLib::RIFF::WAV::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::Aiff: {
+            TagLib::RIFF::AIFF::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::Dsf: {
+            TagLib::DSF::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::Dsdiff: {
+            TagLib::DSDIFF::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::Mpc: {
+            TagLib::MPC::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::Shorten: {
+            TagLib::Shorten::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::TrueAudio: {
+            TagLib::TrueAudio::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::WavPack: {
+            TagLib::WavPack::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::Matroska: {
+            TagLib::Matroska::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::Mod: {
+            TagLib::Mod::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::It: {
+            TagLib::IT::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::S3m: {
+            TagLib::S3M::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
+        case ParserFormat::Xm: {
+            TagLib::XM::File parser(stream, false, TagLib::AudioProperties::Fast);
+            return parser.isValid();
+        }
     }
     return false;
 }
@@ -164,7 +248,8 @@ bool runParser(ParserFormat format, TagLib::IOStream *stream) {
 
 ParseResult parseBytes(ParserFormat format, const uint8_t *data, size_t size,
                        uint64_t maxScanBytes, unsigned int maxContainerItems,
-                       uint64_t maxCompressionRatio) {
+                       uint64_t maxCompressionRatio, unsigned int maxContainerDepth,
+                       unsigned int maxContainerItemsPerLevel) {
     ParseResult result;
     if ((data == nullptr && size != 0U) || size > 16U * 1024U * 1024U) {
         return result;
@@ -182,6 +267,8 @@ ParseResult parseBytes(ParserFormat format, const uint8_t *data, size_t size,
 
     taglib_android::ContainerBudgetState containerState;
     containerState.limits.maxTotalContainerItems = maxContainerItems;
+    containerState.limits.maxContainerDepth = maxContainerDepth;
+    containerState.limits.maxContainerItemsPerLevel = maxContainerItemsPerLevel;
     taglib_android::ScopedContainerBudget containerScope(containerState);
     taglib_android::CompressionBudgetState compressionState;
     compressionState.limits.maxCompressionRatio = maxCompressionRatio;
@@ -244,6 +331,28 @@ FaultParseResult parseWithInjectedFault(ParserFormat format, const uint8_t *data
 
 bool runStreamBudgetRegression() {
     const uint8_t bytes[] = {'T', 'A', 'G', 'L', 'I', 'B'};
+    const int invalidBudgetDescriptor = createInputFile(bytes, sizeof(bytes));
+    if (invalidBudgetDescriptor < 0) {
+        return false;
+    }
+    taglib_android::CheckedFdIOStream invalidBudget(
+            invalidBudgetDescriptor, true, sizeof(bytes),
+            taglib_android::ScanBudgetLimits{0U, 1U, 1U});
+    if (invalidBudget.errorNumber() != EINVAL) {
+        return false;
+    }
+
+    const int invalidReadCeilingDescriptor = createInputFile(bytes, sizeof(bytes));
+    if (invalidReadCeilingDescriptor < 0) {
+        return false;
+    }
+    taglib_android::CheckedFdIOStream invalidReadCeiling(
+            invalidReadCeilingDescriptor, true, 0U,
+            taglib_android::ScanBudgetLimits{sizeof(bytes), 1U, 1U});
+    if (invalidReadCeiling.errorNumber() != EINVAL) {
+        return false;
+    }
+
     const int exactDescriptor = createInputFile(bytes, sizeof(bytes));
     if (exactDescriptor < 0) {
         return false;
@@ -359,6 +468,35 @@ bool runStreamBudgetRegression() {
         return false;
     }
 
+    const int overflowSeekDescriptor = createInputFile(bytes, sizeof(bytes));
+    if (overflowSeekDescriptor < 0) {
+        return false;
+    }
+    taglib_android::CheckedFdIOStream overflowSeek(
+            overflowSeekDescriptor, true, sizeof(bytes),
+            taglib_android::ScanBudgetLimits{sizeof(bytes), 2U, 2U});
+    overflowSeek.seek(std::numeric_limits<TagLib::offset_t>::max(), TagLib::IOStream::Beginning);
+    if (overflowSeek.hasError() || overflowSeek.tell()
+            != std::numeric_limits<TagLib::offset_t>::max()) {
+        return false;
+    }
+    overflowSeek.seek(1, TagLib::IOStream::Current);
+    if (overflowSeek.errorNumber() != EINVAL) {
+        return false;
+    }
+
+    const int negativeSeekDescriptor = createInputFile(bytes, sizeof(bytes));
+    if (negativeSeekDescriptor < 0) {
+        return false;
+    }
+    taglib_android::CheckedFdIOStream negativeSeek(
+            negativeSeekDescriptor, true, sizeof(bytes),
+            taglib_android::ScanBudgetLimits{sizeof(bytes), 2U, 2U});
+    negativeSeek.seek(-1, TagLib::IOStream::Beginning);
+    if (negativeSeek.errorNumber() != EINVAL || negativeSeek.tell() != 0) {
+        return false;
+    }
+
     taglib_android::ContainerBudgetState containerState;
     containerState.limits.maxTotalContainerItems = 1U;
     taglib_android::ScopedContainerBudget containerScope(containerState);
@@ -387,6 +525,39 @@ bool runStreamBudgetRegression() {
             || taglib_android::containerBudgetCheckLevel(2U)
             || !levelState.resourceLimitExceeded
             || levelState.resourceName != "maxContainerItemsPerLevel") {
+        return false;
+    }
+
+    taglib_android::ContainerBudgetState declaredBoundaryState;
+    declaredBoundaryState.limits.maxTotalContainerItems = 2U;
+    taglib_android::ScopedContainerBudget declaredBoundaryScope(declaredBoundaryState);
+    if (!taglib_android::containerBudgetCheckDeclared(2U)
+            || taglib_android::containerBudgetCheckDeclared(3U)
+            || !declaredBoundaryState.resourceLimitExceeded
+            || declaredBoundaryState.resourceName != "maxTotalContainerItems"
+            || declaredBoundaryState.actualValue != 3
+            || declaredBoundaryState.maximumValue != 2) {
+        return false;
+    }
+
+    taglib_android::ContainerBudgetState exactDepthState;
+    exactDepthState.limits.maxContainerDepth = 2U;
+    taglib_android::ScopedContainerBudget exactDepthScope(exactDepthState);
+    if (!taglib_android::containerBudgetCheckDepth(2U)
+            || taglib_android::containerBudgetCheckDepth(3U)
+            || !exactDepthState.resourceLimitExceeded
+            || exactDepthState.resourceName != "maxContainerDepth"
+            || exactDepthState.maxDepthReached != 3U) {
+        return false;
+    }
+
+    taglib_android::ContainerBudgetState exactLevelState;
+    exactLevelState.limits.maxContainerItemsPerLevel = 2U;
+    taglib_android::ScopedContainerBudget exactLevelScope(exactLevelState);
+    if (!taglib_android::containerBudgetCheckLevel(2U)
+            || taglib_android::containerBudgetCheckLevel(3U)
+            || !exactLevelState.resourceLimitExceeded
+            || exactLevelState.resourceName != "maxContainerItemsPerLevel") {
         return false;
     }
 

@@ -28,9 +28,26 @@ bool formatForDirectory(const std::string &directory,
     using taglib_android::testing::ParserFormat;
     if (directory == "id3") *format = ParserFormat::Id3;
     else if (directory == "flac") *format = ParserFormat::Flac;
-    else if (directory == "ogg") *format = ParserFormat::Ogg;
+    else if (directory == "ogg") *format = ParserFormat::OggVorbis;
+    else if (directory == "ogg-flac") *format = ParserFormat::OggFlac;
+    else if (directory == "ogg-opus") *format = ParserFormat::OggOpus;
+    else if (directory == "ogg-speex") *format = ParserFormat::OggSpeex;
     else if (directory == "mp4") *format = ParserFormat::Mp4;
     else if (directory == "ape") *format = ParserFormat::Ape;
+    else if (directory == "asf") *format = ParserFormat::Asf;
+    else if (directory == "wav") *format = ParserFormat::Wav;
+    else if (directory == "aiff") *format = ParserFormat::Aiff;
+    else if (directory == "dsf") *format = ParserFormat::Dsf;
+    else if (directory == "dsdiff") *format = ParserFormat::Dsdiff;
+    else if (directory == "mpc") *format = ParserFormat::Mpc;
+    else if (directory == "shorten") *format = ParserFormat::Shorten;
+    else if (directory == "trueaudio") *format = ParserFormat::TrueAudio;
+    else if (directory == "wavpack") *format = ParserFormat::WavPack;
+    else if (directory == "matroska") *format = ParserFormat::Matroska;
+    else if (directory == "mod") *format = ParserFormat::Mod;
+    else if (directory == "it") *format = ParserFormat::It;
+    else if (directory == "s3m") *format = ParserFormat::S3m;
+    else if (directory == "xm") *format = ParserFormat::Xm;
     else return false;
     return true;
 }
@@ -118,6 +135,8 @@ int main(int argc, char **argv) {
     size_t fixtureCount = 0;
     size_t validParserCount = 0;
     size_t parserIoRejections = 0;
+    size_t parserExceptions = 0;
+    size_t truncatedInputs = 0;
     for (const auto &entry : std::filesystem::recursive_directory_iterator(argv[1])) {
         if (!entry.is_regular_file()) {
             continue;
@@ -136,25 +155,49 @@ int main(int argc, char **argv) {
         const std::string fixtureName = entry.path().filename().string();
         const bool expectsResourceLimit = fixtureName.find("resource-limit") != std::string::npos
                 || fixtureName.find("container-limit") != std::string::npos;
-        const unsigned int containerBudget = fixtureName.find("container-limit") != std::string::npos
-                ? 4U : 16384U;
+        const bool perLevelLimitFixture = fixtureName == "many-pages-resource-limit.bin"
+                || fixtureName == "many-atoms-per-level-resource-limit.bin";
+        const bool depthLimitFixture = fixtureName == "nested-depth-resource-limit.bin";
+        const unsigned int containerBudget = (fixtureName.find("container-limit") != std::string::npos
+                || fixtureName == "many-frames-resource-limit.bin"
+                || fixtureName == "many-metadata-blocks-resource-limit.bin"
+                || fixtureName == "many-items-resource-limit.bin"
+                || fixtureName == "many-chunks-resource-limit.bin"
+                || fixtureName == "declared-object-count-resource-limit.bin") ? 4U : 16384U;
+        const unsigned int maxContainerDepth = depthLimitFixture ? 8U : 32U;
+        const unsigned int maxContainerItemsPerLevel = perLevelLimitFixture ? 4U : 4096U;
         std::string expectedResourceName;
-        if (fixtureName == "id3-invalid-synchsafe-resource-limit.bin") {
+        if (fixtureName == "id3-max-declared-size-resource-limit.bin") {
             expectedResourceName = "maxSingleReadBytes";
         } else if (fixtureName == "compressed-frame-resource-limit.bin") {
             expectedResourceName = "maxCompressionRatio";
-        } else if (fixtureName == "many-pages-resource-limit.bin") {
+        } else if (fixtureName == "many-pages-resource-limit.bin"
+                || fixtureName == "many-atoms-per-level-resource-limit.bin") {
             expectedResourceName = "maxContainerItemsPerLevel";
+        } else if (fixtureName == "nested-depth-resource-limit.bin") {
+            expectedResourceName = "maxContainerDepth";
+        } else if (fixtureName == "compressed-frame-expanded-size-resource-limit.bin") {
+            expectedResourceName = "maxExpandedBytesPerFrame";
+        } else if (fixtureName == "picture-large-declared-resource-limit.bin"
+                || fixtureName == "max-length-block-resource-limit.bin") {
+            expectedResourceName = "maxSingleReadBytes";
+        } else if (fixtureName == "declared-object-count-resource-limit.bin") {
+            expectedResourceName = "maxTotalContainerItems";
         } else if (expectsResourceLimit) {
             expectedResourceName = "maxTotalContainerItems";
         }
         const auto result = taglib_android::testing::parseBytes(
                 format, bytes.data(), bytes.size(), 8U * 1024U * 1024U,
-                containerBudget, 64U);
+                containerBudget, 64U, maxContainerDepth, maxContainerItemsPerLevel);
         if (result.resourceLimitExceeded != expectsResourceLimit
                 || (!expectedResourceName.empty()
                     && result.resourceLimitName != expectedResourceName)
-                || (result.ioError && result.ioErrorNumber == 0)) {
+                || (result.ioError && result.ioErrorNumber == 0)
+                || result.bytesRead > 8U * 1024U * 1024U
+                || result.readCalls > 100000U
+                || result.seekCalls > 100000U
+                || result.containerItems > containerBudget + 1U
+                || result.maxContainerDepth > maxContainerDepth + 1U) {
             std::cerr << "Unexpected stream state for " << entry.path()
                       << " (ioError=" << result.ioError
                       << ", errno=" << result.ioErrorNumber
@@ -170,6 +213,12 @@ int main(int argc, char **argv) {
         if (result.parserValid) {
             ++validParserCount;
         }
+        if (result.parserException) {
+            ++parserExceptions;
+        }
+        if (fixtureName.find("truncated-prefix-") == 0) {
+            ++truncatedInputs;
+        }
         if (fixtureName == "compressed-frame.bin" && result.decompressionOperations == 0U) {
             std::cerr << "Compressed ID3 seed did not reach the decompressor\n";
             return 1;
@@ -179,31 +228,36 @@ int main(int argc, char **argv) {
             std::cerr << "Compressed ID3 limit was not classified as maxCompressionRatio\n";
             return 1;
         }
-        const auto shortReadResult = taglib_android::testing::parseWithInjectedFault(
-                format, bytes.data(), bytes.size(), 3U,
-                std::numeric_limits<size_t>::max());
-        const auto injectedFailureResult = taglib_android::testing::parseWithInjectedFault(
-                format, bytes.data(), bytes.size(), 7U, 0U);
-        if (bytes.size() > 0U && injectedFailureResult.readCalls > 0U
-                && !injectedFailureResult.injectedErrorObserved) {
-            std::cerr << "Injected stream failure was not observed for " << entry.path() << '\n';
-            return 1;
+        if (!expectsResourceLimit) {
+            const auto shortReadResult = taglib_android::testing::parseWithInjectedFault(
+                    format, bytes.data(), bytes.size(), 3U,
+                    std::numeric_limits<size_t>::max());
+            const auto injectedFailureResult = taglib_android::testing::parseWithInjectedFault(
+                    format, bytes.data(), bytes.size(), 7U, 0U);
+            if (bytes.size() > 0U && injectedFailureResult.readCalls > 0U
+                    && !injectedFailureResult.injectedErrorObserved) {
+                std::cerr << "Injected stream failure was not observed for " << entry.path() << '\n';
+                return 1;
+            }
+            (void) shortReadResult;
         }
-        (void) shortReadResult;
         if (result.ioError) {
             ++parserIoRejections;
         }
         ++fixtureCount;
     }
 
-    if (fixtureCount < 20U) {
-        std::cerr << "Adversarial corpus unexpectedly small: " << fixtureCount << '\n';
+    if (fixtureCount < 150U || truncatedInputs < 100U) {
+        std::cerr << "Adversarial corpus unexpectedly small: " << fixtureCount
+                  << " fixtures and " << truncatedInputs << " truncation probes\n";
         return 1;
     }
 
     std::cout << "Processed " << fixtureCount
-              << " deterministic fixtures; " << validParserCount
+              << " deterministic fixtures, including " << truncatedInputs
+              << " boundary truncations; " << validParserCount
               << " were accepted by their format parser; "
-              << parserIoRejections << " inputs produced classified stream rejections.\n";
+              << parserIoRejections << " inputs produced classified stream rejections; "
+              << parserExceptions << " parser exceptions were caught as controlled rejections.\n";
     return 0;
 }

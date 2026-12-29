@@ -129,6 +129,45 @@ claimed to be independently writable through its public frame API. DSDIFF
 chunk parsing is exercised through TagLib's file parser and DIIN save/reopen;
 the separate JNI chunk-snapshot transport remains part of the later JNI phase.
 
+## 4.19.4 hostile-input and resource-boundary matrix
+
+`native_adversarial_regression` exercises malformed inputs across the parser
+families enabled by the production build: MPEG/ID3, FLAC, Ogg Vorbis/FLAC/
+Opus/Speex, MP4, APE, ASF, RIFF/WAV, AIFF, DSF, DSDIFF, MPC, Shorten,
+TrueAudio, WavPack, Matroska, MOD, IT, S3M, and XM.
+
+The deterministic generator creates a compact set of 300 fixtures, including
+structural truncations at representative header boundaries. Hostile cases include:
+
+- Invalid and inconsistent 32-bit/64-bit sizes, offsets, atom lengths, RIFF
+  chunk lengths, ASF object declarations, DSF/DSDIFF file sizes and metadata offsets, and EBML VINTs.
+- ID3 frame flags and text-encoding selectors, compressed frames over the
+  expanded-output ceiling, and malformed frame boundaries.
+- FLAC metadata blocks with oversized declared picture payloads, malformed
+  picture headers, and excessive block counts.
+- Ogg lacing-table and packet overruns, malformed identification packets, and
+  page traversal beyond the configured per-level budget.
+- MP4 extended-size overflow, excessive sibling atoms, and nested containers
+  beyond the configured depth ceiling.
+- APE item/key/value truncation, ASF header-object counts, and malformed
+  RIFF/AIFF chunk boundaries and counts.
+- Malformed DSF, DSDIFF, WavPack, Matroska/EBML, and tracker-format headers.
+- Short reads, injected read failures, negative seeks, and seek arithmetic
+  overflow in the checked descriptor stream.
+
+The suite checks that byte, read-operation, seek-operation, container-item,
+container-depth, per-level, and decompression limits stop traversal at their
+configured boundaries. It also records parser exceptions caught by the harness
+as controlled parse rejections; an exception is never counted as a valid parse.
+The full deterministic corpus runs under ASan and UBSan in the existing native
+CI job. The generator keeps the 64 MiB declared-expanded-size fixture and the
+large declared FLAC picture fixture out of fuzz seeds while retaining them in
+the deterministic regression run.
+
+This is deterministic hostile-input coverage, not a claim that every possible
+byte sequence or every allocation failure has been exhaustively tested. The
+separate fuzzing campaigns remain in phase 4.19.5.
+
 ## Current coverage limitations
 
 This is an incremental validation suite, not complete release coverage. It does
@@ -137,9 +176,9 @@ This is an incremental validation suite, not complete release coverage. It does
 - All per-format metadata structures beyond the cases enumerated in the
   4.19.3 deterministic complex-structure suite, especially exhaustive unknown
   data preservation during every mutation sequence.
-- Malformed and adversarial structures across every format family; this
-  remains the focus of phase 4.19.4 and the existing corpus is focused on
-  MPEG/ID3, FLAC, Ogg Vorbis, MP4, and APE.
+- Exhaustive malformed-input combinations beyond the deterministic parser
+  families and boundary fixtures introduced in phase 4.19.4; broader input
+  exploration remains part of the phase 4.19.5 fuzzing campaigns.
 - The Android JNI shared library, Java/Kotlin DTO transport, R8, or Android
   runtime behavior.
 - Android `ParcelFileDescriptor`, `ContentResolver`, MediaStore, SAF, or

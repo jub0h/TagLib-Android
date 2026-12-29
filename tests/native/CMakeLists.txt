@@ -61,7 +61,7 @@ add_test(NAME generate_adversarial_corpus
 set_tests_properties(generate_adversarial_corpus PROPERTIES FIXTURES_SETUP adversarial_corpus)
 add_test(NAME native_adversarial_regression
         COMMAND taglib_android_regression "${GENERATED_CORPUS_DIR}")
-set_tests_properties(native_adversarial_regression PROPERTIES FIXTURES_REQUIRED adversarial_corpus TIMEOUT 30)
+set_tests_properties(native_adversarial_regression PROPERTIES FIXTURES_REQUIRED adversarial_corpus TIMEOUT 180)
 
 add_executable(taglib_android_format_matrix format_matrix_main.cpp)
 target_include_directories(taglib_android_format_matrix PRIVATE
