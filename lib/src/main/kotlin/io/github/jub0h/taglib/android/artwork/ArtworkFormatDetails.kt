@@ -26,7 +26,8 @@ public enum class ArtworkStorageFormat {
  * [hasNativeImageFormatEnum] distinguishes a native format enum such as MP4's
  * `CoverArt::Format` from representations that store a MIME string instead.
  */
-public data class ArtworkFormatDetails(
+@ConsistentCopyVisibility
+public data class ArtworkFormatDetails internal constructor(
     val storageFormat: ArtworkStorageFormat,
     val nativeTypeName: String,
     val supportsDescription: Boolean,

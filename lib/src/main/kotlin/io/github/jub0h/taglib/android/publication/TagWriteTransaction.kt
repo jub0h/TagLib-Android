@@ -8,6 +8,8 @@ import io.github.jub0h.taglib.android.asf.AsfAttribute
 import io.github.jub0h.taglib.android.core.AudioTagType
 import io.github.jub0h.taglib.android.core.ComplexValue
 import io.github.jub0h.taglib.android.internal.NativeSessionAdapter
+import io.github.jub0h.taglib.android.internal.publication.TagWriteTransactionOperation
+import io.github.jub0h.taglib.android.internal.publication.TagWriteTransactionOutcome
 import io.github.jub0h.taglib.android.id3.v2.Id3v2TypedFrame
 import io.github.jub0h.taglib.android.matroska.MatroskaAttachmentInput
 import io.github.jub0h.taglib.android.matroska.MatroskaChapterEdition
@@ -670,14 +672,3 @@ public class TagWriteTransaction internal constructor() {
             "TagLib did not apply every supplied property: ${unhandledProperties.keys.joinToString()}."
         )
 }
-
-internal class TagWriteTransactionOperation(
-    val name: String,
-    val preflight: (ResourceLimits) -> Unit,
-    val execute: (TagSession) -> TagWriteTransactionOutcome
-)
-
-internal class TagWriteTransactionOutcome(
-    val status: TagWriteOperationStatus = TagWriteOperationStatus.APPLIED,
-    val detail: String? = null
-)

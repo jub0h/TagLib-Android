@@ -36,7 +36,8 @@ public enum class TagLibDiagnosticCode {
  * optional platform-specific POSIX error number. Resource measurements are
  * present only when the native layer measured them.
  */
-public data class TagLibDiagnostic(
+@ConsistentCopyVisibility
+public data class TagLibDiagnostic internal constructor(
     val code: TagLibDiagnosticCode,
     val nativeCode: Int,
     val operation: String,

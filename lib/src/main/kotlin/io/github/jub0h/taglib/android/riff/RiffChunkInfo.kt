@@ -10,7 +10,8 @@ package io.github.jub0h.taglib.android.riff
  * handling recognizes the four-byte identifier; it does not mean every
  * possible subtype or payload is interpreted.
  */
-public data class RiffChunkInfo(
+@ConsistentCopyVisibility
+public data class RiffChunkInfo internal constructor(
     val index: Int,
     val id: String,
     val dataSize: Long,

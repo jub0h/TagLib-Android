@@ -42,9 +42,9 @@ internal object WorkingCopyManager {
         workingDirectory: File,
         maxFileSizeBytes: Long?
     ): WorkingCopy {
-        public var descriptor: ParcelFileDescriptor? = null
-        public var path: File? = null
-        public var createdWorkingCopy: CreatedWorkingCopy? = null
+        var descriptor: ParcelFileDescriptor? = null
+        var path: File? = null
+        var createdWorkingCopy: CreatedWorkingCopy? = null
 
         try {
             ensurePrivateDirectory(workingDirectory)

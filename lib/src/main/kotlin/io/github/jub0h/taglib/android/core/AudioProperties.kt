@@ -18,7 +18,8 @@ package io.github.jub0h.taglib.android.core
  * @property sampleRateHz Audio sample rate in hertz.
  * @property channels Number of audio channels.
  */
-public data class AudioProperties(
+@ConsistentCopyVisibility
+public data class AudioProperties internal constructor(
     val durationMillis: Long?,
     val bitrateKbps: Int?,
     val sampleRateHz: Int?,

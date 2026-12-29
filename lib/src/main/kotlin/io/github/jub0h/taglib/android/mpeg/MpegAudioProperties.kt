@@ -1,7 +1,8 @@
 package io.github.jub0h.taglib.android.mpeg
 
 /** MPEG-specific technical properties reported by TagLib. */
-public data class MpegAudioProperties(
+@ConsistentCopyVisibility
+public data class MpegAudioProperties internal constructor(
     /** Common properties measured or inferred by TagLib. */
     val durationMillis: Long?,
     val bitrateKbps: Int?,

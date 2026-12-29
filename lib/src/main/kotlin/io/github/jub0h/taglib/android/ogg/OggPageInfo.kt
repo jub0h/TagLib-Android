@@ -6,7 +6,8 @@ package io.github.jub0h.taglib.android.ogg
  * [packetFragmentSizes] contains page-local lacing fragments, not necessarily
  * complete packet sizes. A packet may continue on a later page.
  */
-public data class OggPageInfo(
+@ConsistentCopyVisibility
+public data class OggPageInfo internal constructor(
     val fileOffset: Long,
     val pageSizeBytes: Int,
     val headerSizeBytes: Int,

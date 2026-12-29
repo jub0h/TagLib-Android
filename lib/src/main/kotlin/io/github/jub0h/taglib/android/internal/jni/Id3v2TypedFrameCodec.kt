@@ -407,13 +407,13 @@ internal object Id3v2TypedFrameCodec {
         budget: NestedFrameBudget
     ): Id3v2TypedFrame.SynchronizedLyrics {
         require(body.size >= 6)
-        public val encoding = body[0].toInt() and 0xFF
-        public val language = String(body, 1, 3, latin1)
-        public val timestampFormat = body[4].toInt() and 0xFF
-        public val contentType = body[5].toInt() and 0xFF
-        public val (descriptionBytes, start) = readTerminated(body, 6, encoding)
-        public var offset = start
-        public val segments = ArrayList<Id3v2TypedFrame.SynchronizedLyricSegment>()
+        val encoding = body[0].toInt() and 0xFF
+        val language = String(body, 1, 3, latin1)
+        val timestampFormat = body[4].toInt() and 0xFF
+        val contentType = body[5].toInt() and 0xFF
+        val (descriptionBytes, start) = readTerminated(body, 6, encoding)
+        var offset = start
+        val segments = ArrayList<Id3v2TypedFrame.SynchronizedLyricSegment>()
         while (offset < body.size) {
             require(segments.size < budget.maxTextFields)
             val (textBytes, next) = readTerminated(body, offset, encoding)

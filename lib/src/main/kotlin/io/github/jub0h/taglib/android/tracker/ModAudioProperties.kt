@@ -10,7 +10,8 @@ import io.github.jub0h.taglib.android.TagSession
  * [TagSession.audioProperties]. These describe tracker module structure rather
  * than encoded-audio stream properties.
  */
-public data class ModAudioProperties(
+@ConsistentCopyVisibility
+public data class ModAudioProperties internal constructor(
     val instrumentCount: Long,
     val lengthInPatterns: Int
 ) {

@@ -16,7 +16,8 @@ public enum class AsfAudioCodec {
  * strings are exposed as null; [codec] remains UNKNOWN when TagLib cannot map
  * the source codec identifier to one of its supported families.
  */
-public data class AsfAudioProperties(
+@ConsistentCopyVisibility
+public data class AsfAudioProperties internal constructor(
     val bitsPerSample: Int?,
     val codec: AsfAudioCodec,
     val codecName: String?,

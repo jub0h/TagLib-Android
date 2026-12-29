@@ -6,7 +6,8 @@ package io.github.jub0h.taglib.android.riff
  * [id] is the original four-byte ASCII chunk identifier. [value] is the UTF-8
  * text decoded by TagLib's default RIFF INFO string handler.
  */
-public data class WavInfoField(
+@ConsistentCopyVisibility
+public data class WavInfoField internal constructor(
     val id: String,
     val value: String
 )

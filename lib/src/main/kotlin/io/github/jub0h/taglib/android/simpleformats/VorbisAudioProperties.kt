@@ -9,7 +9,8 @@ import io.github.jub0h.taglib.android.core.AudioProperties
  * A zero value is preserved when the corresponding header field is unset or
  * unavailable; common bitrate information remains available from [AudioProperties].
  */
-public data class VorbisAudioProperties(
+@ConsistentCopyVisibility
+public data class VorbisAudioProperties internal constructor(
     val vorbisVersion: Int,
     val bitrateMaximum: Int,
     val bitrateNominal: Int,

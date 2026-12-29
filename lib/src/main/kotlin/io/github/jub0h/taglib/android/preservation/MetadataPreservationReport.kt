@@ -35,7 +35,8 @@ public enum class MetadataPreservationState {
 }
 
 /** A detached description of one opaque or preservation-sensitive metadata record. */
-public data class MetadataPreservationEntry(
+@ConsistentCopyVisibility
+public data class MetadataPreservationEntry internal constructor(
     val kind: MetadataPreservationKind,
     val identifier: String,
     /** Position in the corresponding format-specific snapshot, when available. */
@@ -63,7 +64,8 @@ public data class MetadataPreservationEntry(
 }
 
 /** A format-level limitation that prevents complete unknown-metadata inspection. */
-public data class MetadataPreservationLimitation(
+@ConsistentCopyVisibility
+public data class MetadataPreservationLimitation internal constructor(
     val kind: MetadataPreservationKind,
     val detail: String
 ) {

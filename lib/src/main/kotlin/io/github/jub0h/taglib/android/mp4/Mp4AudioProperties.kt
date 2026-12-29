@@ -19,7 +19,8 @@ public enum class Mp4AudioCodec {
  * unavailable value. [codecId] preserves the sample-description FourCC even
  * when [codec] is [Mp4AudioCodec.UNKNOWN].
  */
-public data class Mp4AudioProperties(
+@ConsistentCopyVisibility
+public data class Mp4AudioProperties internal constructor(
     val durationMillis: Long?,
     val bitrateKbps: Int?,
     val sampleRateHz: Int?,

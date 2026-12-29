@@ -10,7 +10,8 @@ import io.github.jub0h.taglib.android.TagSession
  * are raw unsigned 8-bit values. [stereo] is TagLib's decoded stereo flag.
  * The channel count is available from [TagSession.audioProperties].
  */
-public data class ItAudioProperties(
+@ConsistentCopyVisibility
+public data class ItAudioProperties internal constructor(
     val lengthInPatterns: Int,
     val stereo: Boolean,
     val instrumentCount: Int,

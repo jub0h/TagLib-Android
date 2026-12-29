@@ -31,7 +31,7 @@ public data class VersionNumber(
     internal companion object {
         private val COMPONENT_RANGE = 0..0xFF
 
-        public fun fromCombinedVersion(value: Int): VersionNumber {
+        internal fun fromCombinedVersion(value: Int): VersionNumber {
             require(value in 0..MAX_COMBINED_VERSION) {
                 "The combined version must be a non-negative 24-bit value."
             }

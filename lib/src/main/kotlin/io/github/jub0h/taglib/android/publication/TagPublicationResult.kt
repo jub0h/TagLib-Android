@@ -1,7 +1,8 @@
 package io.github.jub0h.taglib.android.publication
 
 /** Describes the visibility, verification, and durability outcome of a completed publication. */
-public data class TagPublicationResult(
+@ConsistentCopyVisibility
+public data class TagPublicationResult internal constructor(
     val status: Status
 ) {
     public enum class Status {

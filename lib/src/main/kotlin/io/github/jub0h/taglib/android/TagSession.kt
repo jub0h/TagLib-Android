@@ -1280,7 +1280,7 @@ public class TagSession internal constructor(
      * TagLib's parser rule: the reserved comment byte is zero and track is non-zero.
      */
     @Throws(TagLibException::class)
-    fun id3v1TagInfo(): Id3v1TagInfo? = withNativeSession { handle ->
+    public fun id3v1TagInfo(): Id3v1TagInfo? = withNativeSession { handle ->
         NativeSessionAdapter.id3v1TagInfo(handle)?.let { values ->
             require(values.size == 3) { "The native ID3v1 information is incomplete." }
             Id3v1TagInfo(
@@ -2213,7 +2213,7 @@ public class TagSession internal constructor(
      * decoded by TagLib-Android.
      */
     @Throws(TagLibException::class)
-    fun artwork(): List<ArtworkInfo> {
+    public fun artwork(): List<ArtworkInfo> {
         return withNativeSession(NativeSessionAdapter::artworkInfo)
     }
 

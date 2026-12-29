@@ -10,7 +10,8 @@ import io.github.jub0h.taglib.android.TagSession
  * values; [stereo] is decoded from the S3M master-volume byte. The channel
  * count is available from [TagSession.audioProperties].
  */
-public data class S3mAudioProperties(
+@ConsistentCopyVisibility
+public data class S3mAudioProperties internal constructor(
     val lengthInPatterns: Int,
     val stereo: Boolean,
     val sampleCount: Int,

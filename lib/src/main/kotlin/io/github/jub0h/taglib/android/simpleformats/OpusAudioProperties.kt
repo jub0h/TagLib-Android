@@ -6,7 +6,8 @@ package io.github.jub0h.taglib.android.simpleformats
  * [outputGain] retains the signed Q7.8 value from OpusHead. [outputGainDb]
  * converts that value to decibels without discarding the original integer.
  */
-public data class OpusAudioProperties(
+@ConsistentCopyVisibility
+public data class OpusAudioProperties internal constructor(
     val opusVersion: Int,
     val inputSampleRate: Int,
     val outputGain: Int

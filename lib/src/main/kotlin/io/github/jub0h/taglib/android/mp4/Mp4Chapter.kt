@@ -32,7 +32,8 @@ public enum class Mp4ChapterListState {
 }
 
 /** Detached snapshot of one MP4 chapter representation. */
-public data class Mp4ChapterList(
+@ConsistentCopyVisibility
+public data class Mp4ChapterList internal constructor(
     val system: Mp4ChapterSystem,
     val state: Mp4ChapterListState,
     val chapters: List<Mp4Chapter>

@@ -6,7 +6,8 @@ package io.github.jub0h.taglib.android.ape
  * Zero-valued measurements mean TagLib did not provide a positive value for
  * that field. [sampleFrames] is widened from TagLib's unsigned 32-bit count.
  */
-public data class ApeAudioProperties(
+@ConsistentCopyVisibility
+public data class ApeAudioProperties internal constructor(
     val version: Int,
     val bitsPerSample: Int,
     val sampleFrames: Long,

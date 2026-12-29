@@ -7,7 +7,8 @@ package io.github.jub0h.taglib.android.flac
  * file. After an in-memory mutation they may continue to describe the original
  * on-disk state until the file is saved and reopened.
  */
-public data class FlacMetadataInfo(
+@ConsistentCopyVisibility
+public data class FlacMetadataInfo internal constructor(
     val hasID3v1Tag: Boolean,
     val hasID3v2Tag: Boolean,
     val hasXiphComment: Boolean,

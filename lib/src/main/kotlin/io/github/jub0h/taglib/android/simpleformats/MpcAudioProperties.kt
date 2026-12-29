@@ -14,7 +14,8 @@ package io.github.jub0h.taglib.android.simpleformats
  * TagLib. Zero values are preserved; TagLib does not expose independent
  * presence flags for the four ReplayGain measurements.
  */
-public data class MpcAudioProperties(
+@ConsistentCopyVisibility
+public data class MpcAudioProperties internal constructor(
     val mpcVersion: Int?,
     val totalFrames: Long,
     val sampleFrames: Long?,
