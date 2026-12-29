@@ -1,67 +1,100 @@
-# Native adversarial test suite
+# Native host test suite
 
-This host-only suite exercises the same pinned TagLib 2.3.2 source and the same
-fail-closed source patches used by the Android CMake build. It compiles the
-production `CheckedFdIOStream` and the session-scoped compression/container
-budget helpers; it does not change the Android ABI or production build graph.
+This host-only suite exercises the production `CheckedFdIOStream`, the
+session-scoped compression/container budget helpers, and selected TagLib
+parser paths. It is built separately from the Android JNI shared library.
 
-## Deterministic regression corpus
+## Shared production configuration
 
-`generate_corpus.py` creates a reproducible set of malformed and boundary
-fixtures for MPEG/ID3v2, FLAC, Ogg Vorbis, MP4/M4A, and APE. Stress-sized
-20,000-element fixtures exercise cumulative parser budgets. The generated
-files live in the build directory and are not copied into application assets.
-A separate `fuzz-seeds/` tree omits those large deterministic stress fixtures
-so mutation campaigns remain bounded and can start with a 1 MiB input cap. Add a
-new fixture when a regression is found, and keep every reproducer permanently
-in the generator (or as a checked-in binary fixture when generation cannot
-express it clearly).
+Both `lib/src/main/cpp/CMakeLists.txt` and this test project include
+`lib/src/main/cpp/taglib_android_upstream.cmake`. That file is the single source
+of truth for:
 
-The regression executable sends every fixture through the production
-`CheckedFdIOStream` and its corresponding TagLib parser, with the session-owned
-container and compression budget scopes installed. It also checks below-limit,
-exact-limit, and over-limit stream reads, cumulative read/seek operation
-exhaustion, container-item exhaustion, compression-ratio rejection, source
-truncation during a read, and read-only preservation of the original bytes.
-The runner reports measured stream counters. A parser rejecting malformed input
-is expected; a crash, sanitizer finding, unclassified stream error, or
-unexpected/misclassified resource-limit result fails CI.
+- The exact TagLib source revision used by the Android production build.
+- The enabled TagLib format options.
+- All six fail-closed source patches used by production.
+- The session-scoped compression/container budget sources and include paths.
+- The TagLib header include-directory list.
 
-## Fuzzing
+The source is pinned to commit
+`deadc2990767dfbda0701e0ab35fdeea653db08f`. It is pinned by commit hash rather
+than the moving `v2.3.2` tag, so a tag update cannot silently change the test
+backend. Both build graphs apply the same patches in the same order:
 
-Five libFuzzer targets exercise the production checked-descriptor stream to
-parser path, and a sixth target exercises an in-memory fault-injecting stream
-with short reads and injected read failures:
+1. ID3v2 decompression budget.
+2. Container traversal budget.
+3. Ogg page traversal budget.
+4. Bounded Matroska attachment inspection.
+5. Matroska track/cue/SeekHead/EBML inspection snapshots.
+6. Matroska EBML safety and separately budgeted binary reads.
 
-- `taglib_id3_fuzzer`
-- `taglib_flac_fuzzer`
-- `taglib_ogg_fuzzer`
-- `taglib_mp4_fuzzer`
-- `taglib_ape_fuzzer`
-- `taglib_stream_fault_fuzzer`
+Each patch validates its expected upstream source and stops configuration
+rather than silently applying against an unexpected source layout.
 
-The CI runner seeds each target from the corresponding compact `fuzz-seeds/`
-folder, caps each run at 15 seconds, caps an individual input at 1 MiB, applies
-a five-second per-input timeout, and limits RSS to 1 GiB. ASan and UBSan are
-enabled for the host build. The fault-injection target receives seeds from all
-five compact format seed folders and varies short-read sizes and early read failures. Crash
-reproductions emitted by libFuzzer are uploaded as workflow artifacts; promote
-every confirmed issue to a permanent regression fixture before fixing it.
+## 4.19.1 coverage baseline
 
-## Local host invocation
+The deterministic regression suite currently covers:
 
-Requires CMake, Ninja, Python 3, and a Clang toolchain with libFuzzer:
+- **MPEG/ID3v2:** header and frame truncation, synchsafe-size rejection,
+  compressed-frame decompression budgets, and large frame-count limits.
+- **FLAC:** STREAMINFO placement/length, metadata-block truncation, picture
+  header truncation, and metadata-block count limits.
+- **Ogg Vorbis:** capture/header truncation, lacing boundaries, packet
+  truncation, page traversal and page-count limits.
+- **MP4/M4A:** normal and extended atom headers, invalid sizes, nested
+  containers, atom traversal and container-item limits.
+- **APE:** footer and item boundaries, invalid counts, malformed keys/values,
+  and item-count limits.
+- **TagLib `PropertyMap`:** case-insensitive key behavior, append/replace/merge,
+  unsupported-data preservation, erase and empty-value removal.
+- **Checked descriptor I/O:** read/seek budgets, short reads, injected read
+  failures, truncated sources, resource-limit classification, and preservation
+  of read-only source bytes.
+- **Session-scoped budgets:** per-level and cumulative container-item limits,
+  container-depth limits, decompression-operation limits, and compression
+  ratio limits.
+
+`generate_corpus.py` creates the malformed and boundary fixtures deterministically
+in the build directory. It also creates compact per-format fuzz seeds while
+excluding the large stress fixtures.
+
+## Current coverage limitations
+
+This is an initial native regression baseline, not complete format coverage.
+At this phase it does **not** validate:
+
+- Formats beyond MPEG/ID3v2, FLAC, Ogg Vorbis, MP4/M4A, and APE.
+- The Android JNI shared library, Java/Kotlin DTO transport, R8, or Android
+  runtime behavior.
+- Android `ParcelFileDescriptor`, `ContentResolver`, MediaStore, SAF, or
+  `content://` publication.
+- Tag mutation, writer serialization, save/reopen transactions, or destination
+  publication.
+- Instrumented tests on an Android device or emulator.
+- Long-running fuzzing campaigns or sanitizer-backed fuzz targets in CI.
+
+The optional libFuzzer targets remain available in CMake, but their campaign
+configuration and CI integration belong to the later fuzzing phase. Their
+presence must not be interpreted as evidence that CI already executes fuzzing.
+
+## Local and CI regression command
+
+Requires CMake 3.22 or newer, Ninja, Python 3, Clang/Clang++, and host support
+for AddressSanitizer and UndefinedBehaviorSanitizer.
+
+Run the same command locally and in GitHub Actions:
 
 ```sh
-cmake -S tests/native -B build/native-tests -G Ninja \
-  -DCMAKE_C_COMPILER=clang \
-  -DCMAKE_CXX_COMPILER=clang++ \
-  -DTAGLIB_ANDROID_ENABLE_SANITIZERS=ON \
-  -DTAGLIB_ANDROID_BUILD_FUZZERS=ON \
-  -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build build/native-tests --parallel 2
-ctest --test-dir build/native-tests --output-on-failure
+bash ./scripts/run-native-tests.sh
 ```
 
-The Android NDK build and instrumented device checks remain separate. Host
-sanitizers do not establish equivalent behavior on either Android ABI.
+The script configures an out-of-tree build under the system temporary directory
+(or `$RUNNER_TEMP` on GitHub Actions), enables ASan and UBSan, disables fuzz
+target builds for this deterministic regression job, builds the regression
+executable, and invokes CTest with `--no-tests=error`. The build directory can
+be overridden with `TAGLIB_ANDROID_NATIVE_BUILD_DIR`; parallelism can be
+overridden with `TAGLIB_ANDROID_NATIVE_BUILD_JOBS`.
+
+Host sanitizer results do not establish equivalent behavior on Android ABIs.
+Android instrumented tests will be introduced separately when the library
+module has relevant instrumented test cases.
