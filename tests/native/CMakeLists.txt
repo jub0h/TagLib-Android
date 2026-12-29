@@ -46,6 +46,7 @@ add_library(taglib_android_test_support STATIC
 target_include_directories(taglib_android_test_support PUBLIC
         "${CMAKE_CURRENT_LIST_DIR}"
         "${CMAKE_CURRENT_LIST_DIR}/../../lib/src/main/cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/../../lib/src/main/cpp/common"
         ${TAGLIB_ANDROID_TAGLIB_INCLUDE_DIRECTORIES})
 target_compile_options(taglib_android_test_support PRIVATE -Wall -Wextra -Werror=return-type -fexceptions)
 target_link_libraries(taglib_android_test_support PUBLIC tag)
