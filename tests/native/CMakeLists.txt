@@ -63,6 +63,18 @@ add_test(NAME native_adversarial_regression
         COMMAND taglib_android_regression "${GENERATED_CORPUS_DIR}")
 set_tests_properties(native_adversarial_regression PROPERTIES FIXTURES_REQUIRED adversarial_corpus TIMEOUT 30)
 
+add_executable(taglib_android_format_matrix format_matrix_main.cpp)
+target_include_directories(taglib_android_format_matrix PRIVATE
+        ${TAGLIB_ANDROID_TAGLIB_INCLUDE_DIRECTORIES})
+target_link_libraries(taglib_android_format_matrix PRIVATE tag)
+target_compile_options(taglib_android_format_matrix PRIVATE -Wall -Wextra -Werror=return-type)
+
+add_test(NAME native_format_matrix
+        COMMAND taglib_android_format_matrix
+        "${taglib_SOURCE_DIR}/tests/data"
+        "${CMAKE_CURRENT_BINARY_DIR}/format-matrix")
+set_tests_properties(native_format_matrix PROPERTIES TIMEOUT 120)
+
 if(TAGLIB_ANDROID_BUILD_FUZZERS)
     foreach(FUZZ_FORMAT IN ITEMS id3 flac ogg mp4 ape)
         add_executable(taglib_${FUZZ_FORMAT}_fuzzer fuzz/parser_fuzzer.cpp)

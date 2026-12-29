@@ -1,8 +1,10 @@
 # Native host test suite
 
 This host-only suite exercises the production `CheckedFdIOStream`, the
-session-scoped compression/container budget helpers, and selected TagLib
-parser paths. It is built separately from the Android JNI shared library.
+session-scoped compression/container budget helpers, selected TagLib parser
+paths, and a deterministic functional matrix across every format family
+enabled by the library. It is built separately from the Android JNI shared
+library.
 
 ## Shared production configuration
 
@@ -32,9 +34,9 @@ backend. Both build graphs apply the same patches in the same order:
 Each patch validates its expected upstream source and stops configuration
 rather than silently applying against an unexpected source layout.
 
-## 4.19.1 coverage baseline
+## 4.19.1 parser and resource regression baseline
 
-The deterministic regression suite currently covers:
+The deterministic regression suite covers:
 
 - **MPEG/ID3v2:** header and frame truncation, synchsafe-size rejection,
   compressed-frame decompression budgets, and large frame-count limits.
@@ -59,18 +61,60 @@ The deterministic regression suite currently covers:
 in the build directory. It also creates compact per-format fuzz seeds while
 excluding the large stress fixtures.
 
+## 4.19.2 functional format matrix
+
+`native_format_matrix` reads 27 fixtures from the `tests/data` directory of the
+same pinned TagLib source checkout used by production. The matrix covers:
+
+- MPEG with ID3v1, ID3v2, and APEv2 combinations.
+- FLAC and Ogg FLAC.
+- Ogg Vorbis, Opus, and Speex.
+- MP4, APE, and ASF.
+- WAV and AIFF.
+- DSF and DSDIFF.
+- MPC, TrueAudio, WavPack, and Shorten.
+- Matroska.
+- MOD, IT, S3M, and XM.
+
+For each fixture the test checks the selected parser, validity, generic tag
+access, generic `PropertyMap` access, and audio-property access. It also
+checks empty-title behavior on selected untagged fixtures.
+
+Content-based `FileRef` detection is tested for formats with an upstream
+`isSupported()` implementation. MOD, IT, S3M, and XM are intentionally tested
+through extension-based resolution because TagLib 2.3.2 does not implement
+content-based detection for those tracker formats.
+
+The writable fixtures are copied to an isolated temporary directory, mutated
+through the generic tag API, saved, reopened, and checked for the updated title.
+Shorten is explicitly tested as read-only: `save()` must fail and leave the
+fixture bytes unchanged. The Ogg FLAC round-trip uses the upstream fixture that
+contains the Vorbis-comment packet required by TagLib's writer. A separate MPEG
+regression writes independent ID3v1 and ID3v2 titles and verifies that both tags
+coexist after reopening; fixture cases also verify ID3v1/ID3v2/APE tag presence
+and absence.
+
+The matrix validates basic format-level behavior. It does not replace the
+format-specific structure, frame, item, chapter, artwork, and preservation
+coverage scheduled for 4.19.3 and 4.19.7.
+
 ## Current coverage limitations
 
-This is an initial native regression baseline, not complete format coverage.
-At this phase it does **not** validate:
+This is an incremental validation suite, not complete release coverage. It does
+**not** yet validate:
 
-- Formats beyond MPEG/ID3v2, FLAC, Ogg Vorbis, MP4/M4A, and APE.
+- Every per-format metadata structure, frame, item, chapter, attachment,
+  artwork payload, and unknown-data preservation path.
+- Malformed and adversarial structures across every format family; the current
+  adversarial parser corpus remains focused on MPEG/ID3, FLAC, Ogg Vorbis, MP4,
+  and APE.
 - The Android JNI shared library, Java/Kotlin DTO transport, R8, or Android
   runtime behavior.
 - Android `ParcelFileDescriptor`, `ContentResolver`, MediaStore, SAF, or
   `content://` publication.
-- Tag mutation, writer serialization, save/reopen transactions, or destination
-  publication.
+- Full transaction semantics, save failure recovery, Working Copy behavior,
+  or destination publication.
+- Runtime `formatCapabilities`, `sessionCapabilities`, and `writerCapabilities` snapshots, including their agreement with Kotlin operation gates; these require JNI session-level coverage in phase 4.19.6.
 - Instrumented tests on an Android device or emulator.
 - Long-running fuzzing campaigns or sanitizer-backed fuzz targets in CI.
 
@@ -92,10 +136,12 @@ bash ./scripts/run-native-tests.sh
 The script configures an out-of-tree build under the system temporary directory
 (or `$RUNNER_TEMP` on GitHub Actions), enables ASan and UBSan, disables fuzz
 target builds for this deterministic regression job, builds the regression
-executable, and invokes CTest with `--no-tests=error`. The build directory can
+executables, and invokes CTest with `--no-tests=error`. The build directory can
 be overridden with `TAGLIB_ANDROID_NATIVE_BUILD_DIR`; parallelism can be
 overridden with `TAGLIB_ANDROID_NATIVE_BUILD_JOBS`.
 
-Host sanitizer results do not establish equivalent behavior on Android ABIs.
-Android instrumented tests will be introduced separately when the library
-module has relevant instrumented test cases.
+The native format matrix consumes fixtures directly from the pinned TagLib
+source checkout, so no duplicate audio files or additional test dependencies
+are required. Host sanitizer results do not establish equivalent behavior on
+Android ABIs. Android instrumented tests will be introduced separately when the
+library module has relevant instrumented test cases.
