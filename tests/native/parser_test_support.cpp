@@ -482,7 +482,9 @@ bool runStreamBudgetRegression() {
         return false;
     }
     overflowSeek.seek(1, TagLib::IOStream::Current);
-    if (overflowSeek.errorNumber() != EINVAL) {
+    if (overflowSeek.errorNumber() != EOVERFLOW
+            || overflowSeek.tell()
+                    != std::numeric_limits<TagLib::offset_t>::max()) {
         return false;
     }
 
