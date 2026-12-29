@@ -38,6 +38,16 @@ struct FaultParseResult final {
     bool injectedErrorObserved = false;
     uint64_t bytesRead = 0;
     uint64_t readCalls = 0;
+    // readBlock() calls that still had real stream data available
+    // (position_ < size) when they were made, as opposed to calls the
+    // parser issued after it had already seeked past the stream's actual
+    // end. Only the former can possibly observe an injected fault; a
+    // short/truncated input can make a format seek past its real EOF
+    // before reading anything (e.g. Mod::File::read() seeks to byte 1080
+    // to read its tracker-ID signature before reading the title at byte
+    // 0), and readBlock() at that point legitimately returns empty due
+    // to real EOF, not the injected fault.
+    uint64_t inRangeReadCalls = 0;
 };
 
 struct ParseResult final {

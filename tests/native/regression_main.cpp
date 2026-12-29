@@ -244,7 +244,7 @@ int main(int argc, char **argv) {
                     std::numeric_limits<size_t>::max());
             const auto injectedFailureResult = taglib_android::testing::parseWithInjectedFault(
                     format, bytes.data(), bytes.size(), 7U, 0U);
-            if (bytes.size() > 0U && injectedFailureResult.readCalls > 0U
+            if (bytes.size() > 0U && injectedFailureResult.inRangeReadCalls > 0U
                     && !injectedFailureResult.injectedErrorObserved) {
                 std::cerr << "Injected stream failure was not observed for " << entry.path() << '\n';
                 return 1;

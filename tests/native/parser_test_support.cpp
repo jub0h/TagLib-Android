@@ -78,7 +78,7 @@ public:
                            size_t maxReadChunk, size_t failAfterBytes)
             : position_(0U), maxReadChunk_(maxReadChunk == 0U ? 1U : maxReadChunk),
               failAfterBytes_(failAfterBytes), bytesRead_(0U), readCalls_(0U),
-              injectedErrorObserved_(false), error_(false) {
+              inRangeReadCalls_(0U), injectedErrorObserved_(false), error_(false) {
         if (size > 0U) {
             data_.assign(data, data + size);
         }
@@ -91,6 +91,7 @@ public:
         if (error_ || requestedLength == 0U || position_ >= data_.size()) {
             return {};
         }
+        ++inRangeReadCalls_;
         if (position_ >= failAfterBytes_) {
             injectedErrorObserved_ = true;
             error_ = true;
@@ -139,6 +140,7 @@ public:
     bool hasError() const { return error_; }
     uint64_t bytesRead() const { return bytesRead_; }
     uint64_t readCalls() const { return readCalls_; }
+    uint64_t inRangeReadCalls() const { return inRangeReadCalls_; }
 
 private:
     std::vector<char> data_;
@@ -147,6 +149,7 @@ private:
     size_t failAfterBytes_;
     uint64_t bytesRead_;
     uint64_t readCalls_;
+    uint64_t inRangeReadCalls_;
     bool injectedErrorObserved_;
     bool error_;
 };
@@ -327,6 +330,7 @@ FaultParseResult parseWithInjectedFault(ParserFormat format, const uint8_t *data
     result.injectedErrorObserved = stream.injectedErrorObserved();
     result.bytesRead = stream.bytesRead();
     result.readCalls = stream.readCalls();
+    result.inRangeReadCalls = stream.inRangeReadCalls();
     return result;
 }
 
