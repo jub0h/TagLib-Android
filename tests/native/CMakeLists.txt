@@ -41,7 +41,7 @@ enable_testing()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 add_library(taglib_android_test_support STATIC
-        "${CMAKE_CURRENT_LIST_DIR}/../../lib/src/main/cpp/checked_fd_io_stream.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/../../lib/src/main/cpp/common/checked_fd_io_stream.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/parser_test_support.cpp")
 target_include_directories(taglib_android_test_support PUBLIC
         "${CMAKE_CURRENT_LIST_DIR}"
