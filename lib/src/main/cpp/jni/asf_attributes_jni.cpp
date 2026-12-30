@@ -91,7 +91,7 @@ std::vector<uint8_t> readByteArray(
 }
 
 jobject newAsfAttribute(JNIEnv *environment, const NativeAsfAttributeRecord &record) {
-    jclass dtoClass = environment->FindClass(kAsfAttributeClass);
+    jclass dtoClass = findClassCached(environment, kAsfAttributeClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
     const jmethodID constructor = environment->GetMethodID(
             dtoClass, "<init>",
@@ -101,12 +101,12 @@ jobject newAsfAttribute(JNIEnv *environment, const NativeAsfAttributeRecord &rec
         return nullptr;
     }
 
-    jstring name = newUtf8String(environment, record.name);
-    jstring textValue = newUtf8String(environment, record.textValue);
+    jstring name = newUtf8StringOrThrow(environment, record.name);
+    jstring textValue = newUtf8StringOrThrow(environment, record.textValue);
     jbyteArray data = newByteArray(environment, record.data);
-    jstring pictureType = newUtf8String(environment, record.pictureType);
-    jstring mimeType = newUtf8String(environment, record.mimeType);
-    jstring description = newUtf8String(environment, record.description);
+    jstring pictureType = newUtf8StringOrThrow(environment, record.pictureType);
+    jstring mimeType = newUtf8StringOrThrow(environment, record.mimeType);
+    jstring description = newUtf8StringOrThrow(environment, record.description);
     jobject result = nullptr;
     if (name != nullptr && textValue != nullptr && data != nullptr && pictureType != nullptr
             && mimeType != nullptr && description != nullptr && !pending(environment)) {
@@ -235,7 +235,7 @@ jobjectArray newAsfAttributeArray(
     if (records.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
         throw std::length_error("ASF attribute count exceeds the JNI array limit.");
     }
-    jclass dtoClass = environment->FindClass(kAsfAttributeClass);
+    jclass dtoClass = findClassCached(environment, kAsfAttributeClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
     jobjectArray result = environment->NewObjectArray(
             static_cast<jsize>(records.size()), dtoClass, nullptr);

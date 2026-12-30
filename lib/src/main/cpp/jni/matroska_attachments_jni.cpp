@@ -43,7 +43,7 @@ jbyteArray newAttachmentBytes(JNIEnv *environment, const TagLib::ByteVector &dat
 }
 
 jobject newAttachment(JNIEnv *environment, const NativeMatroskaAttachmentRecord &record) {
-    jclass dtoClass = environment->FindClass(kAttachmentClass);
+    jclass dtoClass = findClassCached(environment, kAttachmentClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
     const jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
             "(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;JJ)V");
@@ -51,9 +51,9 @@ jobject newAttachment(JNIEnv *environment, const NativeMatroskaAttachmentRecord 
         environment->DeleteLocalRef(dtoClass);
         return nullptr;
     }
-    jstring fileName = newUtf8String(environment, record.fileName);
-    jstring mediaType = newUtf8String(environment, record.mediaType);
-    jstring description = newUtf8String(environment, record.description);
+    jstring fileName = newUtf8StringOrThrow(environment, record.fileName);
+    jstring mediaType = newUtf8StringOrThrow(environment, record.mediaType);
+    jstring description = newUtf8StringOrThrow(environment, record.description);
     jobject result = nullptr;
     if (fileName != nullptr && mediaType != nullptr && description != nullptr && !pending(environment)) {
         result = environment->NewObject(dtoClass, constructor,
@@ -121,7 +121,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaAttac
             throw NativeFailure(kResourceLimit, "matroskaAttachments",
                     "Matroska attachment count exceeds the JNI array limit.");
         }
-        jclass dtoClass = environment->FindClass(kAttachmentClass);
+        jclass dtoClass = findClassCached(environment, kAttachmentClass);
         if (dtoClass == nullptr || pending(environment)) return nullptr;
         jobjectArray result = environment->NewObjectArray(
                 static_cast<jsize>(items.size()), dtoClass, nullptr);

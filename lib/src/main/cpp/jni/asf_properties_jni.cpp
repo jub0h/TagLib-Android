@@ -16,7 +16,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAsfAudioPrope
         NativeAsfAudioPropertiesRecord record;
         if (!session->asfAudioProperties(&record)) return nullptr;
 
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeAsfAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         const jmethodID constructor = environment->GetMethodID(
@@ -27,8 +27,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAsfAudioPrope
             return nullptr;
         }
 
-        jstring codecName = newUtf8String(environment, record.codecName);
-        jstring codecDescription = newUtf8String(environment, record.codecDescription);
+        jstring codecName = newUtf8StringOrThrow(environment, record.codecName);
+        jstring codecDescription = newUtf8StringOrThrow(environment, record.codecDescription);
         jobject result = nullptr;
         if (codecName != nullptr && codecDescription != nullptr
                 && !environment->ExceptionCheck()) {

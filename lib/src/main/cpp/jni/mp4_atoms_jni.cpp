@@ -23,7 +23,7 @@ jobjectArray newMp4AtomArray(
                 "The MP4 atom snapshot exceeds the JNI array limit.");
     }
 
-    jclass dtoClass = environment->FindClass(kMp4AtomClass);
+    jclass dtoClass = findClassCached(environment, kMp4AtomClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
     const jmethodID constructor = environment->GetMethodID(
             dtoClass, "<init>",
@@ -59,9 +59,9 @@ jobjectArray newMp4AtomArray(
             environment->SetIntArrayRegion(path, 0,
                     static_cast<jsize>(record.path.size()), record.path.data());
         }
-        jstring type = newUtf8String(environment, record.type);
+        jstring type = newUtf8StringOrThrow(environment, record.type);
         jstring userType = record.userTypeHex.empty()
-                ? nullptr : newUtf8String(environment, record.userTypeHex);
+                ? nullptr : newUtf8StringOrThrow(environment, record.userTypeHex);
         if (pending(environment) || type == nullptr
                 || (!record.userTypeHex.empty() && userType == nullptr)) {
             environment->DeleteLocalRef(path);

@@ -60,7 +60,7 @@ jobject newApeItem(JNIEnv *environment, const NativeApeItemRecord &record) {
     if (record.textValues.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
         throw std::length_error("APE text-value count exceeds the JNI array limit.");
     }
-    jclass dtoClass = environment->FindClass(kApeItemClass);
+    jclass dtoClass = findClassCached(environment, kApeItemClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
     const jmethodID constructor = environment->GetMethodID(
             dtoClass, "<init>", "(Ljava/lang/String;I[Ljava/lang/String;[BZ)V");
@@ -68,7 +68,7 @@ jobject newApeItem(JNIEnv *environment, const NativeApeItemRecord &record) {
         environment->DeleteLocalRef(dtoClass);
         return nullptr;
     }
-    jstring key = newUtf8String(environment, record.key);
+    jstring key = newUtf8StringOrThrow(environment, record.key);
     jobjectArray values = newStringArray(environment, record.textValues);
     jbyteArray data = newByteArray(environment, record.binaryData);
     jobject result = nullptr;
@@ -89,7 +89,7 @@ jobject newApeItem(JNIEnv *environment, const NativeApeItemRecord &record) {
 }
 
 jobject newApeTagInfo(JNIEnv *environment, const NativeApeTagInfoRecord &record) {
-    jclass dtoClass = environment->FindClass(kApeTagInfoClass);
+    jclass dtoClass = findClassCached(environment, kApeTagInfoClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
     const jmethodID constructor = environment->GetMethodID(
             dtoClass, "<init>", "(ZIIIIIJJ)V");
@@ -211,7 +211,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetApeItems(
         std::shared_ptr<NativeSession> session = acquireSession(handle);
         std::lock_guard<std::mutex> guard(session->mutex());
         const std::vector<NativeApeItemRecord> items = session->apeItems();
-        jclass dtoClass = environment->FindClass(kApeItemClass);
+        jclass dtoClass = findClassCached(environment, kApeItemClass);
         if (dtoClass == nullptr || pending(environment)) return nullptr;
         if (items.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
             environment->DeleteLocalRef(dtoClass);

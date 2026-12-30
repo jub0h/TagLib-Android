@@ -13,7 +13,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFlacMetadataI
         std::lock_guard<std::mutex> guard(session->mutex());
         NativeFlacMetadataInfo info;
         if (!session->flacMetadataInfo(&info)) return nullptr;
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeFlacMetadataInfo");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(ZZZZZ)V");
@@ -47,11 +47,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetOggContainerI
         std::vector<NativeOggStreamRecord> streams;
         if (!session->oggContainerInfo(&pages, &streams)) return nullptr;
 
-        jclass pageClass = environment->FindClass(
+        jclass pageClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeOggPageInfo");
-        jclass streamClass = environment->FindClass(
+        jclass streamClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeOggLogicalStreamInfo");
-        jclass containerClass = environment->FindClass(
+        jclass containerClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeOggContainerInfo");
         if (pageClass == nullptr || streamClass == nullptr || containerClass == nullptr
                 || environment->ExceptionCheck()) return nullptr;
@@ -145,9 +145,9 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeReadOggPage(
         TagLib::ByteVector bytes;
         if (!session->readOggPage(index, &page, &bytes)) return nullptr;
 
-        jclass pageClass = environment->FindClass(
+        jclass pageClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeOggPageInfo");
-        jclass dataClass = environment->FindClass(
+        jclass dataClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeOggPageData");
         if (pageClass == nullptr || dataClass == nullptr || environment->ExceptionCheck()) {
             return nullptr;
@@ -212,7 +212,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFlacIXMLData(
         std::lock_guard<std::mutex> guard(session->mutex());
         std::string value;
         if (!session->flacIXMLData(&value)) return nullptr;
-        return newUtf8String(environment, value);
+        return newUtf8StringOrThrow(environment, value);
     } catch (...) {
         throwCurrentException(environment, "flacIXMLData");
         return nullptr;
@@ -310,9 +310,9 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetXiphCommentIn
         NativeXiphCommentInfo info;
         if (!session->xiphCommentInfo(&info)) return nullptr;
 
-        jstring vendorId = newUtf8String(environment, info.vendorId);
+        jstring vendorId = newUtf8StringOrThrow(environment, info.vendorId);
         if (vendorId == nullptr || environment->ExceptionCheck()) return nullptr;
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeXiphCommentInfo");
         if (dtoClass == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(vendorId);

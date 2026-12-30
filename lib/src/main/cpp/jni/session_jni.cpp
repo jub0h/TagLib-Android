@@ -478,7 +478,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetIoMetrics(
         std::lock_guard<std::mutex> guard(session->mutex());
         session->ensureOpen("ioMetrics");
 
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeIoMetrics"
         );
         if (dtoClass == nullptr || environment->ExceptionCheck()) {

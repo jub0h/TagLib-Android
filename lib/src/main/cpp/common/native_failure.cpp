@@ -91,7 +91,7 @@ void throwNativeException(
         return;
     }
 
-    jclass exceptionClass = environment->FindClass(
+    jclass exceptionClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeTagLibException"
     );
     if (exceptionClass == nullptr || environment->ExceptionCheck()) {
@@ -108,11 +108,29 @@ void throwNativeException(
         return;
     }
 
-    jstring operationString = newUtf8String(environment, operation);
-    jstring messageString = newUtf8String(environment, message);
-    jstring resourceString = resourceName.empty()
-            ? nullptr
-            : newUtf8String(environment, resourceName);
+    jstring operationString = nullptr;
+    jstring messageString = nullptr;
+    jstring resourceString = nullptr;
+    try {
+        operationString = newUtf8StringOrThrow(environment, operation);
+        messageString = newUtf8StringOrThrow(environment, message);
+        resourceString = resourceName.empty()
+                ? nullptr
+                : newUtf8StringOrThrow(environment, resourceName);
+    } catch (...) {
+        if (operationString != nullptr) environment->DeleteLocalRef(operationString);
+        if (messageString != nullptr) environment->DeleteLocalRef(messageString);
+        if (resourceString != nullptr) environment->DeleteLocalRef(resourceString);
+        environment->DeleteLocalRef(exceptionClass);
+        if (!environment->ExceptionCheck()) {
+            jclass oomClass = findClassCached(environment, "java/lang/OutOfMemoryError");
+            if (oomClass != nullptr) {
+                environment->ThrowNew(oomClass, "Unable to allocate a JNI error.");
+                environment->DeleteLocalRef(oomClass);
+            }
+        }
+        return;
+    }
 
     if (environment->ExceptionCheck()
             || operationString == nullptr
@@ -129,7 +147,7 @@ void throwNativeException(
         }
         environment->DeleteLocalRef(exceptionClass);
         if (!environment->ExceptionCheck()) {
-            jclass oomClass = environment->FindClass("java/lang/OutOfMemoryError");
+            jclass oomClass = findClassCached(environment, "java/lang/OutOfMemoryError");
             if (oomClass != nullptr) {
                 environment->ThrowNew(oomClass, "Unable to allocate a JNI error.");
                 environment->DeleteLocalRef(oomClass);
@@ -187,7 +205,7 @@ void throwCurrentException(JNIEnv *environment, const char *operation) {
         throwFailure(environment, failure);
     } catch (const std::bad_alloc &) {
         if (!environment->ExceptionCheck()) {
-            jclass errorClass = environment->FindClass("java/lang/OutOfMemoryError");
+            jclass errorClass = findClassCached(environment, "java/lang/OutOfMemoryError");
             if (errorClass != nullptr) {
                 environment->ThrowNew(errorClass, "Native allocation failed.");
                 environment->DeleteLocalRef(errorClass);

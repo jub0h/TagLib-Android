@@ -3,7 +3,7 @@
 namespace taglib_android::internal {
 
 jobject newNativeComplexValue(JNIEnv *environment, const TagLib::Variant &value) {
-    jclass dtoClass = environment->FindClass(
+    jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeComplexValue");
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
     jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
@@ -54,7 +54,7 @@ jobject newNativeComplexValue(JNIEnv *environment, const TagLib::Variant &value)
             break;
         case TagLib::Variant::String: {
             const std::string utf8 = value.toString().to8Bit(true);
-            stringValue = newUtf8String(environment, utf8);
+            stringValue = newUtf8StringOrThrow(environment, utf8);
             break;
         }
         case TagLib::Variant::StringList: {
@@ -81,7 +81,7 @@ jobject newNativeComplexValue(JNIEnv *environment, const TagLib::Variant &value)
         }
         case TagLib::Variant::ByteVectorList: {
             const TagLib::ByteVectorList list = value.toByteVectorList();
-            jclass byteArrayClass = environment->FindClass("[B");
+            jclass byteArrayClass = findClassCached(environment, "[B");
             if (byteArrayClass == nullptr || environment->ExceptionCheck()) break;
             bytesValues = environment->NewObjectArray(static_cast<jsize>(list.size()), byteArrayClass, nullptr);
             environment->DeleteLocalRef(byteArrayClass);
@@ -108,7 +108,7 @@ jobject newNativeComplexValue(JNIEnv *environment, const TagLib::Variant &value)
         }
         case TagLib::Variant::VariantList: {
             const TagLib::VariantList list = value.toList();
-            jclass valueClass = environment->FindClass(
+            jclass valueClass = findClassCached(environment,
                     "io/github/jub0h/taglib/android/internal/NativeComplexValue");
             if (valueClass == nullptr || environment->ExceptionCheck()) break;
             listValues = environment->NewObjectArray(static_cast<jsize>(list.size()), valueClass, nullptr);
@@ -132,7 +132,7 @@ jobject newNativeComplexValue(JNIEnv *environment, const TagLib::Variant &value)
                 keys.push_back(iterator->first.to8Bit(true));
             }
             mapKeys = newStringArray(environment, keys);
-            jclass valueClass = environment->FindClass(
+            jclass valueClass = findClassCached(environment,
                     "io/github/jub0h/taglib/android/internal/NativeComplexValue");
             if (valueClass == nullptr || environment->ExceptionCheck()) break;
             mapValues = environment->NewObjectArray(static_cast<jsize>(map.size()), valueClass, nullptr);
@@ -187,7 +187,7 @@ jobject newNativeComplexProperty(JNIEnv *environment, const TagLib::VariantMap &
         keys.push_back(iterator->first.to8Bit(true));
     }
     jobjectArray keyArray = newStringArray(environment, keys);
-    jclass valueClass = environment->FindClass(
+    jclass valueClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeComplexValue");
     if (keyArray == nullptr || valueClass == nullptr || environment->ExceptionCheck()) {
         if (keyArray != nullptr) environment->DeleteLocalRef(keyArray);
@@ -218,7 +218,7 @@ jobject newNativeComplexProperty(JNIEnv *environment, const TagLib::VariantMap &
             return nullptr;
         }
     }
-    jclass dtoClass = environment->FindClass(
+    jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeComplexProperty");
     if (dtoClass == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(keyArray);
@@ -239,7 +239,7 @@ jobjectArray newNativeComplexProperties(
         JNIEnv *environment,
         const TagLib::List<TagLib::VariantMap> &properties
 ) {
-    jclass dtoClass = environment->FindClass(
+    jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeComplexProperty");
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
     jobjectArray result = environment->NewObjectArray(static_cast<jsize>(properties.size()),
@@ -268,7 +268,7 @@ jobjectArray newStringMatrix(
         JNIEnv *environment,
         const std::vector<std::vector<std::string>> &rows
 ) {
-    jclass stringArrayClass = environment->FindClass("[Ljava/lang/String;");
+    jclass stringArrayClass = findClassCached(environment, "[Ljava/lang/String;");
     if (stringArrayClass == nullptr || environment->ExceptionCheck()) {
         return nullptr;
     }

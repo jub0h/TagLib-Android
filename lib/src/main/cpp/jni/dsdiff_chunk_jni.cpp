@@ -20,7 +20,7 @@ jobjectArray newDsdiffChunkInfoArray(
     if (records.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
         throw std::length_error("DSDIFF chunk count exceeds the JNI array limit.");
     }
-    jclass dtoClass = environment->FindClass(kDsdiffChunkInfoClass);
+    jclass dtoClass = findClassCached(environment, kDsdiffChunkInfoClass);
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
     const jmethodID constructor = environment->GetMethodID(
             dtoClass, "<init>", "(IILjava/lang/String;JJIZZ)V");
@@ -36,7 +36,7 @@ jobjectArray newDsdiffChunkInfoArray(
     }
     for (jsize index = 0; index < static_cast<jsize>(records.size()); ++index) {
         const NativeDsdiffChunkInfo &record = records[static_cast<size_t>(index)];
-        jstring id = newUtf8String(environment, record.id);
+        jstring id = newUtf8StringOrThrow(environment, record.id);
         jobject item = nullptr;
         if (id != nullptr && !environment->ExceptionCheck()) {
             item = environment->NewObject(dtoClass, constructor,
@@ -70,7 +70,7 @@ jobject newDsdiffChunkSnapshot(
         JNIEnv *environment,
         const std::vector<NativeDsdiffChunkInfo> &records
 ) {
-    jclass dtoClass = environment->FindClass(kDsdiffChunkSnapshotClass);
+    jclass dtoClass = findClassCached(environment, kDsdiffChunkSnapshotClass);
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
     const jmethodID constructor = environment->GetMethodID(
             dtoClass, "<init>",

@@ -22,7 +22,7 @@ jobjectArray newRiffChunkInfoArray(
     if (records.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
         throw std::length_error("RIFF chunk count exceeds the JNI array limit.");
     }
-    jclass dtoClass = environment->FindClass(kRiffChunkInfoClass);
+    jclass dtoClass = findClassCached(environment, kRiffChunkInfoClass);
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
     const jmethodID constructor = environment->GetMethodID(
             dtoClass, "<init>", "(ILjava/lang/String;JJIZ)V");
@@ -38,7 +38,7 @@ jobjectArray newRiffChunkInfoArray(
     }
     for (jsize index = 0; index < static_cast<jsize>(records.size()); ++index) {
         const NativeRiffChunkInfo &record = records[static_cast<size_t>(index)];
-        jstring id = newUtf8String(environment, record.id);
+        jstring id = newUtf8StringOrThrow(environment, record.id);
         jobject item = nullptr;
         if (id != nullptr && !environment->ExceptionCheck()) {
             item = environment->NewObject(dtoClass, constructor,
@@ -71,7 +71,7 @@ jobject newRiffChunkSnapshot(
         JNIEnv *environment,
         const std::vector<NativeRiffChunkInfo> &records
 ) {
-    jclass dtoClass = environment->FindClass(kRiffChunkSnapshotClass);
+    jclass dtoClass = findClassCached(environment, kRiffChunkSnapshotClass);
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
     const jmethodID constructor = environment->GetMethodID(
             dtoClass, "<init>",

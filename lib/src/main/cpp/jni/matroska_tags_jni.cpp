@@ -74,7 +74,7 @@ jobject newMatroskaSimpleTag(
         JNIEnv *environment,
         const NativeMatroskaSimpleTagRecord &record
 ) {
-    jclass dtoClass = environment->FindClass(kMatroskaSimpleTagClass);
+    jclass dtoClass = findClassCached(environment, kMatroskaSimpleTagClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
     const jmethodID constructor = environment->GetMethodID(
             dtoClass, "<init>",
@@ -83,10 +83,10 @@ jobject newMatroskaSimpleTag(
         environment->DeleteLocalRef(dtoClass);
         return nullptr;
     }
-    jstring name = newUtf8String(environment, record.name);
-    jstring value = record.isBinary ? nullptr : newUtf8String(environment, record.value);
+    jstring name = newUtf8StringOrThrow(environment, record.name);
+    jstring value = record.isBinary ? nullptr : newUtf8StringOrThrow(environment, record.value);
     jbyteArray binaryValue = record.isBinary ? newByteArray(environment, record.binaryValue) : nullptr;
-    jstring language = newUtf8String(environment, record.language);
+    jstring language = newUtf8StringOrThrow(environment, record.language);
     jobject result = nullptr;
     if (name != nullptr && language != nullptr
             && (!record.isBinary || binaryValue != nullptr)
@@ -204,7 +204,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaSimpl
         std::shared_ptr<NativeSession> session = acquireSession(handle);
         std::lock_guard<std::mutex> guard(session->mutex());
         const auto tags = session->matroskaSimpleTags();
-        jclass dtoClass = environment->FindClass(kMatroskaSimpleTagClass);
+        jclass dtoClass = findClassCached(environment, kMatroskaSimpleTagClass);
         if (dtoClass == nullptr || pending(environment)) return nullptr;
         if (tags.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
             environment->DeleteLocalRef(dtoClass);

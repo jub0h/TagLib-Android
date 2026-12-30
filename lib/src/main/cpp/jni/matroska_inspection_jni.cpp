@@ -18,7 +18,7 @@ jlong toBits(uint64_t value) {
 }
 
 jobject newTrack(JNIEnv *env, const NativeMatroskaTrackRecord &r) {
-    jclass cls = env->FindClass("io/github/jub0h/taglib/android/internal/NativeMatroskaTrack");
+    jclass cls = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaTrack");
     if (!cls || pending(env)) return nullptr;
     jmethodID ctor = env->GetMethodID(cls, "<init>", "([J[Z[D[Z[Ljava/lang/String;[Z)V");
     if (!ctor || pending(env)) { env->DeleteLocalRef(cls); return nullptr; }
@@ -39,7 +39,7 @@ jobject newTrack(JNIEnv *env, const NativeMatroskaTrackRecord &r) {
     jdoubleArray doubleArray = env->NewDoubleArray(2);
     jbooleanArray doublePresentArray = env->NewBooleanArray(2);
     jbooleanArray flagArray = env->NewBooleanArray(3);
-    jclass stringClass = env->FindClass("java/lang/String");
+    jclass stringClass = findClassCached(env, "java/lang/String");
     jobjectArray strings = stringClass ? env->NewObjectArray(3, stringClass, nullptr) : nullptr;
     if (!numArray || !presentArray || !doubleArray || !doublePresentArray || !flagArray || !strings || pending(env)) {
         if (numArray) env->DeleteLocalRef(numArray);
@@ -58,7 +58,7 @@ jobject newTrack(JNIEnv *env, const NativeMatroskaTrackRecord &r) {
     env->SetBooleanArrayRegion(flagArray, 0, 3, flags);
     const std::string textValues[3] = {r.codecId, r.name, r.language};
     for (jsize i = 0; i < 3 && !pending(env); ++i) {
-        jstring value = newUtf8String(env, textValues[i]);
+        jstring value = newUtf8StringOrThrow(env, textValues[i]);
         if (!value) break;
         env->SetObjectArrayElement(strings, i, value);
         env->DeleteLocalRef(value);
@@ -74,7 +74,7 @@ jobject newTrack(JNIEnv *env, const NativeMatroskaTrackRecord &r) {
 }
 
 jobject newCuePosition(JNIEnv *env, const NativeMatroskaCuePositionRecord &r) {
-    jclass cls = env->FindClass("io/github/jub0h/taglib/android/internal/NativeMatroskaCueTrackPosition");
+    jclass cls = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaCueTrackPosition");
     if (!cls || pending(env)) return nullptr;
     jmethodID ctor = env->GetMethodID(cls, "<init>", "([J[Z[J)V");
     if (!ctor || pending(env)) { env->DeleteLocalRef(cls); return nullptr; }
@@ -103,8 +103,8 @@ jobject newCuePosition(JNIEnv *env, const NativeMatroskaCuePositionRecord &r) {
 }
 
 jobject newCuePoint(JNIEnv *env, const NativeMatroskaCuePointRecord &r) {
-    jclass cls = env->FindClass("io/github/jub0h/taglib/android/internal/NativeMatroskaCuePoint");
-    jclass positionClass = env->FindClass("io/github/jub0h/taglib/android/internal/NativeMatroskaCueTrackPosition");
+    jclass cls = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaCuePoint");
+    jclass positionClass = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaCueTrackPosition");
     if (!cls || !positionClass || pending(env)) { if (cls) env->DeleteLocalRef(cls); if (positionClass) env->DeleteLocalRef(positionClass); return nullptr; }
     jmethodID ctor = env->GetMethodID(cls, "<init>", "(J[Lio/github/jub0h/taglib/android/internal/NativeMatroskaCueTrackPosition;)V");
     jobjectArray positions = env->NewObjectArray(static_cast<jsize>(r.positions.size()), positionClass, nullptr);
@@ -121,7 +121,7 @@ jobject newCuePoint(JNIEnv *env, const NativeMatroskaCuePointRecord &r) {
 }
 
 jobject newSeekEntry(JNIEnv *env, const NativeMatroskaSeekHeadEntryRecord &r) {
-    jclass cls = env->FindClass("io/github/jub0h/taglib/android/internal/NativeMatroskaSeekHeadEntry");
+    jclass cls = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaSeekHeadEntry");
     if (!cls || pending(env)) return nullptr;
     jmethodID ctor = env->GetMethodID(cls, "<init>", "(IJJZ)V");
     jobject result = ctor ? env->NewObject(cls, ctor, static_cast<jint>(r.elementId),
@@ -132,11 +132,11 @@ jobject newSeekEntry(JNIEnv *env, const NativeMatroskaSeekHeadEntryRecord &r) {
 }
 
 jobject newEbmlElement(JNIEnv *env, const NativeMatroskaEbmlElementRecord &r) {
-    jclass cls = env->FindClass("io/github/jub0h/taglib/android/internal/NativeMatroskaEbmlElement");
+    jclass cls = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaEbmlElement");
     if (!cls || pending(env)) return nullptr;
     jmethodID ctor = env->GetMethodID(cls, "<init>",
             "(IJJJJIIIIIZZZZJZDZLjava/lang/String;Z)V");
-    jstring stringValue = r.hasStringValue ? newUtf8String(env, r.stringValue) : nullptr;
+    jstring stringValue = r.hasStringValue ? newUtf8StringOrThrow(env, r.stringValue) : nullptr;
     jobject result = ctor && (!r.hasStringValue || stringValue != nullptr)
             ? env->NewObject(cls, ctor, static_cast<jint>(r.elementId),
                     toBits(r.offset), toBits(r.headerSize), toBits(r.dataSize), toBits(r.totalSize),
@@ -159,7 +159,7 @@ jobjectArray buildArray(JNIEnv *env, const std::vector<T> &items, const char *cl
     if (items.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
         throw NativeFailure(kResourceLimit, "matroskaInspection", "Matroska inspection count exceeds the JNI array limit.");
     }
-    jclass cls = env->FindClass(className);
+    jclass cls = findClassCached(env, className);
     if (!cls || pending(env)) return nullptr;
     jobjectArray result = env->NewObjectArray(static_cast<jsize>(items.size()), cls, nullptr);
     if (!result || pending(env)) { env->DeleteLocalRef(cls); return nullptr; }
@@ -218,7 +218,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaEbmlS
         if (!session->matroskaEbmlSnapshot(&items, &complete)) return nullptr;
         jobjectArray elements = buildArray(env, items, "io/github/jub0h/taglib/android/internal/NativeMatroskaEbmlElement", newEbmlElement);
         if (!elements || pending(env)) return nullptr;
-        jclass cls = env->FindClass("io/github/jub0h/taglib/android/internal/NativeMatroskaEbmlSnapshot");
+        jclass cls = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaEbmlSnapshot");
         if (!cls || pending(env)) { env->DeleteLocalRef(elements); return nullptr; }
         jmethodID ctor = env->GetMethodID(cls, "<init>", "(Z[Lio/github/jub0h/taglib/android/internal/NativeMatroskaEbmlElement;)V");
         jobject result = ctor ? env->NewObject(cls, ctor, complete ? JNI_TRUE : JNI_FALSE, elements) : nullptr;

@@ -16,7 +16,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAiffAudioProp
         NativeAiffAudioPropertiesRecord record;
         if (!session->aiffAudioProperties(&record)) return nullptr;
 
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeAiffAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         const jmethodID constructor = environment->GetMethodID(
@@ -41,7 +41,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAiffAudioProp
         }
         jstring compressionName = nullptr;
         if (!environment->ExceptionCheck()) {
-            compressionName = newUtf8String(environment, record.compressionName);
+            compressionName = newUtf8StringOrThrow(environment, record.compressionName);
         }
         jobject result = nullptr;
         if (!environment->ExceptionCheck() && compressionName != nullptr) {

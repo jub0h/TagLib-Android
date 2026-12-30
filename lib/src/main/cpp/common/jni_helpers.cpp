@@ -1,10 +1,19 @@
 #include "common/jni_helpers.h"
 
 #include <limits>
+#include <mutex>
+#include <unordered_map>
 
 #include "common/native_failure.h"
 
 namespace taglib_android::internal {
+
+namespace {
+
+std::mutex cachedClassesMutex;
+std::unordered_map<std::string, jclass> cachedClasses;
+
+} // namespace
 
 bool utf8ToUtf16(const std::string &input, std::vector<jchar> *output) {
     output->clear();
@@ -115,6 +124,62 @@ bool utf16ToUtf8(const jchar *input, jsize length, std::string *output) {
     return true;
 }
 
+jclass findClassCached(JNIEnv *environment, const char *binaryName) {
+    if (binaryName == nullptr) {
+        throw NativeFailure(kInvalidArgument, "jniClassLookup", "Class name must not be null.");
+    }
+
+    const std::string name(binaryName);
+    {
+        std::lock_guard<std::mutex> guard(cachedClassesMutex);
+        const auto cached = cachedClasses.find(name);
+        if (cached != cachedClasses.end()) {
+            jclass local = static_cast<jclass>(environment->NewLocalRef(cached->second));
+            if (local == nullptr || environment->ExceptionCheck()) {
+                throw NativeFailure(kNativeException, "jniClassLookup",
+                        "Unable to create a local reference to a cached JNI class.");
+            }
+            return local;
+        }
+    }
+
+    jclass local = environment->FindClass(binaryName);
+    if (local == nullptr || environment->ExceptionCheck()) {
+        return nullptr;
+    }
+
+    jclass global = static_cast<jclass>(environment->NewGlobalRef(local));
+    if (global == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(local);
+        return nullptr;
+    }
+
+    {
+        std::lock_guard<std::mutex> guard(cachedClassesMutex);
+        const auto [it, inserted] = cachedClasses.emplace(name, global);
+        if (!inserted) {
+            environment->DeleteGlobalRef(global);
+            global = it->second;
+        }
+        jclass result = static_cast<jclass>(environment->NewLocalRef(global));
+        if (result == nullptr || environment->ExceptionCheck()) {
+            environment->DeleteLocalRef(local);
+            throw NativeFailure(kNativeException, "jniClassLookup",
+                    "Unable to create a local reference to a JNI class.");
+        }
+        environment->DeleteLocalRef(local);
+        return result;
+    }
+}
+
+void releaseCachedClasses(JNIEnv *environment) {
+    std::lock_guard<std::mutex> guard(cachedClassesMutex);
+    for (const auto &entry : cachedClasses) {
+        environment->DeleteGlobalRef(entry.second);
+    }
+    cachedClasses.clear();
+}
+
 std::string readJavaString(
         JNIEnv *environment,
         jstring value,
@@ -163,22 +228,31 @@ std::string readJavaString(
     return result;
 }
 
-jstring newUtf8String(JNIEnv *environment, const std::string &value) {
+jstring newUtf8StringOrThrow(JNIEnv *environment, const std::string &value) {
     std::vector<jchar> utf16;
     if (!utf8ToUtf16(value, &utf16)) {
-        return nullptr;
+        throw NativeFailure(kInvalidFile, "jniString",
+                "TagLib returned text that is not valid UTF-8.");
     }
 
     if (utf16.size() > static_cast<size_t>(
             std::numeric_limits<jsize>::max())) {
-        return nullptr;
+        throw NativeFailure(kResourceLimit, "jniString",
+                "TagLib returned text that exceeds the JNI string limit.",
+                0, "maxTextFieldBytes", static_cast<jlong>(utf16.size()),
+                static_cast<jlong>(std::numeric_limits<jsize>::max()));
     }
 
     static const jchar emptyString[] = {0};
-    return environment->NewString(
+    jstring result = environment->NewString(
             utf16.empty() ? emptyString : utf16.data(),
             static_cast<jsize>(utf16.size())
     );
+    if (result == nullptr || environment->ExceptionCheck()) {
+        throw NativeFailure(kNativeException, "jniString",
+                "Unable to allocate a Java String for TagLib text.");
+    }
+    return result;
 }
 
 jobjectArray newStringArray(
@@ -196,7 +270,7 @@ jobjectArray newStringArray(
         );
     }
 
-    jclass stringClass = environment->FindClass("java/lang/String");
+    jclass stringClass = findClassCached(environment, "java/lang/String");
     if (stringClass == nullptr || environment->ExceptionCheck()) {
         return nullptr;
     }
@@ -213,7 +287,7 @@ jobjectArray newStringArray(
     }
 
     for (size_t index = 0U; index < values.size(); ++index) {
-        jstring value = newUtf8String(environment, values[index]);
+        jstring value = newUtf8StringOrThrow(environment, values[index]);
         if (value == nullptr || environment->ExceptionCheck()) {
             if (value != nullptr) {
                 environment->DeleteLocalRef(value);

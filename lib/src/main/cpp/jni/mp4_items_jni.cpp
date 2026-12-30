@@ -34,7 +34,7 @@ jbyteArray newByteArray(JNIEnv *environment, const std::vector<uint8_t> &bytes) 
 }
 
 jobject newCoverArt(JNIEnv *environment, const NativeMp4CoverArtRecord &record) {
-    jclass dtoClass = environment->FindClass(kMp4CoverArtClass);
+    jclass dtoClass = findClassCached(environment, kMp4CoverArtClass);
     if (dtoClass == nullptr || checkPending(environment)) return nullptr;
     jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(I[B)V");
     if (constructor == nullptr || checkPending(environment)) {
@@ -61,7 +61,7 @@ jobject newMp4Item(JNIEnv *environment, const NativeMp4ItemRecord &record) {
         throw std::length_error("MP4 item arrays exceed the JNI array limit.");
     }
 
-    jclass dtoClass = environment->FindClass(kMp4ItemClass);
+    jclass dtoClass = findClassCached(environment, kMp4ItemClass);
     if (dtoClass == nullptr || checkPending(environment)) return nullptr;
     jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
             "(Ljava/lang/String;IILjava/lang/String;Z[J[Ljava/lang/String;[[B"
@@ -71,8 +71,8 @@ jobject newMp4Item(JNIEnv *environment, const NativeMp4ItemRecord &record) {
         return nullptr;
     }
 
-    jstring key = newUtf8String(environment, record.key);
-    jstring handler = newUtf8String(environment, record.handler);
+    jstring key = newUtf8StringOrThrow(environment, record.key);
+    jstring handler = newUtf8StringOrThrow(environment, record.handler);
     if (key == nullptr || handler == nullptr || checkPending(environment)) {
         if (key != nullptr) environment->DeleteLocalRef(key);
         if (handler != nullptr) environment->DeleteLocalRef(handler);
@@ -89,7 +89,7 @@ jobject newMp4Item(JNIEnv *environment, const NativeMp4ItemRecord &record) {
     }
     jobjectArray stringValues = newStringArray(environment, record.stringValues);
 
-    jclass byteArrayClass = environment->FindClass("[B");
+    jclass byteArrayClass = findClassCached(environment, "[B");
     jobjectArray binaryValues = nullptr;
     if (byteArrayClass != nullptr && !checkPending(environment)) {
         binaryValues = environment->NewObjectArray(
@@ -106,7 +106,7 @@ jobject newMp4Item(JNIEnv *environment, const NativeMp4ItemRecord &record) {
         }
     }
 
-    jclass coverClass = environment->FindClass(kMp4CoverArtClass);
+    jclass coverClass = findClassCached(environment, kMp4CoverArtClass);
     jobjectArray coverArts = nullptr;
     if (coverClass != nullptr && !checkPending(environment)) {
         coverArts = environment->NewObjectArray(
@@ -296,7 +296,7 @@ NativeMp4ItemRecord readMp4Item(JNIEnv *environment, jobject object, NativeSessi
         result.binaryValues.push_back(std::move(bytes));
     }
 
-    jclass coverClass = environment->FindClass(kMp4CoverArtClass);
+    jclass coverClass = findClassCached(environment, kMp4CoverArtClass);
     if (coverClass == nullptr || checkPending(environment)) {
         throw NativeFailure(kNativeUnknown, "setMp4Item", "Could not inspect MP4 cover-art DTOs.");
     }
@@ -360,7 +360,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMp4Items(
         std::shared_ptr<NativeSession> session = acquireSession(handle);
         std::lock_guard<std::mutex> guard(session->mutex());
         const std::vector<NativeMp4ItemRecord> items = session->mp4Items();
-        jclass dtoClass = environment->FindClass(kMp4ItemClass);
+        jclass dtoClass = findClassCached(environment, kMp4ItemClass);
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         jobjectArray result = environment->NewObjectArray(
                 static_cast<jsize>(items.size()), dtoClass, nullptr);
@@ -424,7 +424,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMp4ItemHandle
         const std::string key = readJavaString(environment, keyObject,
                 "An MP4 item key", "mp4ItemHandler", session->maxTextFieldBytes());
         if (environment->ExceptionCheck()) return nullptr;
-        return newUtf8String(environment, session->mp4ItemHandler(key));
+        return newUtf8StringOrThrow(environment, session->mp4ItemHandler(key));
     } catch (...) {
         throwCurrentException(environment, "mp4ItemHandler");
         return nullptr;

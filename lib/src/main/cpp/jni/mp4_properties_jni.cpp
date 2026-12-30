@@ -16,7 +16,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMp4AudioPrope
         NativeMp4AudioPropertiesRecord record;
         if (!session->mp4AudioProperties(&record)) return nullptr;
 
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeMp4AudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         const jmethodID constructor = environment->GetMethodID(
@@ -25,7 +25,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMp4AudioPrope
             environment->DeleteLocalRef(dtoClass);
             return nullptr;
         }
-        jstring codecId = newUtf8String(environment, record.codecId);
+        jstring codecId = newUtf8StringOrThrow(environment, record.codecId);
         if (codecId == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
             return nullptr;

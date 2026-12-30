@@ -10,6 +10,12 @@ namespace taglib_android::internal {
 
 bool utf8ToUtf16(const std::string &input, std::vector<jchar> *output);
 bool utf16ToUtf8(const jchar *input, jsize length, std::string *output);
+/**
+ * Resolves a class once and returns a fresh local reference for the caller.
+ * The global reference is released from JNI_OnUnload.
+ */
+jclass findClassCached(JNIEnv *environment, const char *binaryName);
+void releaseCachedClasses(JNIEnv *environment);
 std::string readJavaString(
         JNIEnv *environment,
         jstring value,
@@ -17,7 +23,12 @@ std::string readJavaString(
         const char *operation,
         uint64_t maxTextFieldBytes
 );
-jstring newUtf8String(JNIEnv *environment, const std::string &value);
+/**
+ * Converts validated UTF-8 into a Java String. Invalid UTF-8, an oversized
+ * result, or a pending JNI allocation failure becomes NativeFailure rather
+ * than being silently represented as a nullable field.
+ */
+jstring newUtf8StringOrThrow(JNIEnv *environment, const std::string &value);
 jobjectArray newStringArray(
         JNIEnv *environment,
         const std::vector<std::string> &values

@@ -87,7 +87,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMpegAudioProp
         }
 
         const jint duration = properties->lengthInMilliseconds();
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeMpegAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(J[J)V");
@@ -127,7 +127,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetVorbisAudioPr
         std::lock_guard<std::mutex> guard(session->mutex());
         NativeVorbisAudioProperties properties;
         if (!session->vorbisAudioProperties(&properties)) return nullptr;
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeVorbisAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(IIII)V");
@@ -159,7 +159,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetOpusAudioProp
         std::lock_guard<std::mutex> guard(session->mutex());
         NativeOpusAudioProperties properties;
         if (!session->opusAudioProperties(&properties)) return nullptr;
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeOpusAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(III)V");
@@ -190,7 +190,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetSpeexAudioPro
         std::lock_guard<std::mutex> guard(session->mutex());
         NativeSpeexAudioProperties properties;
         if (!session->speexAudioProperties(&properties)) return nullptr;
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeSpeexAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(II)V");
@@ -225,7 +225,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetOggFlacAudioP
             throw NativeFailure(kResourceLimit, "oggFlacAudioProperties",
                     "Ogg FLAC technical properties exceed the JNI representation limits.");
         }
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeFlacAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(IJ[B)V");
@@ -275,7 +275,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFlacAudioProp
             throw NativeFailure(kResourceLimit, "flacAudioProperties",
                     "FLAC technical properties exceed the JNI representation limits.");
         }
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeFlacAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(IJ[B)V");

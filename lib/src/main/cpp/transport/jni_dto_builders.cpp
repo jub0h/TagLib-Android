@@ -22,7 +22,7 @@ jobjectArray newArtworkInfoArray(
         JNIEnv *environment,
         const std::vector<NativeArtworkRecord> &pictures
 ) {
-    jclass dtoClass = environment->FindClass(
+    jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeArtworkInfo"
     );
     if (dtoClass == nullptr || environment->ExceptionCheck()) {
@@ -52,11 +52,11 @@ jobjectArray newArtworkInfoArray(
     for (size_t index = 0U; index < pictures.size(); ++index) {
         const NativeArtworkRecord &picture = pictures[index];
         jstring mimeType = picture.mimeType.empty()
-                ? nullptr : newUtf8String(environment, picture.mimeType);
+                ? nullptr : newUtf8StringOrThrow(environment, picture.mimeType);
         jstring description = picture.description.empty()
-                ? nullptr : newUtf8String(environment, picture.description);
+                ? nullptr : newUtf8StringOrThrow(environment, picture.description);
         jstring pictureType = picture.pictureType.empty()
-                ? nullptr : newUtf8String(environment, picture.pictureType);
+                ? nullptr : newUtf8StringOrThrow(environment, picture.pictureType);
 
         if (environment->ExceptionCheck()
                 || (!picture.mimeType.empty() && mimeType == nullptr)
@@ -122,7 +122,7 @@ jobject newArtworkObject(
         );
     }
 
-    jclass dtoClass = environment->FindClass(
+    jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeArtwork"
     );
     if (dtoClass == nullptr || environment->ExceptionCheck()) {
@@ -159,11 +159,11 @@ jobject newArtworkObject(
     }
 
     jstring mimeType = picture.mimeType.empty()
-            ? nullptr : newUtf8String(environment, picture.mimeType);
+            ? nullptr : newUtf8StringOrThrow(environment, picture.mimeType);
     jstring description = picture.description.empty()
-            ? nullptr : newUtf8String(environment, picture.description);
+            ? nullptr : newUtf8StringOrThrow(environment, picture.description);
     jstring pictureType = picture.pictureType.empty()
-            ? nullptr : newUtf8String(environment, picture.pictureType);
+            ? nullptr : newUtf8StringOrThrow(environment, picture.pictureType);
     if (environment->ExceptionCheck()
             || (!picture.mimeType.empty() && mimeType == nullptr)
             || (!picture.description.empty() && description == nullptr)
@@ -201,7 +201,7 @@ jobject newId3v2Info(JNIEnv *environment, const NativeId3v2Info &info) {
     jobjectArray frameIds = newStringArray(environment, info.frameIdsInOrder);
     if (frameIds == nullptr || environment->ExceptionCheck()) return nullptr;
 
-    jclass dtoClass = environment->FindClass(
+    jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeId3v2Info");
     if (dtoClass == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(frameIds);
@@ -245,12 +245,12 @@ jobject newId3v2Frame(JNIEnv *environment, const NativeId3v2FrameRecord &frame) 
         environment->DeleteLocalRef(data);
         return nullptr;
     }
-    jstring frameId = newUtf8String(environment, frame.frameId);
+    jstring frameId = newUtf8StringOrThrow(environment, frame.frameId);
     if (frameId == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(data);
         return nullptr;
     }
-    jclass dtoClass = environment->FindClass(
+    jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeId3v2Frame");
     if (dtoClass == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(frameId);
@@ -308,7 +308,7 @@ jobject newAudioProperties(
         channels = channelsValue >= 0 ? channelsValue : -1;
     }
 
-    jclass dtoClass = environment->FindClass(
+    jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeAudioProperties"
     );
     if (dtoClass == nullptr || environment->ExceptionCheck()) {
@@ -344,8 +344,8 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
     const std::vector<std::string> presentStructures = session.presentFileStructures();
     const std::vector<std::string> limitations = session.capabilityLimitations();
 
-    jstring formatName = newUtf8String(environment, description.name);
-    jstring mimeType = newUtf8String(environment, description.mimeType);
+    jstring formatName = newUtf8StringOrThrow(environment, description.name);
+    jstring mimeType = newUtf8StringOrThrow(environment, description.mimeType);
     jobjectArray formatCapabilityArray = newStringArray(environment, formatCapabilities);
     jobjectArray sessionCapabilityArray = newStringArray(environment, sessionCapabilities);
     jobjectArray writerCapabilityArray = newStringArray(environment, writerCapabilities);
@@ -380,7 +380,7 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
         return nullptr;
     }
 
-    jclass dtoClass = environment->FindClass(
+    jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeFormatInfo"
     );
     if (dtoClass == nullptr || environment->ExceptionCheck()) {
@@ -443,7 +443,7 @@ jobject newTagFamilySnapshot(
         JNIEnv *environment,
         const NativeTagFamilyRecord &record
 ) {
-    jstring typeName = newUtf8String(environment, record.typeName);
+    jstring typeName = newUtf8StringOrThrow(environment, record.typeName);
     jobjectArray keys = newStringArray(environment, record.metadata.keys);
     jobjectArray values = newStringMatrix(environment, record.metadata.values);
     jobjectArray unsupported = newStringArray(environment, record.metadata.unsupported);
@@ -457,7 +457,7 @@ jobject newTagFamilySnapshot(
         if (complexKeys != nullptr) environment->DeleteLocalRef(complexKeys);
         return nullptr;
     }
-    jclass dtoClass = environment->FindClass(
+    jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeTagFamilySnapshot"
     );
     if (dtoClass == nullptr || environment->ExceptionCheck()) {
@@ -491,7 +491,7 @@ jobjectArray newTagFamilySnapshotArray(
         JNIEnv *environment,
         const std::vector<NativeTagFamilyRecord> &records
 ) {
-    jclass dtoClass = environment->FindClass(
+    jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeTagFamilySnapshot"
     );
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
@@ -541,7 +541,7 @@ jobject newTagSnapshot(JNIEnv *environment, NativeSnapshot snapshot) {
         return nullptr;
     }
 
-    jclass dtoClass = environment->FindClass(
+    jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeTagSnapshot"
     );
     if (dtoClass == nullptr || environment->ExceptionCheck()) {
@@ -584,7 +584,7 @@ jobject newNativeWriteResult(JNIEnv *environment, const TagLib::PropertyMap &pro
         return nullptr;
     }
 
-    jclass dtoClass = environment->FindClass(
+    jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeWriteResult"
     );
     if (dtoClass == nullptr || environment->ExceptionCheck()) {

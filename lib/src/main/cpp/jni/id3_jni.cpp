@@ -51,7 +51,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetId3v2Frames(
         std::shared_ptr<NativeSession> session = acquireSession(handle);
         std::lock_guard<std::mutex> guard(session->mutex());
         const std::vector<NativeId3v2FrameRecord> frames = session->id3v2Frames();
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeId3v2Frame");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         jobjectArray result = environment->NewObjectArray(

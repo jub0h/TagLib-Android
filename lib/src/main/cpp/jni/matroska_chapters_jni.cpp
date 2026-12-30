@@ -33,7 +33,7 @@ uint64_t fromJLongBits(jlong value) {
 }
 
 jobject newDisplay(JNIEnv *environment, const NativeMatroskaChapterDisplayRecord &record) {
-    jclass dtoClass = environment->FindClass(kDisplayClass);
+    jclass dtoClass = findClassCached(environment, kDisplayClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
     const jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
             "(Ljava/lang/String;Ljava/lang/String;)V");
@@ -41,8 +41,8 @@ jobject newDisplay(JNIEnv *environment, const NativeMatroskaChapterDisplayRecord
         environment->DeleteLocalRef(dtoClass);
         return nullptr;
     }
-    jstring text = newUtf8String(environment, record.text);
-    jstring language = newUtf8String(environment, record.language);
+    jstring text = newUtf8StringOrThrow(environment, record.text);
+    jstring language = newUtf8StringOrThrow(environment, record.language);
     jobject result = nullptr;
     if (text != nullptr && language != nullptr && !pending(environment)) {
         result = environment->NewObject(dtoClass, constructor, text, language);
@@ -58,8 +58,8 @@ jobject newChapter(JNIEnv *environment, const NativeMatroskaChapterRecord &recor
         throw NativeFailure(kResourceLimit, "matroskaChapters",
                 "Matroska chapter display count exceeds the JNI array limit.");
     }
-    jclass dtoClass = environment->FindClass(kChapterClass);
-    jclass displayClass = environment->FindClass(kDisplayClass);
+    jclass dtoClass = findClassCached(environment, kChapterClass);
+    jclass displayClass = findClassCached(environment, kDisplayClass);
     if (dtoClass == nullptr || displayClass == nullptr || pending(environment)) {
         if (dtoClass != nullptr) environment->DeleteLocalRef(dtoClass);
         if (displayClass != nullptr) environment->DeleteLocalRef(displayClass);
@@ -109,8 +109,8 @@ jobject newEdition(JNIEnv *environment, const NativeMatroskaChapterEditionRecord
         throw NativeFailure(kResourceLimit, "matroskaChapters",
                 "Matroska chapter count exceeds the JNI array limit.");
     }
-    jclass dtoClass = environment->FindClass(kEditionClass);
-    jclass chapterClass = environment->FindClass(kChapterClass);
+    jclass dtoClass = findClassCached(environment, kEditionClass);
+    jclass chapterClass = findClassCached(environment, kChapterClass);
     if (dtoClass == nullptr || chapterClass == nullptr || pending(environment)) {
         if (dtoClass != nullptr) environment->DeleteLocalRef(dtoClass);
         if (chapterClass != nullptr) environment->DeleteLocalRef(chapterClass);
@@ -443,7 +443,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaChapt
         std::shared_ptr<NativeSession> session = acquireSession(handle);
         std::lock_guard<std::mutex> guard(session->mutex());
         const auto editions = session->matroskaChapterEditions();
-        jclass dtoClass = environment->FindClass(kEditionClass);
+        jclass dtoClass = findClassCached(environment, kEditionClass);
         if (dtoClass == nullptr || pending(environment)) return nullptr;
         if (editions.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
             environment->DeleteLocalRef(dtoClass);

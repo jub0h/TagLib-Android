@@ -15,7 +15,7 @@ constexpr const char *kWavBroadcastInfoClass =
         "io/github/jub0h/taglib/android/internal/NativeWavBroadcastInfo";
 
 jobject newWavBroadcastInfo(JNIEnv *environment, const NativeWavBroadcastInfo &info) {
-    jclass dtoClass = environment->FindClass(kWavBroadcastInfoClass);
+    jclass dtoClass = findClassCached(environment, kWavBroadcastInfoClass);
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
     const jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(ZZ)V");
     if (constructor == nullptr || environment->ExceptionCheck()) {
@@ -120,7 +120,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetWavIXMLData(
         std::lock_guard<std::mutex> guard(session->mutex());
         std::string value;
         if (!session->wavIXMLData(&value)) return nullptr;
-        jstring result = newUtf8String(environment, value);
+        jstring result = newUtf8StringOrThrow(environment, value);
         if (result == nullptr && !environment->ExceptionCheck()) {
             throw NativeFailure(kInvalidFile, "wavIXMLData",
                     "The WAV iXML text could not be represented as a valid JNI UTF-8 string.");

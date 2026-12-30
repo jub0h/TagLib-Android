@@ -16,7 +16,7 @@ jobject newWavInfoField(
         JNIEnv *environment,
         const NativeWavInfoFieldRecord &record
 ) {
-    jclass dtoClass = environment->FindClass(kWavInfoFieldClass);
+    jclass dtoClass = findClassCached(environment, kWavInfoFieldClass);
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
     const jmethodID constructor = environment->GetMethodID(
             dtoClass, "<init>", "(Ljava/lang/String;Ljava/lang/String;)V");
@@ -24,8 +24,8 @@ jobject newWavInfoField(
         environment->DeleteLocalRef(dtoClass);
         return nullptr;
     }
-    jstring id = newUtf8String(environment, record.id);
-    jstring value = newUtf8String(environment, record.value);
+    jstring id = newUtf8StringOrThrow(environment, record.id);
+    jstring value = newUtf8StringOrThrow(environment, record.value);
     jobject result = nullptr;
     if (id != nullptr && value != nullptr && !environment->ExceptionCheck()) {
         result = environment->NewObject(dtoClass, constructor, id, value);
@@ -43,7 +43,7 @@ jobjectArray newWavInfoFieldArray(
     if (records.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
         throw std::length_error("WAV INFO field count exceeds the JNI array limit.");
     }
-    jclass dtoClass = environment->FindClass(kWavInfoFieldClass);
+    jclass dtoClass = findClassCached(environment, kWavInfoFieldClass);
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
     jobjectArray result = environment->NewObjectArray(
             static_cast<jsize>(records.size()), dtoClass, nullptr);

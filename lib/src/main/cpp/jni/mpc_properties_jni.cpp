@@ -16,7 +16,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMpcAudioPrope
         NativeMpcAudioPropertiesRecord record;
         if (!session->mpcAudioProperties(&record)) return nullptr;
 
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeMpcAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         const jmethodID constructor = environment->GetMethodID(

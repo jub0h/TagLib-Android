@@ -84,7 +84,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeParseFlacPicture
             throw NativeFailure(kResourceLimit, "parseFlacPicture",
                     "The FLAC picture data exceeds the JNI array limit.");
         }
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeFlacMetadataBlock");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
@@ -95,8 +95,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeParseFlacPicture
         }
         const std::string mime = picture.mimeType().to8Bit(true);
         const std::string description = picture.description().to8Bit(true);
-        jstring mimeString = newUtf8String(environment, mime);
-        jstring descriptionString = newUtf8String(environment, description);
+        jstring mimeString = newUtf8StringOrThrow(environment, mime);
+        jstring descriptionString = newUtf8StringOrThrow(environment, description);
         jbyteArray imageData = environment->NewByteArray(static_cast<jsize>(image.size()));
         if (mimeString == nullptr || descriptionString == nullptr || imageData == nullptr
                 || environment->ExceptionCheck()) {

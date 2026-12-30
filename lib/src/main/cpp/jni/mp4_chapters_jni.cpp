@@ -22,7 +22,7 @@ jobject newChapterList(JNIEnv *environment, const NativeMp4ChapterListRecord &re
         throw NativeFailure(kResourceLimit, "mp4Chapters",
                 "The MP4 chapter count exceeds the JNI array limit.");
     }
-    jclass dtoClass = environment->FindClass(kMp4ChapterListClass);
+    jclass dtoClass = findClassCached(environment, kMp4ChapterListClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
     const jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
             "(I[Ljava/lang/String;[J[J)V");
@@ -31,7 +31,7 @@ jobject newChapterList(JNIEnv *environment, const NativeMp4ChapterListRecord &re
         return nullptr;
     }
 
-    jclass stringClass = environment->FindClass("java/lang/String");
+    jclass stringClass = findClassCached(environment, "java/lang/String");
     if (stringClass == nullptr || pending(environment)) {
         environment->DeleteLocalRef(dtoClass);
         return nullptr;
@@ -54,7 +54,7 @@ jobject newChapterList(JNIEnv *environment, const NativeMp4ChapterListRecord &re
     if (!failed) {
         for (jsize index = 0; index < static_cast<jsize>(record.chapters.size()); ++index) {
             const auto &chapter = record.chapters[static_cast<size_t>(index)];
-            jstring title = newUtf8String(environment, chapter.title);
+            jstring title = newUtf8StringOrThrow(environment, chapter.title);
             if (title == nullptr || pending(environment)) {
                 failed = true;
                 break;

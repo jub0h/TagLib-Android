@@ -16,7 +16,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaAudio
         NativeMatroskaAudioPropertiesRecord record;
         if (!session->matroskaAudioProperties(&record)) return nullptr;
 
-        jclass dtoClass = environment->FindClass(
+        jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeMatroskaAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         const jmethodID constructor = environment->GetMethodID(
@@ -27,20 +27,20 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaAudio
             return nullptr;
         }
 
-        jstring docType = newUtf8String(environment, record.docType);
+        jstring docType = newUtf8StringOrThrow(environment, record.docType);
         if (environment->ExceptionCheck() || docType == nullptr) {
             if (docType != nullptr) environment->DeleteLocalRef(docType);
             environment->DeleteLocalRef(dtoClass);
             return nullptr;
         }
-        jstring codecName = newUtf8String(environment, record.codecName);
+        jstring codecName = newUtf8StringOrThrow(environment, record.codecName);
         if (environment->ExceptionCheck() || codecName == nullptr) {
             environment->DeleteLocalRef(docType);
             if (codecName != nullptr) environment->DeleteLocalRef(codecName);
             environment->DeleteLocalRef(dtoClass);
             return nullptr;
         }
-        jstring segmentTitle = newUtf8String(environment, record.segmentTitle);
+        jstring segmentTitle = newUtf8StringOrThrow(environment, record.segmentTitle);
         if (environment->ExceptionCheck() || segmentTitle == nullptr) {
             environment->DeleteLocalRef(docType);
             environment->DeleteLocalRef(codecName);
