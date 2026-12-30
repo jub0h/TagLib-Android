@@ -76,7 +76,7 @@ jobject newMatroskaSimpleTag(
 ) {
     jclass dtoClass = findClassCached(environment, kMatroskaSimpleTagClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
-    const jmethodID constructor = environment->GetMethodID(
+    const jmethodID constructor = getMethodIdCached(environment,
             dtoClass, "<init>",
             "(Ljava/lang/String;Ljava/lang/String;[BILjava/lang/String;ZJJJJ)V");
     if (constructor == nullptr || pending(environment)) {
@@ -126,16 +126,16 @@ NativeMatroskaSimpleTagRecord readMatroskaSimpleTag(
         throw NativeFailure(kNativeUnknown, "matroskaSimpleTag",
                 "Could not inspect the Matroska SimpleTag DTO.");
     }
-    const jfieldID nameField = environment->GetFieldID(dtoClass, "name", "Ljava/lang/String;");
-    const jfieldID valueField = environment->GetFieldID(dtoClass, "value", "Ljava/lang/String;");
-    const jfieldID binaryField = environment->GetFieldID(dtoClass, "binaryValue", "[B");
-    const jfieldID targetField = environment->GetFieldID(dtoClass, "targetTypeValue", "I");
-    const jfieldID languageField = environment->GetFieldID(dtoClass, "language", "Ljava/lang/String;");
-    const jfieldID defaultField = environment->GetFieldID(dtoClass, "defaultLanguage", "Z");
-    const jfieldID trackUidField = environment->GetFieldID(dtoClass, "trackUid", "J");
-    const jfieldID editionUidField = environment->GetFieldID(dtoClass, "editionUid", "J");
-    const jfieldID chapterUidField = environment->GetFieldID(dtoClass, "chapterUid", "J");
-    const jfieldID attachmentUidField = environment->GetFieldID(dtoClass, "attachmentUid", "J");
+    const jfieldID nameField = getFieldIdCached(environment, dtoClass, "name", "Ljava/lang/String;");
+    const jfieldID valueField = getFieldIdCached(environment, dtoClass, "value", "Ljava/lang/String;");
+    const jfieldID binaryField = getFieldIdCached(environment, dtoClass, "binaryValue", "[B");
+    const jfieldID targetField = getFieldIdCached(environment, dtoClass, "targetTypeValue", "I");
+    const jfieldID languageField = getFieldIdCached(environment, dtoClass, "language", "Ljava/lang/String;");
+    const jfieldID defaultField = getFieldIdCached(environment, dtoClass, "defaultLanguage", "Z");
+    const jfieldID trackUidField = getFieldIdCached(environment, dtoClass, "trackUid", "J");
+    const jfieldID editionUidField = getFieldIdCached(environment, dtoClass, "editionUid", "J");
+    const jfieldID chapterUidField = getFieldIdCached(environment, dtoClass, "chapterUid", "J");
+    const jfieldID attachmentUidField = getFieldIdCached(environment, dtoClass, "attachmentUid", "J");
     if (nameField == nullptr || valueField == nullptr || binaryField == nullptr
             || targetField == nullptr || languageField == nullptr || defaultField == nullptr
             || trackUidField == nullptr || editionUidField == nullptr

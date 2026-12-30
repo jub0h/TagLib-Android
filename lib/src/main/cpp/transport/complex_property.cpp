@@ -6,7 +6,7 @@ jobject newNativeComplexValue(JNIEnv *environment, const TagLib::Variant &value)
     jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeComplexValue");
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-    jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
+    jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>",
             "(IZJDLjava/lang/String;[Ljava/lang/String;[B[[B"
             "[Lio/github/jub0h/taglib/android/internal/NativeComplexValue;"
             "[Ljava/lang/String;[Lio/github/jub0h/taglib/android/internal/NativeComplexValue;)V");
@@ -225,7 +225,7 @@ jobject newNativeComplexProperty(JNIEnv *environment, const TagLib::VariantMap &
         environment->DeleteLocalRef(valueArray);
         return nullptr;
     }
-    jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
+    jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>",
             "([Ljava/lang/String;[Lio/github/jub0h/taglib/android/internal/NativeComplexValue;)V");
     jobject result = constructor == nullptr || environment->ExceptionCheck()
             ? nullptr : environment->NewObject(dtoClass, constructor, keyArray, valueArray);

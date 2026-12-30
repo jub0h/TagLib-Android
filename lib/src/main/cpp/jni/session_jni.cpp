@@ -115,14 +115,14 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         jclass budgetClass = environment->GetObjectClass(resourceBudgets);
         if (budgetClass == nullptr || environment->ExceptionCheck()) return 0;
         auto readInt = [&](const char *name) -> jint {
-            jfieldID field = environment->GetFieldID(budgetClass, name, "I");
+            jfieldID field = getFieldIdCached(environment, budgetClass, name, "I");
             if (field == nullptr || environment->ExceptionCheck()) {
                 throw NativeFailure(kInvalidArgument, "open", "A resource-budget field is unavailable.");
             }
             return environment->GetIntField(resourceBudgets, field);
         };
         auto readLong = [&](const char *name) -> jlong {
-            jfieldID field = environment->GetFieldID(budgetClass, name, "J");
+            jfieldID field = getFieldIdCached(environment, budgetClass, name, "J");
             if (field == nullptr || environment->ExceptionCheck()) {
                 throw NativeFailure(kInvalidArgument, "open", "A resource-budget field is unavailable.");
             }
@@ -452,13 +452,14 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFormatInfo(
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
+        std::unique_lock<std::mutex> guard(session->mutex());
         session->ensureOpen("formatInfo");
         taglib_android::ScopedContainerBudget containerScope(session->containerBudgetState());
         taglib_android::ScopedCompressionBudget compressionScope(session->compressionBudgetState());
-        jobject result = newFormatInfo(environment, *session);
+        NativeFormatInfoSnapshot snapshot = session->formatInfoSnapshot();
         session->verifyStream("formatInfo");
-        return result;
+        guard.unlock();
+        return newFormatInfo(environment, snapshot);
     } catch (...) {
         throwCurrentException(environment, "formatInfo");
         return nullptr;
@@ -475,8 +476,20 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetIoMetrics(
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
+        std::unique_lock<std::mutex> guard(session->mutex());
         session->ensureOpen("ioMetrics");
+
+        const jlong ioBytesRead = static_cast<jlong>(session->ioBytesRead());
+        const jlong ioReadCalls = static_cast<jlong>(session->ioReadCalls());
+        const jlong ioSeekCalls = static_cast<jlong>(session->ioSeekCalls());
+        const jlong containerElements = static_cast<jlong>(session->containerElements());
+        const jlong maxContainerDepth = static_cast<jlong>(session->maxContainerDepthReached());
+        const jlong decompressionOperations = static_cast<jlong>(session->decompressionOperations());
+        const jlong compressedInputBytes = static_cast<jlong>(session->compressedInputBytes());
+        const jlong expandedOutputBytes = static_cast<jlong>(session->expandedOutputBytes());
+        const jlong artworkCount = static_cast<jlong>(session->artworkCount());
+        const jlong artworkBytesTransferred = static_cast<jlong>(session->artworkBytesTransferred());
+        guard.unlock();
 
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeIoMetrics"
@@ -485,7 +498,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetIoMetrics(
             return nullptr;
         }
 
-        jmethodID constructor = environment->GetMethodID(
+        jmethodID constructor = getMethodIdCached(environment,
                 dtoClass,
                 "<init>",
                 "(JJJJJJJJJJ)V"
@@ -498,16 +511,16 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetIoMetrics(
         jobject result = environment->NewObject(
                 dtoClass,
                 constructor,
-                static_cast<jlong>(session->ioBytesRead()),
-                static_cast<jlong>(session->ioReadCalls()),
-                static_cast<jlong>(session->ioSeekCalls()),
-                static_cast<jlong>(session->containerElements()),
-                static_cast<jlong>(session->maxContainerDepthReached()),
-                static_cast<jlong>(session->decompressionOperations()),
-                static_cast<jlong>(session->compressedInputBytes()),
-                static_cast<jlong>(session->expandedOutputBytes()),
-                static_cast<jlong>(session->artworkCount()),
-                static_cast<jlong>(session->artworkBytesTransferred())
+                ioBytesRead,
+                ioReadCalls,
+                ioSeekCalls,
+                containerElements,
+                maxContainerDepth,
+                decompressionOperations,
+                compressedInputBytes,
+                expandedOutputBytes,
+                artworkCount,
+                artworkBytesTransferred
         );
         environment->DeleteLocalRef(dtoClass);
         return result;

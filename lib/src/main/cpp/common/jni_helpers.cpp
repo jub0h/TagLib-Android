@@ -13,6 +13,23 @@ namespace {
 std::mutex cachedClassesMutex;
 std::unordered_map<std::string, jclass> cachedClasses;
 
+struct CachedMethod final {
+    jclass clazz;
+    std::string name;
+    std::string signature;
+    jmethodID id;
+};
+
+struct CachedField final {
+    jclass clazz;
+    std::string name;
+    std::string signature;
+    jfieldID id;
+};
+
+std::vector<CachedMethod> cachedMethods;
+std::vector<CachedField> cachedFields;
+
 } // namespace
 
 bool utf8ToUtf16(const std::string &input, std::vector<jchar> *output) {
@@ -156,7 +173,15 @@ jclass findClassCached(JNIEnv *environment, const char *binaryName) {
 
     {
         std::lock_guard<std::mutex> guard(cachedClassesMutex);
-        const auto [it, inserted] = cachedClasses.emplace(name, global);
+        std::pair<std::unordered_map<std::string, jclass>::iterator, bool> entry;
+        try {
+            entry = cachedClasses.emplace(name, global);
+        } catch (...) {
+            environment->DeleteGlobalRef(global);
+            environment->DeleteLocalRef(local);
+            throw;
+        }
+        const auto [it, inserted] = entry;
         if (!inserted) {
             environment->DeleteGlobalRef(global);
             global = it->second;
@@ -172,8 +197,90 @@ jclass findClassCached(JNIEnv *environment, const char *binaryName) {
     }
 }
 
+jmethodID getMethodIdCached(
+        JNIEnv *environment,
+        jclass clazz,
+        const char *name,
+        const char *signature
+) {
+    if (clazz == nullptr || name == nullptr || signature == nullptr) {
+        throw NativeFailure(kInvalidArgument, "jniMethodLookup",
+                "JNI method lookup arguments must not be null.");
+    }
+
+    std::lock_guard<std::mutex> guard(cachedClassesMutex);
+    for (const CachedMethod &cached : cachedMethods) {
+        if (cached.name == name
+                && cached.signature == signature
+                && environment->IsSameObject(clazz, cached.clazz) == JNI_TRUE) {
+            return cached.id;
+        }
+    }
+
+    jmethodID id = environment->GetMethodID(clazz, name, signature);
+    if (id == nullptr || environment->ExceptionCheck()) {
+        return nullptr;
+    }
+    jclass globalClass = static_cast<jclass>(environment->NewGlobalRef(clazz));
+    if (globalClass == nullptr || environment->ExceptionCheck()) {
+        return nullptr;
+    }
+    try {
+        cachedMethods.push_back({globalClass, name, signature, id});
+    } catch (...) {
+        environment->DeleteGlobalRef(globalClass);
+        throw;
+    }
+    return id;
+}
+
+jfieldID getFieldIdCached(
+        JNIEnv *environment,
+        jclass clazz,
+        const char *name,
+        const char *signature
+) {
+    if (clazz == nullptr || name == nullptr || signature == nullptr) {
+        throw NativeFailure(kInvalidArgument, "jniFieldLookup",
+                "JNI field lookup arguments must not be null.");
+    }
+
+    std::lock_guard<std::mutex> guard(cachedClassesMutex);
+    for (const CachedField &cached : cachedFields) {
+        if (cached.name == name
+                && cached.signature == signature
+                && environment->IsSameObject(clazz, cached.clazz) == JNI_TRUE) {
+            return cached.id;
+        }
+    }
+
+    jfieldID id = environment->GetFieldID(clazz, name, signature);
+    if (id == nullptr || environment->ExceptionCheck()) {
+        return nullptr;
+    }
+    jclass globalClass = static_cast<jclass>(environment->NewGlobalRef(clazz));
+    if (globalClass == nullptr || environment->ExceptionCheck()) {
+        return nullptr;
+    }
+    try {
+        cachedFields.push_back({globalClass, name, signature, id});
+    } catch (...) {
+        environment->DeleteGlobalRef(globalClass);
+        throw;
+    }
+    return id;
+}
+
 void releaseCachedClasses(JNIEnv *environment) {
     std::lock_guard<std::mutex> guard(cachedClassesMutex);
+    for (const CachedMethod &cached : cachedMethods) {
+        environment->DeleteGlobalRef(cached.clazz);
+    }
+    for (const CachedField &cached : cachedFields) {
+        environment->DeleteGlobalRef(cached.clazz);
+    }
+    cachedMethods.clear();
+    cachedFields.clear();
     for (const auto &entry : cachedClasses) {
         environment->DeleteGlobalRef(entry.second);
     }

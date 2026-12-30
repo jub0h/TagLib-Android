@@ -98,7 +98,7 @@ void throwNativeException(
         return;
     }
 
-    jmethodID constructor = environment->GetMethodID(
+    jmethodID constructor = getMethodIdCached(environment,
             exceptionClass,
             "<init>",
             "(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;JJZ)V"

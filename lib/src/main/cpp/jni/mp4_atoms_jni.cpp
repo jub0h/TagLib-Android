@@ -25,7 +25,7 @@ jobjectArray newMp4AtomArray(
 
     jclass dtoClass = findClassCached(environment, kMp4AtomClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
-    const jmethodID constructor = environment->GetMethodID(
+    const jmethodID constructor = getMethodIdCached(environment,
             dtoClass, "<init>",
             "(JI[ILjava/lang/String;JJIJIZZLjava/lang/String;)V");
     if (constructor == nullptr || pending(environment)) {

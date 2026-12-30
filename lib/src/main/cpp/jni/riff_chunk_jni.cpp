@@ -24,7 +24,7 @@ jobjectArray newRiffChunkInfoArray(
     }
     jclass dtoClass = findClassCached(environment, kRiffChunkInfoClass);
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-    const jmethodID constructor = environment->GetMethodID(
+    const jmethodID constructor = getMethodIdCached(environment,
             dtoClass, "<init>", "(ILjava/lang/String;JJIZ)V");
     if (constructor == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(dtoClass);
@@ -73,7 +73,7 @@ jobject newRiffChunkSnapshot(
 ) {
     jclass dtoClass = findClassCached(environment, kRiffChunkSnapshotClass);
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-    const jmethodID constructor = environment->GetMethodID(
+    const jmethodID constructor = getMethodIdCached(environment,
             dtoClass, "<init>",
             "([Lio/github/jub0h/taglib/android/internal/NativeRiffChunkInfo;I)V");
     if (constructor == nullptr || environment->ExceptionCheck()) {

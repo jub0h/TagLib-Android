@@ -90,7 +90,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMpegAudioProp
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeMpegAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(J[J)V");
+        jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>", "(J[J)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
             return nullptr;
@@ -130,7 +130,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetVorbisAudioPr
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeVorbisAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(IIII)V");
+        jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>", "(IIII)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
             return nullptr;
@@ -162,7 +162,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetOpusAudioProp
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeOpusAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(III)V");
+        jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>", "(III)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
             return nullptr;
@@ -193,7 +193,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetSpeexAudioPro
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeSpeexAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(II)V");
+        jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>", "(II)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
             return nullptr;
@@ -228,7 +228,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetOggFlacAudioP
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeFlacAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(IJ[B)V");
+        jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>", "(IJ[B)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
             return nullptr;
@@ -278,7 +278,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFlacAudioProp
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeFlacAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(IJ[B)V");
+        jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>", "(IJ[B)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
             return nullptr;

@@ -12,9 +12,21 @@ bool utf8ToUtf16(const std::string &input, std::vector<jchar> *output);
 bool utf16ToUtf8(const jchar *input, jsize length, std::string *output);
 /**
  * Resolves a class once and returns a fresh local reference for the caller.
- * The global reference is released from JNI_OnUnload.
+ * Class, method, and field cache references are released from JNI_OnUnload.
  */
 jclass findClassCached(JNIEnv *environment, const char *binaryName);
+jmethodID getMethodIdCached(
+        JNIEnv *environment,
+        jclass clazz,
+        const char *name,
+        const char *signature
+);
+jfieldID getFieldIdCached(
+        JNIEnv *environment,
+        jclass clazz,
+        const char *name,
+        const char *signature
+);
 void releaseCachedClasses(JNIEnv *environment);
 std::string readJavaString(
         JNIEnv *environment,

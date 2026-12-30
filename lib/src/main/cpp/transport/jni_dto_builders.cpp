@@ -29,7 +29,7 @@ jobjectArray newArtworkInfoArray(
         return nullptr;
     }
 
-    jmethodID constructor = environment->GetMethodID(
+    jmethodID constructor = getMethodIdCached(environment,
             dtoClass,
             "<init>",
             "(IJLjava/lang/String;Ljava/lang/String;Ljava/lang/String;IIII)V"
@@ -128,7 +128,7 @@ jobject newArtworkObject(
     if (dtoClass == nullptr || environment->ExceptionCheck()) {
         return nullptr;
     }
-    jmethodID constructor = environment->GetMethodID(
+    jmethodID constructor = getMethodIdCached(environment,
             dtoClass,
             "<init>",
             "(I[BLjava/lang/String;Ljava/lang/String;Ljava/lang/String;IIII)V"
@@ -207,7 +207,7 @@ jobject newId3v2Info(JNIEnv *environment, const NativeId3v2Info &info) {
         environment->DeleteLocalRef(frameIds);
         return nullptr;
     }
-    jmethodID constructor = environment->GetMethodID(
+    jmethodID constructor = getMethodIdCached(environment,
             dtoClass, "<init>", "(IIZZIZZJJJ[Ljava/lang/String;)V");
     jobject result = nullptr;
     if (constructor != nullptr && !environment->ExceptionCheck()) {
@@ -257,7 +257,7 @@ jobject newId3v2Frame(JNIEnv *environment, const NativeId3v2FrameRecord &frame) 
         environment->DeleteLocalRef(data);
         return nullptr;
     }
-    jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
+    jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>",
             "(ILjava/lang/String;IIZZZZZZZZ[B)V");
     jobject result = nullptr;
     if (constructor != nullptr && !environment->ExceptionCheck()) {
@@ -315,7 +315,7 @@ jobject newAudioProperties(
         return nullptr;
     }
 
-    jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(JIII)V");
+    jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>", "(JIII)V");
     if (constructor == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(dtoClass);
         return nullptr;
@@ -333,28 +333,20 @@ jobject newAudioProperties(
     return result;
 }
 
-jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
-    const FormatDescription description = session.formatDescription();
-    const std::vector<std::string> formatCapabilities = session.formatCapabilities();
-    const std::vector<std::string> sessionCapabilities = session.sessionCapabilities();
-    const std::vector<std::string> writerCapabilities = session.writerCapabilities();
-    const std::vector<std::string> tagTypes = session.presentTagTypes();
-    const std::vector<std::string> availableTagTypes = session.availableTagTypes();
-    const std::vector<std::string> strippableTagTypes = session.strippableTagTypes();
-    const std::vector<std::string> presentStructures = session.presentFileStructures();
-    const std::vector<std::string> limitations = session.capabilityLimitations();
-
-    jstring formatName = newUtf8StringOrThrow(environment, description.name);
-    jstring mimeType = newUtf8StringOrThrow(environment, description.mimeType);
-    jobjectArray formatCapabilityArray = newStringArray(environment, formatCapabilities);
-    jobjectArray sessionCapabilityArray = newStringArray(environment, sessionCapabilities);
-    jobjectArray writerCapabilityArray = newStringArray(environment, writerCapabilities);
-    jobjectArray tagTypeArray = newStringArray(environment, tagTypes);
-    jobjectArray availableTagTypeArray = newStringArray(environment, availableTagTypes);
-    jobjectArray strippableTagTypeArray = newStringArray(environment, strippableTagTypes);
-    jobjectArray presentStructureArray = newStringArray(environment, presentStructures);
-    jobjectArray limitationArray = newStringArray(environment, limitations);
-    const bool sessionWritable = session.hasSessionWritePermission();
+jobject newFormatInfo(
+        JNIEnv *environment,
+        const NativeFormatInfoSnapshot &snapshot
+) {
+    jstring formatName = newUtf8StringOrThrow(environment, snapshot.formatName);
+    jstring mimeType = newUtf8StringOrThrow(environment, snapshot.mimeType);
+    jobjectArray formatCapabilityArray = newStringArray(environment, snapshot.formatCapabilities);
+    jobjectArray sessionCapabilityArray = newStringArray(environment, snapshot.sessionCapabilities);
+    jobjectArray writerCapabilityArray = newStringArray(environment, snapshot.writerCapabilities);
+    jobjectArray tagTypeArray = newStringArray(environment, snapshot.tagTypes);
+    jobjectArray availableTagTypeArray = newStringArray(environment, snapshot.availableTagTypes);
+    jobjectArray strippableTagTypeArray = newStringArray(environment, snapshot.strippableTagTypes);
+    jobjectArray presentStructureArray = newStringArray(environment, snapshot.presentStructures);
+    jobjectArray limitationArray = newStringArray(environment, snapshot.limitations);
 
     if (environment->ExceptionCheck()
             || formatName == nullptr
@@ -397,7 +389,7 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
         return nullptr;
     }
 
-    jmethodID constructor = environment->GetMethodID(
+    jmethodID constructor = getMethodIdCached(environment,
             dtoClass,
             "<init>",
             "(Ljava/lang/String;Ljava/lang/String;"
@@ -415,7 +407,7 @@ jobject newFormatInfo(JNIEnv *environment, NativeSession &session) {
                 formatCapabilityArray,
                 sessionCapabilityArray,
                 writerCapabilityArray,
-                sessionWritable ? JNI_TRUE : JNI_FALSE,
+                snapshot.sessionWritable ? JNI_TRUE : JNI_FALSE,
                 tagTypeArray,
                 availableTagTypeArray,
                 strippableTagTypeArray,
@@ -468,7 +460,7 @@ jobject newTagFamilySnapshot(
         environment->DeleteLocalRef(complexKeys);
         return nullptr;
     }
-    jmethodID constructor = environment->GetMethodID(
+    jmethodID constructor = getMethodIdCached(environment,
             dtoClass, "<init>",
             "(Ljava/lang/String;[Ljava/lang/String;[[Ljava/lang/String;"
             "[Ljava/lang/String;[Ljava/lang/String;Z)V"
@@ -551,7 +543,7 @@ jobject newTagSnapshot(JNIEnv *environment, NativeSnapshot snapshot) {
         return nullptr;
     }
 
-    jmethodID constructor = environment->GetMethodID(
+    jmethodID constructor = getMethodIdCached(environment,
             dtoClass,
             "<init>",
             "([Ljava/lang/String;[[Ljava/lang/String;[Ljava/lang/String;)V"
@@ -592,7 +584,7 @@ jobject newNativeWriteResult(JNIEnv *environment, const TagLib::PropertyMap &pro
         environment->DeleteLocalRef(values);
         return nullptr;
     }
-    jmethodID constructor = environment->GetMethodID(
+    jmethodID constructor = getMethodIdCached(environment,
             dtoClass,
             "<init>",
             "([Ljava/lang/String;[[Ljava/lang/String;)V"

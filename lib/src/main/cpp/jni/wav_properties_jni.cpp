@@ -19,7 +19,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetWavAudioPrope
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeWavAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        const jmethodID constructor = environment->GetMethodID(
+        const jmethodID constructor = getMethodIdCached(environment,
                 dtoClass, "<init>", "(IIJ)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);

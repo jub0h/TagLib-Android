@@ -238,6 +238,8 @@ public:
 
     FormatDescription formatDescription() const;
 
+    NativeFormatInfoSnapshot formatInfoSnapshot() const;
+
     uint64_t ioBytesRead() const;
 
     uint64_t ioReadCalls() const;

@@ -19,7 +19,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetModAudioPrope
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeModAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        const jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(JI)V");
+        const jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>", "(JI)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
             return nullptr;
@@ -51,7 +51,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetItAudioProper
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeItAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        const jmethodID constructor = environment->GetMethodID(
+        const jmethodID constructor = getMethodIdCached(environment,
                 dtoClass, "<init>", "(IZIIIIIIIIIIIII)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
@@ -100,7 +100,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetS3mAudioPrope
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeS3mAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        const jmethodID constructor = environment->GetMethodID(
+        const jmethodID constructor = getMethodIdCached(environment,
                 dtoClass, "<init>", "(IZIIIIIIIII)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
@@ -145,7 +145,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetXmAudioProper
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeXmAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        const jmethodID constructor = environment->GetMethodID(
+        const jmethodID constructor = getMethodIdCached(environment,
                 dtoClass, "<init>", "(IIIIIJIII)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);

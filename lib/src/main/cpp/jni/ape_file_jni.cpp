@@ -19,7 +19,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetApeFileInfo(
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeApeFileInfo");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        const jmethodID constructor = environment->GetMethodID(
+        const jmethodID constructor = getMethodIdCached(environment,
                 dtoClass, "<init>", "(ZZ)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
@@ -55,7 +55,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetApeAudioPrope
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeApeAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        const jmethodID constructor = environment->GetMethodID(
+        const jmethodID constructor = getMethodIdCached(environment,
                 dtoClass, "<init>", "(IIJJIII)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);

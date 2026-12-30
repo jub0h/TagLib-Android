@@ -22,7 +22,7 @@ jobjectArray newDsdiffChunkInfoArray(
     }
     jclass dtoClass = findClassCached(environment, kDsdiffChunkInfoClass);
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-    const jmethodID constructor = environment->GetMethodID(
+    const jmethodID constructor = getMethodIdCached(environment,
             dtoClass, "<init>", "(IILjava/lang/String;JJIZZ)V");
     if (constructor == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(dtoClass);
@@ -72,7 +72,7 @@ jobject newDsdiffChunkSnapshot(
 ) {
     jclass dtoClass = findClassCached(environment, kDsdiffChunkSnapshotClass);
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-    const jmethodID constructor = environment->GetMethodID(
+    const jmethodID constructor = getMethodIdCached(environment,
             dtoClass, "<init>",
             "([Lio/github/jub0h/taglib/android/internal/NativeDsdiffChunkInfo;I)V");
     if (constructor == nullptr || environment->ExceptionCheck()) {

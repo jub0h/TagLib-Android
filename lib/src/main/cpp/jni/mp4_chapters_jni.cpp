@@ -24,7 +24,7 @@ jobject newChapterList(JNIEnv *environment, const NativeMp4ChapterListRecord &re
     }
     jclass dtoClass = findClassCached(environment, kMp4ChapterListClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
-    const jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
+    const jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>",
             "(I[Ljava/lang/String;[J[J)V");
     if (constructor == nullptr || pending(environment)) {
         environment->DeleteLocalRef(dtoClass);

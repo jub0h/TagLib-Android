@@ -19,7 +19,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAsfAudioPrope
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeAsfAudioProperties");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        const jmethodID constructor = environment->GetMethodID(
+        const jmethodID constructor = getMethodIdCached(environment,
                 dtoClass, "<init>",
                 "(IILjava/lang/String;Ljava/lang/String;Z)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {

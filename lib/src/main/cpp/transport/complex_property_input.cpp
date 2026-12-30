@@ -136,8 +136,8 @@ TagLib::VariantMap readNativeComplexProperty(
     if (type == nullptr || environment->ExceptionCheck()) {
         throw NativeFailure(kNativeException, operation, "Unable to inspect a complex-property map.");
     }
-    jfieldID keysField = environment->GetFieldID(type, "keys", "[Ljava/lang/String;");
-    jfieldID valuesField = environment->GetFieldID(type, "values",
+    jfieldID keysField = getFieldIdCached(environment, type, "keys", "[Ljava/lang/String;");
+    jfieldID valuesField = getFieldIdCached(environment, type, "values",
             "[Lio/github/jub0h/taglib/android/internal/NativeComplexValue;");
     if (keysField == nullptr || valuesField == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(type);
@@ -214,10 +214,10 @@ TagLib::Variant readNativeComplexValue(
     if (type == nullptr || environment->ExceptionCheck()) {
         throw NativeFailure(kNativeException, operation, "Unable to inspect a complex-property value.");
     }
-    const jfieldID typeField = environment->GetFieldID(type, "type", "I");
-    const jfieldID booleanField = environment->GetFieldID(type, "booleanValue", "Z");
-    const jfieldID integerField = environment->GetFieldID(type, "integerValue", "J");
-    const jfieldID decimalField = environment->GetFieldID(type, "decimalValue", "D");
+    const jfieldID typeField = getFieldIdCached(environment, type, "type", "I");
+    const jfieldID booleanField = getFieldIdCached(environment, type, "booleanValue", "Z");
+    const jfieldID integerField = getFieldIdCached(environment, type, "integerValue", "J");
+    const jfieldID decimalField = getFieldIdCached(environment, type, "decimalValue", "D");
     if (typeField == nullptr || booleanField == nullptr || integerField == nullptr
             || decimalField == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(type);
@@ -232,7 +232,7 @@ TagLib::Variant readNativeComplexValue(
         throw NativeFailure(kNativeException, operation, "Unable to read a complex-property value.");
     }
     auto getObjectField = [&](const char *name, const char *signature) -> jobject {
-        const jfieldID field = environment->GetFieldID(type, name, signature);
+        const jfieldID field = getFieldIdCached(environment, type, name, signature);
         if (field == nullptr || environment->ExceptionCheck()) return nullptr;
         return environment->GetObjectField(object, field);
     };

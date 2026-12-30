@@ -53,6 +53,23 @@ FormatDescription NativeSession::formatDescription() const {
     return describeFormat(format_);
 }
 
+NativeFormatInfoSnapshot NativeSession::formatInfoSnapshot() const {
+    const FormatDescription description = formatDescription();
+    NativeFormatInfoSnapshot result;
+    result.formatName = description.name;
+    result.mimeType = description.mimeType;
+    result.formatCapabilities = formatCapabilities();
+    result.sessionCapabilities = sessionCapabilities();
+    result.writerCapabilities = writerCapabilities();
+    result.tagTypes = presentTagTypes();
+    result.availableTagTypes = availableTagTypes();
+    result.strippableTagTypes = strippableTagTypes();
+    result.presentStructures = presentFileStructures();
+    result.limitations = capabilityLimitations();
+    result.sessionWritable = hasSessionWritePermission();
+    return result;
+}
+
 
 std::vector<std::string> NativeSession::formatCapabilities() const {
     std::vector<std::string> result;

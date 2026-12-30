@@ -17,7 +17,7 @@ constexpr const char *kWavBroadcastInfoClass =
 jobject newWavBroadcastInfo(JNIEnv *environment, const NativeWavBroadcastInfo &info) {
     jclass dtoClass = findClassCached(environment, kWavBroadcastInfoClass);
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-    const jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(ZZ)V");
+    const jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>", "(ZZ)V");
     if (constructor == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(dtoClass);
         return nullptr;

@@ -27,7 +27,10 @@ jobject newAudioProperties(
         TagLib::AudioProperties *properties,
         Format format
 );
-jobject newFormatInfo(JNIEnv *environment, NativeSession &session);
+jobject newFormatInfo(
+        JNIEnv *environment,
+        const NativeFormatInfoSnapshot &snapshot
+);
 jobject newTagFamilySnapshot(JNIEnv *environment, const NativeTagFamilyRecord &record);
 jobjectArray newTagFamilySnapshotArray(
         JNIEnv *environment,

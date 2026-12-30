@@ -16,7 +16,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFlacMetadataI
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeFlacMetadataInfo");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(ZZZZZ)V");
+        jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>", "(ZZZZZ)V");
         jobject result = nullptr;
         if (constructor != nullptr && !environment->ExceptionCheck()) {
             result = environment->NewObject(dtoClass, constructor,
@@ -55,11 +55,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetOggContainerI
                 "io/github/jub0h/taglib/android/internal/NativeOggContainerInfo");
         if (pageClass == nullptr || streamClass == nullptr || containerClass == nullptr
                 || environment->ExceptionCheck()) return nullptr;
-        jmethodID pageCtor = environment->GetMethodID(pageClass, "<init>",
+        jmethodID pageCtor = getMethodIdCached(environment, pageClass, "<init>",
                 "(JIIIJJJZZZZ[I)V");
-        jmethodID streamCtor = environment->GetMethodID(streamClass, "<init>",
+        jmethodID streamCtor = getMethodIdCached(environment, streamClass, "<init>",
                 "(JIJJJJZZ)V");
-        jmethodID containerCtor = environment->GetMethodID(containerClass, "<init>",
+        jmethodID containerCtor = getMethodIdCached(environment, containerClass, "<init>",
                 "([Lio/github/jub0h/taglib/android/internal/NativeOggPageInfo;"
                 "[Lio/github/jub0h/taglib/android/internal/NativeOggLogicalStreamInfo;)V");
         if (pageCtor == nullptr || streamCtor == nullptr || containerCtor == nullptr
@@ -152,9 +152,9 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeReadOggPage(
         if (pageClass == nullptr || dataClass == nullptr || environment->ExceptionCheck()) {
             return nullptr;
         }
-        jmethodID pageCtor = environment->GetMethodID(pageClass, "<init>",
+        jmethodID pageCtor = getMethodIdCached(environment, pageClass, "<init>",
                 "(JIIIJJJZZZZ[I)V");
-        jmethodID dataCtor = environment->GetMethodID(dataClass, "<init>",
+        jmethodID dataCtor = getMethodIdCached(environment, dataClass, "<init>",
                 "(Lio/github/jub0h/taglib/android/internal/NativeOggPageInfo;[B)V");
         if (pageCtor == nullptr || dataCtor == nullptr || environment->ExceptionCheck()) {
             return nullptr;
@@ -318,7 +318,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetXiphCommentIn
             environment->DeleteLocalRef(vendorId);
             return nullptr;
         }
-        jmethodID constructor = environment->GetMethodID(
+        jmethodID constructor = getMethodIdCached(environment,
                 dtoClass, "<init>", "(Ljava/lang/String;J)V");
         jobject result = nullptr;
         if (constructor != nullptr && !environment->ExceptionCheck()) {

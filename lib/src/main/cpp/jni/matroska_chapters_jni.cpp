@@ -35,7 +35,7 @@ uint64_t fromJLongBits(jlong value) {
 jobject newDisplay(JNIEnv *environment, const NativeMatroskaChapterDisplayRecord &record) {
     jclass dtoClass = findClassCached(environment, kDisplayClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
-    const jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
+    const jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>",
             "(Ljava/lang/String;Ljava/lang/String;)V");
     if (constructor == nullptr || pending(environment)) {
         environment->DeleteLocalRef(dtoClass);
@@ -65,7 +65,7 @@ jobject newChapter(JNIEnv *environment, const NativeMatroskaChapterRecord &recor
         if (displayClass != nullptr) environment->DeleteLocalRef(displayClass);
         return nullptr;
     }
-    const jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
+    const jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>",
             "(JJJZ[Lio/github/jub0h/taglib/android/internal/NativeMatroskaChapterDisplay;)V");
     if (constructor == nullptr || pending(environment)) {
         environment->DeleteLocalRef(displayClass);
@@ -116,7 +116,7 @@ jobject newEdition(JNIEnv *environment, const NativeMatroskaChapterEditionRecord
         if (chapterClass != nullptr) environment->DeleteLocalRef(chapterClass);
         return nullptr;
     }
-    const jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
+    const jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>",
             "(JZZ[Lio/github/jub0h/taglib/android/internal/NativeMatroskaChapter;)V");
     if (constructor == nullptr || pending(environment)) {
         environment->DeleteLocalRef(chapterClass);
@@ -249,8 +249,8 @@ std::vector<NativeMatroskaChapterDisplayRecord> readDisplayArray(
             throw NativeFailure(kNativeUnknown, "setMatroskaChapterEditions",
                     "Could not inspect a Matroska chapter display DTO.");
         }
-        const jfieldID textField = environment->GetFieldID(dtoClass, "text", "Ljava/lang/String;");
-        const jfieldID languageField = environment->GetFieldID(dtoClass, "language", "Ljava/lang/String;");
+        const jfieldID textField = getFieldIdCached(environment, dtoClass, "text", "Ljava/lang/String;");
+        const jfieldID languageField = getFieldIdCached(environment, dtoClass, "language", "Ljava/lang/String;");
         if (textField == nullptr || languageField == nullptr || pending(environment)) {
             environment->DeleteLocalRef(dtoClass);
             environment->DeleteLocalRef(display);
@@ -314,11 +314,11 @@ std::vector<NativeMatroskaChapterRecord> readChapterArray(
             throw NativeFailure(kNativeUnknown, "setMatroskaChapterEditions",
                     "Could not inspect a Matroska chapter DTO.");
         }
-        const jfieldID startField = environment->GetFieldID(dtoClass, "timeStartNanoseconds", "J");
-        const jfieldID endField = environment->GetFieldID(dtoClass, "timeEndNanoseconds", "J");
-        const jfieldID uidField = environment->GetFieldID(dtoClass, "uid", "J");
-        const jfieldID hiddenField = environment->GetFieldID(dtoClass, "hidden", "Z");
-        const jfieldID displaysField = environment->GetFieldID(dtoClass, "displays",
+        const jfieldID startField = getFieldIdCached(environment, dtoClass, "timeStartNanoseconds", "J");
+        const jfieldID endField = getFieldIdCached(environment, dtoClass, "timeEndNanoseconds", "J");
+        const jfieldID uidField = getFieldIdCached(environment, dtoClass, "uid", "J");
+        const jfieldID hiddenField = getFieldIdCached(environment, dtoClass, "hidden", "Z");
+        const jfieldID displaysField = getFieldIdCached(environment, dtoClass, "displays",
                 "[Lio/github/jub0h/taglib/android/internal/NativeMatroskaChapterDisplay;");
         if (startField == nullptr || endField == nullptr || uidField == nullptr
                 || hiddenField == nullptr || displaysField == nullptr || pending(environment)) {
@@ -394,10 +394,10 @@ std::vector<NativeMatroskaChapterEditionRecord> readEditionArray(
             throw NativeFailure(kNativeUnknown, "setMatroskaChapterEditions",
                     "Could not inspect a Matroska chapter edition DTO.");
         }
-        const jfieldID uidField = environment->GetFieldID(dtoClass, "uid", "J");
-        const jfieldID defaultField = environment->GetFieldID(dtoClass, "isDefault", "Z");
-        const jfieldID orderedField = environment->GetFieldID(dtoClass, "isOrdered", "Z");
-        const jfieldID chaptersField = environment->GetFieldID(dtoClass, "chapters",
+        const jfieldID uidField = getFieldIdCached(environment, dtoClass, "uid", "J");
+        const jfieldID defaultField = getFieldIdCached(environment, dtoClass, "isDefault", "Z");
+        const jfieldID orderedField = getFieldIdCached(environment, dtoClass, "isOrdered", "Z");
+        const jfieldID chaptersField = getFieldIdCached(environment, dtoClass, "chapters",
                 "[Lio/github/jub0h/taglib/android/internal/NativeMatroskaChapter;");
         if (uidField == nullptr || defaultField == nullptr || orderedField == nullptr
                 || chaptersField == nullptr || pending(environment)) {

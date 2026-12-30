@@ -62,7 +62,7 @@ jobject newApeItem(JNIEnv *environment, const NativeApeItemRecord &record) {
     }
     jclass dtoClass = findClassCached(environment, kApeItemClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
-    const jmethodID constructor = environment->GetMethodID(
+    const jmethodID constructor = getMethodIdCached(environment,
             dtoClass, "<init>", "(Ljava/lang/String;I[Ljava/lang/String;[BZ)V");
     if (constructor == nullptr || pending(environment)) {
         environment->DeleteLocalRef(dtoClass);
@@ -91,7 +91,7 @@ jobject newApeItem(JNIEnv *environment, const NativeApeItemRecord &record) {
 jobject newApeTagInfo(JNIEnv *environment, const NativeApeTagInfoRecord &record) {
     jclass dtoClass = findClassCached(environment, kApeTagInfoClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
-    const jmethodID constructor = environment->GetMethodID(
+    const jmethodID constructor = getMethodIdCached(environment,
             dtoClass, "<init>", "(ZIIIIIJJ)V");
     if (constructor == nullptr || pending(environment)) {
         environment->DeleteLocalRef(dtoClass);
@@ -119,11 +119,11 @@ NativeApeItemRecord readApeItem(JNIEnv *environment, jobject object, NativeSessi
     if (dtoClass == nullptr || pending(environment)) {
         throw NativeFailure(kNativeUnknown, "setApeItem", "Could not inspect the APE item DTO.");
     }
-    const jfieldID keyField = environment->GetFieldID(dtoClass, "key", "Ljava/lang/String;");
-    const jfieldID typeField = environment->GetFieldID(dtoClass, "typeCode", "I");
-    const jfieldID valuesField = environment->GetFieldID(dtoClass, "textValues", "[Ljava/lang/String;");
-    const jfieldID dataField = environment->GetFieldID(dtoClass, "binaryData", "[B");
-    const jfieldID readOnlyField = environment->GetFieldID(dtoClass, "readOnly", "Z");
+    const jfieldID keyField = getFieldIdCached(environment, dtoClass, "key", "Ljava/lang/String;");
+    const jfieldID typeField = getFieldIdCached(environment, dtoClass, "typeCode", "I");
+    const jfieldID valuesField = getFieldIdCached(environment, dtoClass, "textValues", "[Ljava/lang/String;");
+    const jfieldID dataField = getFieldIdCached(environment, dtoClass, "binaryData", "[B");
+    const jfieldID readOnlyField = getFieldIdCached(environment, dtoClass, "readOnly", "Z");
     if (keyField == nullptr || typeField == nullptr || valuesField == nullptr
             || dataField == nullptr || readOnlyField == nullptr || pending(environment)) {
         environment->DeleteLocalRef(dtoClass);

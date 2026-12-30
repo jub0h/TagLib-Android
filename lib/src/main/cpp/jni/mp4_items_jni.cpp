@@ -36,7 +36,7 @@ jbyteArray newByteArray(JNIEnv *environment, const std::vector<uint8_t> &bytes) 
 jobject newCoverArt(JNIEnv *environment, const NativeMp4CoverArtRecord &record) {
     jclass dtoClass = findClassCached(environment, kMp4CoverArtClass);
     if (dtoClass == nullptr || checkPending(environment)) return nullptr;
-    jmethodID constructor = environment->GetMethodID(dtoClass, "<init>", "(I[B)V");
+    jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>", "(I[B)V");
     if (constructor == nullptr || checkPending(environment)) {
         environment->DeleteLocalRef(dtoClass);
         return nullptr;
@@ -63,7 +63,7 @@ jobject newMp4Item(JNIEnv *environment, const NativeMp4ItemRecord &record) {
 
     jclass dtoClass = findClassCached(environment, kMp4ItemClass);
     if (dtoClass == nullptr || checkPending(environment)) return nullptr;
-    jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
+    jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>",
             "(Ljava/lang/String;IILjava/lang/String;Z[J[Ljava/lang/String;[[B"
             "[Lio/github/jub0h/taglib/android/internal/NativeMp4CoverArt;)V");
     if (constructor == nullptr || checkPending(environment)) {
@@ -189,15 +189,15 @@ NativeMp4ItemRecord readMp4Item(JNIEnv *environment, jobject object, NativeSessi
     if (dtoClass == nullptr || checkPending(environment)) {
         throw NativeFailure(kNativeUnknown, "setMp4Item", "Could not inspect the MP4 item DTO.");
     }
-    const jfieldID keyField = environment->GetFieldID(dtoClass, "key", "Ljava/lang/String;");
-    const jfieldID typeField = environment->GetFieldID(dtoClass, "typeCode", "I");
-    const jfieldID dataTypeField = environment->GetFieldID(dtoClass, "atomDataType", "I");
-    const jfieldID handlerField = environment->GetFieldID(dtoClass, "handler", "Ljava/lang/String;");
-    const jfieldID booleanField = environment->GetFieldID(dtoClass, "booleanValue", "Z");
-    const jfieldID numericField = environment->GetFieldID(dtoClass, "numericValues", "[J");
-    const jfieldID stringsField = environment->GetFieldID(dtoClass, "stringValues", "[Ljava/lang/String;");
-    const jfieldID binaryField = environment->GetFieldID(dtoClass, "binaryValues", "[[B");
-    const jfieldID coversField = environment->GetFieldID(dtoClass, "coverArts",
+    const jfieldID keyField = getFieldIdCached(environment, dtoClass, "key", "Ljava/lang/String;");
+    const jfieldID typeField = getFieldIdCached(environment, dtoClass, "typeCode", "I");
+    const jfieldID dataTypeField = getFieldIdCached(environment, dtoClass, "atomDataType", "I");
+    const jfieldID handlerField = getFieldIdCached(environment, dtoClass, "handler", "Ljava/lang/String;");
+    const jfieldID booleanField = getFieldIdCached(environment, dtoClass, "booleanValue", "Z");
+    const jfieldID numericField = getFieldIdCached(environment, dtoClass, "numericValues", "[J");
+    const jfieldID stringsField = getFieldIdCached(environment, dtoClass, "stringValues", "[Ljava/lang/String;");
+    const jfieldID binaryField = getFieldIdCached(environment, dtoClass, "binaryValues", "[[B");
+    const jfieldID coversField = getFieldIdCached(environment, dtoClass, "coverArts",
             "[Lio/github/jub0h/taglib/android/internal/NativeMp4CoverArt;");
     if (keyField == nullptr || typeField == nullptr || dataTypeField == nullptr
             || handlerField == nullptr || booleanField == nullptr || numericField == nullptr
@@ -300,8 +300,8 @@ NativeMp4ItemRecord readMp4Item(JNIEnv *environment, jobject object, NativeSessi
     if (coverClass == nullptr || checkPending(environment)) {
         throw NativeFailure(kNativeUnknown, "setMp4Item", "Could not inspect MP4 cover-art DTOs.");
     }
-    const jfieldID coverFormatField = environment->GetFieldID(coverClass, "format", "I");
-    const jfieldID coverDataField = environment->GetFieldID(coverClass, "data", "[B");
+    const jfieldID coverFormatField = getFieldIdCached(environment, coverClass, "format", "I");
+    const jfieldID coverDataField = getFieldIdCached(environment, coverClass, "data", "[B");
     if (coverFormatField == nullptr || coverDataField == nullptr || checkPending(environment)) {
         environment->DeleteLocalRef(coverClass);
         throw NativeFailure(kNativeUnknown, "setMp4Item", "The MP4 cover-art DTO layout is invalid.");

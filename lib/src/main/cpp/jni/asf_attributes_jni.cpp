@@ -93,7 +93,7 @@ std::vector<uint8_t> readByteArray(
 jobject newAsfAttribute(JNIEnv *environment, const NativeAsfAttributeRecord &record) {
     jclass dtoClass = findClassCached(environment, kAsfAttributeClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
-    const jmethodID constructor = environment->GetMethodID(
+    const jmethodID constructor = getMethodIdCached(environment,
             dtoClass, "<init>",
             "(Ljava/lang/String;IIILjava/lang/String;[BJZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
     if (constructor == nullptr || pending(environment)) {
@@ -151,18 +151,18 @@ NativeAsfAttributeRecord readAsfAttribute(
     if (dtoClass == nullptr || pending(environment)) {
         throw NativeFailure(kNativeUnknown, operation, "Could not inspect the ASF attribute DTO.");
     }
-    const jfieldID nameField = environment->GetFieldID(dtoClass, "name", "Ljava/lang/String;");
-    const jfieldID kindField = environment->GetFieldID(dtoClass, "valueKind", "I");
-    const jfieldID languageField = environment->GetFieldID(dtoClass, "language", "I");
-    const jfieldID streamField = environment->GetFieldID(dtoClass, "stream", "I");
-    const jfieldID textField = environment->GetFieldID(dtoClass, "textValue", "Ljava/lang/String;");
-    const jfieldID dataField = environment->GetFieldID(dtoClass, "data", "[B");
-    const jfieldID numericField = environment->GetFieldID(dtoClass, "numericValue", "J");
-    const jfieldID booleanField = environment->GetFieldID(dtoClass, "booleanValue", "Z");
-    const jfieldID pictureTypeField = environment->GetFieldID(
+    const jfieldID nameField = getFieldIdCached(environment, dtoClass, "name", "Ljava/lang/String;");
+    const jfieldID kindField = getFieldIdCached(environment, dtoClass, "valueKind", "I");
+    const jfieldID languageField = getFieldIdCached(environment, dtoClass, "language", "I");
+    const jfieldID streamField = getFieldIdCached(environment, dtoClass, "stream", "I");
+    const jfieldID textField = getFieldIdCached(environment, dtoClass, "textValue", "Ljava/lang/String;");
+    const jfieldID dataField = getFieldIdCached(environment, dtoClass, "data", "[B");
+    const jfieldID numericField = getFieldIdCached(environment, dtoClass, "numericValue", "J");
+    const jfieldID booleanField = getFieldIdCached(environment, dtoClass, "booleanValue", "Z");
+    const jfieldID pictureTypeField = getFieldIdCached(environment,
             dtoClass, "pictureType", "Ljava/lang/String;");
-    const jfieldID mimeField = environment->GetFieldID(dtoClass, "mimeType", "Ljava/lang/String;");
-    const jfieldID descriptionField = environment->GetFieldID(
+    const jfieldID mimeField = getFieldIdCached(environment, dtoClass, "mimeType", "Ljava/lang/String;");
+    const jfieldID descriptionField = getFieldIdCached(environment,
             dtoClass, "description", "Ljava/lang/String;");
     if (nameField == nullptr || kindField == nullptr || languageField == nullptr
             || streamField == nullptr || textField == nullptr || dataField == nullptr

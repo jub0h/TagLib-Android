@@ -45,7 +45,7 @@ jbyteArray newAttachmentBytes(JNIEnv *environment, const TagLib::ByteVector &dat
 jobject newAttachment(JNIEnv *environment, const NativeMatroskaAttachmentRecord &record) {
     jclass dtoClass = findClassCached(environment, kAttachmentClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
-    const jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
+    const jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>",
             "(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;JJ)V");
     if (constructor == nullptr || pending(environment)) {
         environment->DeleteLocalRef(dtoClass);

@@ -18,7 +18,7 @@ jobject newWavInfoField(
 ) {
     jclass dtoClass = findClassCached(environment, kWavInfoFieldClass);
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-    const jmethodID constructor = environment->GetMethodID(
+    const jmethodID constructor = getMethodIdCached(environment,
             dtoClass, "<init>", "(Ljava/lang/String;Ljava/lang/String;)V");
     if (constructor == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(dtoClass);

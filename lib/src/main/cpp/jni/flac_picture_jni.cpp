@@ -87,7 +87,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeParseFlacPicture
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeFlacMetadataBlock");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
-        jmethodID constructor = environment->GetMethodID(dtoClass, "<init>",
+        jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>",
                 "(IIJLjava/lang/String;Ljava/lang/String;IIII[B)V");
         if (constructor == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);

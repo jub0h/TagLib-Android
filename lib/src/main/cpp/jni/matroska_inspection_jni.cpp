@@ -20,7 +20,7 @@ jlong toBits(uint64_t value) {
 jobject newTrack(JNIEnv *env, const NativeMatroskaTrackRecord &r) {
     jclass cls = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaTrack");
     if (!cls || pending(env)) return nullptr;
-    jmethodID ctor = env->GetMethodID(cls, "<init>", "([J[Z[D[Z[Ljava/lang/String;[Z)V");
+    jmethodID ctor = getMethodIdCached(env, cls, "<init>", "([J[Z[D[Z[Ljava/lang/String;[Z)V");
     if (!ctor || pending(env)) { env->DeleteLocalRef(cls); return nullptr; }
     jlong nums[13] = {toBits(r.trackNumber), toBits(r.trackUid), toBits(r.trackType),
         toBits(r.defaultDurationNanoseconds), toBits(r.codecDelayNanoseconds),
@@ -76,7 +76,7 @@ jobject newTrack(JNIEnv *env, const NativeMatroskaTrackRecord &r) {
 jobject newCuePosition(JNIEnv *env, const NativeMatroskaCuePositionRecord &r) {
     jclass cls = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaCueTrackPosition");
     if (!cls || pending(env)) return nullptr;
-    jmethodID ctor = env->GetMethodID(cls, "<init>", "([J[Z[J)V");
+    jmethodID ctor = getMethodIdCached(env, cls, "<init>", "([J[Z[J)V");
     if (!ctor || pending(env)) { env->DeleteLocalRef(cls); return nullptr; }
     jlong values[6] = {toBits(r.trackNumber), toBits(r.clusterPosition), toBits(r.relativePosition),
         toBits(r.blockNumber), toBits(r.durationSegmentTicks), toBits(r.codecStatePosition)};
@@ -106,7 +106,7 @@ jobject newCuePoint(JNIEnv *env, const NativeMatroskaCuePointRecord &r) {
     jclass cls = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaCuePoint");
     jclass positionClass = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaCueTrackPosition");
     if (!cls || !positionClass || pending(env)) { if (cls) env->DeleteLocalRef(cls); if (positionClass) env->DeleteLocalRef(positionClass); return nullptr; }
-    jmethodID ctor = env->GetMethodID(cls, "<init>", "(J[Lio/github/jub0h/taglib/android/internal/NativeMatroskaCueTrackPosition;)V");
+    jmethodID ctor = getMethodIdCached(env, cls, "<init>", "(J[Lio/github/jub0h/taglib/android/internal/NativeMatroskaCueTrackPosition;)V");
     jobjectArray positions = env->NewObjectArray(static_cast<jsize>(r.positions.size()), positionClass, nullptr);
     if (!ctor || !positions || pending(env)) { if (positions) env->DeleteLocalRef(positions); env->DeleteLocalRef(positionClass); env->DeleteLocalRef(cls); return nullptr; }
     for (jsize i = 0; i < static_cast<jsize>(r.positions.size()); ++i) {
@@ -123,7 +123,7 @@ jobject newCuePoint(JNIEnv *env, const NativeMatroskaCuePointRecord &r) {
 jobject newSeekEntry(JNIEnv *env, const NativeMatroskaSeekHeadEntryRecord &r) {
     jclass cls = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaSeekHeadEntry");
     if (!cls || pending(env)) return nullptr;
-    jmethodID ctor = env->GetMethodID(cls, "<init>", "(IJJZ)V");
+    jmethodID ctor = getMethodIdCached(env, cls, "<init>", "(IJJZ)V");
     jobject result = ctor ? env->NewObject(cls, ctor, static_cast<jint>(r.elementId),
             toBits(r.relativePosition), toBits(r.absolutePosition),
             r.hasAbsolutePosition ? JNI_TRUE : JNI_FALSE) : nullptr;
@@ -134,7 +134,7 @@ jobject newSeekEntry(JNIEnv *env, const NativeMatroskaSeekHeadEntryRecord &r) {
 jobject newEbmlElement(JNIEnv *env, const NativeMatroskaEbmlElementRecord &r) {
     jclass cls = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaEbmlElement");
     if (!cls || pending(env)) return nullptr;
-    jmethodID ctor = env->GetMethodID(cls, "<init>",
+    jmethodID ctor = getMethodIdCached(env, cls, "<init>",
             "(IJJJJIIIIIZZZZJZDZLjava/lang/String;Z)V");
     jstring stringValue = r.hasStringValue ? newUtf8StringOrThrow(env, r.stringValue) : nullptr;
     jobject result = ctor && (!r.hasStringValue || stringValue != nullptr)
@@ -220,7 +220,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaEbmlS
         if (!elements || pending(env)) return nullptr;
         jclass cls = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaEbmlSnapshot");
         if (!cls || pending(env)) { env->DeleteLocalRef(elements); return nullptr; }
-        jmethodID ctor = env->GetMethodID(cls, "<init>", "(Z[Lio/github/jub0h/taglib/android/internal/NativeMatroskaEbmlElement;)V");
+        jmethodID ctor = getMethodIdCached(env, cls, "<init>", "(Z[Lio/github/jub0h/taglib/android/internal/NativeMatroskaEbmlElement;)V");
         jobject result = ctor ? env->NewObject(cls, ctor, complete ? JNI_TRUE : JNI_FALSE, elements) : nullptr;
         env->DeleteLocalRef(elements); env->DeleteLocalRef(cls);
         return pending(env) ? nullptr : result;

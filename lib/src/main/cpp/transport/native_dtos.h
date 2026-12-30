@@ -16,6 +16,20 @@ struct NativeSnapshot {
     std::vector<std::string> unsupported;
 };
 
+struct NativeFormatInfoSnapshot {
+    std::string formatName;
+    std::string mimeType;
+    std::vector<std::string> formatCapabilities;
+    std::vector<std::string> sessionCapabilities;
+    std::vector<std::string> writerCapabilities;
+    std::vector<std::string> tagTypes;
+    std::vector<std::string> availableTagTypes;
+    std::vector<std::string> strippableTagTypes;
+    std::vector<std::string> presentStructures;
+    std::vector<std::string> limitations;
+    bool sessionWritable = false;
+};
+
 struct NativeTagFamilyRecord {
     std::string typeName;
     NativeSnapshot metadata;
