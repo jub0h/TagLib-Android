@@ -26,6 +26,9 @@ import io.github.jub0h.taglib.android.core.AudioTag
 import io.github.jub0h.taglib.android.core.AudioTagSnapshot
 import io.github.jub0h.taglib.android.core.AudioTagType
 import io.github.jub0h.taglib.android.core.ComplexValue
+import io.github.jub0h.taglib.android.capability.AudioFileReader
+import io.github.jub0h.taglib.android.capability.MetadataEditor
+import io.github.jub0h.taglib.android.capability.PublicationSession
 import io.github.jub0h.taglib.android.diagnostics.TagSessionMetrics
 import io.github.jub0h.taglib.android.flac.FlacAudioProperties
 import io.github.jub0h.taglib.android.flac.FlacMetadataInfo
@@ -126,7 +129,7 @@ public class TagSession internal constructor(
     internal val workingCopy: WorkingCopy?,
     private val publicationTarget: LocalPublicationTarget?,
     private val contentUriPublicationTarget: ContentUriPublicationTarget?
-) : Closeable, AudioTag {
+) : Closeable, AudioTag, AudioFileReader, MetadataEditor, PublicationSession {
 
     private val lock = Any()
     private val mp4AtomSnapshotOwner = Any()
