@@ -56,6 +56,8 @@ NativeSession::NativeSession(
           matroskaChaptersModified_(false),
           matroskaAttachmentsModified_(false),
           saved_(false),
+          saveCompleted_(false),
+          hasMutations_(false),
           streamBytesReadBase_(0U),
           streamReadCallsBase_(0U),
           streamSeekCallsBase_(0U),
@@ -271,11 +273,24 @@ bool NativeSession::hasWritableTagSession() const {
 void NativeSession::invalidateWriteState() {
     writeFailed_ = true;
     saved_ = false;
+    hasMutations_ = true;
 }
 
 
 bool NativeSession::isWriteFailed() const {
     return writeFailed_;
+}
+
+
+jint NativeSession::lifecycleState() const {
+    if (closed_) {
+        return 5;
+    }
+    if (writeFailed_) {
+        return 3;
+    }
+    if (!saveCompleted_) return hasMutations_ ? 1 : 0;
+    return saved_ ? 2 : 1;
 }
 
 

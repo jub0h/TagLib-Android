@@ -182,6 +182,7 @@ void NativeSession::setFlacIXMLData(const std::string &value) {
                 static_cast<jlong>(std::min<uint64_t>(maxMetadataBytes_, 0x00FFFFFFULL - 12ULL)));
     }
     saved_ = false;
+    hasMutations_ = true;
     try {
         file->setiXMLData(TagLib::String(value, TagLib::String::UTF8));
         verifyStream(operation);
@@ -208,6 +209,7 @@ void NativeSession::setFlacBEXTData(const TagLib::ByteVector &value) {
                 static_cast<jlong>(std::min<uint64_t>(maxMetadataBytes_, 0x00FFFFFFULL - 12ULL)));
     }
     saved_ = false;
+    hasMutations_ = true;
     try {
         file->setBEXTData(value);
         verifyStream(operation);

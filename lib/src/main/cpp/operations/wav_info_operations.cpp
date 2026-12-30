@@ -279,6 +279,7 @@ void NativeSession::setWavInfoField(const std::string &id, const std::string &va
                     "TagLib did not retain the requested WAV INFO field value.");
         }
         saved_ = false;
+        hasMutations_ = true;
         verifyStream(operation);
     } catch (...) {
         if (mutationStarted) writeFailed_ = true;
@@ -322,6 +323,7 @@ void NativeSession::removeWavInfoField(const std::string &id) {
                     "TagLib did not remove the requested WAV INFO field.");
         }
         saved_ = false;
+        hasMutations_ = true;
         verifyStream(operation);
     } catch (...) {
         if (mutationStarted) writeFailed_ = true;

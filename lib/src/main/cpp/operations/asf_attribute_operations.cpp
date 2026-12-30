@@ -637,6 +637,7 @@ void NativeSession::setAsfAttributes(
                     "TagLib did not retain the requested ASF attribute values.");
         }
         saved_ = false;
+        hasMutations_ = true;
         verifyStream("setAsfAttributes");
     } catch (...) {
         if (mutationStarted) writeFailed_ = true;
@@ -677,6 +678,7 @@ void NativeSession::addAsfAttribute(const NativeAsfAttributeRecord &attribute) {
                     "TagLib did not append the requested ASF attribute value.");
         }
         saved_ = false;
+        hasMutations_ = true;
         verifyStream("addAsfAttribute");
     } catch (...) {
         if (mutationStarted) writeFailed_ = true;
@@ -701,6 +703,7 @@ void NativeSession::removeAsfAttribute(const std::string &name) {
                     "TagLib did not remove the requested ASF attribute.");
         }
         saved_ = false;
+        hasMutations_ = true;
         verifyStream("removeAsfAttribute");
     } catch (...) {
         writeFailed_ = true;

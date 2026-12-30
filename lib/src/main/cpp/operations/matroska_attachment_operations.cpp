@@ -293,6 +293,7 @@ bool NativeSession::addMatroskaAttachment(
     container->addAttachedFile(makeAttachedFile(attachment, uid));
     matroskaAttachmentsModified_ = true;
     saved_ = false;
+    hasMutations_ = true;
     verifyStream(operation);
     return true;
 }
@@ -348,6 +349,7 @@ bool NativeSession::replaceMatroskaAttachment(
     container->addAttachedFile(makeAttachedFile(attachment, uid));
     matroskaAttachmentsModified_ = true;
     saved_ = false;
+    hasMutations_ = true;
     verifyStream(operation);
     return true;
 }
@@ -363,6 +365,7 @@ bool NativeSession::removeMatroskaAttachment(unsigned int index) {
     container->removeAttachedFile(current[index].uid);
     matroskaAttachmentsModified_ = true;
     saved_ = false;
+    hasMutations_ = true;
     verifyStream(operation);
     return true;
 }
@@ -378,6 +381,7 @@ bool NativeSession::removeAllMatroskaAttachments() {
     container->clear();
     matroskaAttachmentsModified_ = true;
     saved_ = false;
+    hasMutations_ = true;
     verifyStream(operation);
     return true;
 }

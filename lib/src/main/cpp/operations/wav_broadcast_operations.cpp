@@ -108,6 +108,7 @@ void NativeSession::setWavBextData(const TagLib::ByteVector &value) {
             operation, "BEXT");
     TagLib::RIFF::WAV::File *file = wavFile(file_.get(), operation);
     saved_ = false;
+    hasMutations_ = true;
     try {
         file->setBEXTData(value);
         wavBextPresentOverride_ = !value.isEmpty();
@@ -176,6 +177,7 @@ void NativeSession::setWavIXMLData(const std::string &value) {
     }
     TagLib::RIFF::WAV::File *file = wavFile(file_.get(), operation);
     saved_ = false;
+    hasMutations_ = true;
     try {
         file->setiXMLData(TagLib::String(value, TagLib::String::UTF8));
         wavIXMLPresentOverride_ = !value.empty();

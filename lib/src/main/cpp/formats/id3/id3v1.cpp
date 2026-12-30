@@ -31,6 +31,7 @@ void NativeSession::setId3v1GenreNumber(jint genreNumber) {
                 "An ID3v1 tag must exist before its genre number can be changed.");
     }
     saved_ = false;
+    hasMutations_ = true;
     try {
         tag->setGenreNumber(static_cast<unsigned int>(genreNumber));
         verifyStream("setId3v1GenreNumber");

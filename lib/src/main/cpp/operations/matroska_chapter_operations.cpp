@@ -320,12 +320,14 @@ bool NativeSession::setMatroskaChapterEditions(
         }
         matroskaChaptersModified_ = true;
         saved_ = false;
+        hasMutations_ = true;
         verifyBudgetState("setMatroskaChapterEditions");
         verifyStream("setMatroskaChapterEditions");
         return true;
     } catch (...) {
         if (mutationStarted) {
             saved_ = false;
+            hasMutations_ = true;
             writeFailed_ = true;
         }
         throw;

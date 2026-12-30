@@ -711,6 +711,7 @@ void NativeSession::createTag(const std::string &typeName) {
             markMp4TagModified();
         }
         saved_ = false;
+        hasMutations_ = true;
         verifyStream("createTag");
     } catch (...) {
         writeFailed_ = true;
@@ -735,6 +736,7 @@ void NativeSession::stripTag(const std::string &typeName) {
         invalidateMp4AtomSnapshot();
     }
     saved_ = false;
+    hasMutations_ = true;
     try {
         switch (format_) {
             case Format::MPEG: {

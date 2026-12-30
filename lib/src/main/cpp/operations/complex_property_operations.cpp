@@ -110,6 +110,7 @@ bool NativeSession::setComplexProperties(
         }
     }
     saved_ = false;
+    hasMutations_ = true;
     try {
         bool applied = false;
         if (format_ == Format::MP4 && key.upper() == "PICTURE") {

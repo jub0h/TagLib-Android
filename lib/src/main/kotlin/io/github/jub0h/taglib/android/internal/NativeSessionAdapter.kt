@@ -3533,6 +3533,11 @@ internal object NativeSessionAdapter {
         NativeBridge.nativeIsWriteFailed(handle)
     }
 
+    /** Returns 0 OPEN, 1 DIRTY, 2 SAVED, 3 WRITE_FAILED_REQUIRES_REOPEN. */
+    public fun lifecycleState(handle: Long): Int = translate {
+        NativeBridge.nativeGetLifecycleState(handle)
+    }
+
     public fun publish(
         handle: Long,
         directoryFileDescriptor: Int,

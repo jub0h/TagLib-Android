@@ -400,6 +400,7 @@ void NativeSession::setMp4Item(const NativeMp4ItemRecord &item) {
                 "The MP4 item value contains inconsistent or invalid fields.");
     }
     saved_ = false;
+    hasMutations_ = true;
     try {
         tag->setItem(key, value);
         markMp4TagModified();
@@ -415,6 +416,7 @@ void NativeSession::removeMp4Item(const std::string &key) {
     validateMp4Key(key, maxTextFieldBytes_, "removeMp4Item");
     TagLib::MP4::Tag *tag = mp4Tag(file_.get(), format_, "removeMp4Item");
     saved_ = false;
+    hasMutations_ = true;
     try {
         tag->removeItem(TagLib::String(key, TagLib::String::UTF8));
         verifyStream("removeMp4Item");

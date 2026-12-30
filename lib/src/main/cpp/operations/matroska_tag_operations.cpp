@@ -267,6 +267,7 @@ bool NativeSession::addMatroskaSimpleTag(const NativeMatroskaSimpleTagRecord &re
         tag->addSimpleTag(makeSimpleTag(record));
         matroskaTagsModified_ = true;
         saved_ = false;
+        hasMutations_ = true;
         verifyStream("addMatroskaSimpleTag");
         return true;
     } catch (...) {
@@ -299,6 +300,7 @@ bool NativeSession::replaceMatroskaSimpleTag(
         tag->insertSimpleTag(index, makeSimpleTag(record));
         matroskaTagsModified_ = true;
         saved_ = false;
+        hasMutations_ = true;
         verifyStream("replaceMatroskaSimpleTag");
         return true;
     } catch (...) {
@@ -320,6 +322,7 @@ bool NativeSession::removeMatroskaSimpleTag(unsigned int index) {
         tag->removeSimpleTag(index);
         matroskaTagsModified_ = true;
         saved_ = false;
+        hasMutations_ = true;
         verifyStream("removeMatroskaSimpleTag");
         return true;
     } catch (...) {
@@ -341,6 +344,7 @@ bool NativeSession::removeAllMatroskaSimpleTags() {
         tag->clearSimpleTags();
         matroskaTagsModified_ = true;
         saved_ = false;
+        hasMutations_ = true;
         verifyStream("removeAllMatroskaSimpleTags");
         return true;
     } catch (...) {

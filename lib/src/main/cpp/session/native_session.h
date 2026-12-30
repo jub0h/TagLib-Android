@@ -266,6 +266,9 @@ public:
 
     bool isWriteFailed() const;
 
+    // 0 OPEN, 1 DIRTY, 2 SAVED, 3 WRITE_FAILED_REQUIRES_REOPEN, 5 CLOSED.
+    jint lifecycleState() const;
+
     void ensureWritable(const char *operation, bool invalidateAtomSnapshot = true) const;
 
     uint64_t maxMetadataBytes() const;
@@ -528,6 +531,8 @@ private:
     bool matroskaChaptersModified_;
     bool matroskaAttachmentsModified_;
     bool saved_;
+    bool saveCompleted_;
+    bool hasMutations_;
     uint64_t streamBytesReadBase_;
     uint64_t streamReadCallsBase_;
     uint64_t streamSeekCallsBase_;

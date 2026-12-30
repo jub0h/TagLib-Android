@@ -192,6 +192,7 @@ TagLib::PropertyMap NativeSession::mutateTagProperties(
         validateId3v1PropertyMap(updated, operation);
     }
     saved_ = false;
+    hasMutations_ = true;
     try {
         TagLib::PropertyMap unhandled = tag->setProperties(updated);
         if (format_ == Format::MP4 && typeName == "MP4_ITEM_LIST"
@@ -231,6 +232,7 @@ void NativeSession::removeTagUnsupportedProperties(
                 "Every requested identifier must exist in this tag family's unsupported-data snapshot.");
     }
     saved_ = false;
+    hasMutations_ = true;
     try {
         tag->removeUnsupportedProperties(keys);
         const TagLib::PropertyMap updated = tag->properties();
@@ -309,6 +311,7 @@ bool NativeSession::setTagComplexProperties(
         validateArtworkRecords(values, "setTagComplexProperties", true);
     }
     saved_ = false;
+    hasMutations_ = true;
     try {
         const bool applied = tag->setComplexProperties(key, values);
         if (applied && !values.isEmpty() && format_ == Format::MP4

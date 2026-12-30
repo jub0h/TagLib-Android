@@ -82,15 +82,18 @@ internal object NativeExceptionMapper {
                 TagLibReadException(cause.message ?: "Failed to read audio metadata.", cause)
 
             NativeErrorCode.WRITE_FAILED,
-            NativeErrorCode.SAVE_REJECTED -> if (cause.operation == "publishContentUri") {
+            NativeErrorCode.SAVE_REJECTED -> if (cause.operation == "publish" ||
+                cause.operation == "publishContentUri") {
                 TagLibPublishException(
                     cause.message ?: "The content destination could not be published.",
                     cause.destinationMayBeModified,
                     cause,
-                    if (cause.destinationMayBeModified) {
+                    if (cause.operation == "publishContentUri" && cause.destinationMayBeModified) {
                         TagLibPublishException.Reason.PARTIAL_WRITE
-                    } else {
+                    } else if (cause.operation == "publishContentUri") {
                         TagLibPublishException.Reason.PROVIDER_REJECTED
+                    } else {
+                        TagLibPublishException.Reason.UNKNOWN
                     }
                 )
             } else {

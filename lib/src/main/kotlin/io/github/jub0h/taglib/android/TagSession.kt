@@ -71,6 +71,8 @@ import io.github.jub0h.taglib.android.ogg.OggContainerInfo
 import io.github.jub0h.taglib.android.ogg.OggPageData
 import io.github.jub0h.taglib.android.publication.PublishMode
 import io.github.jub0h.taglib.android.publication.TagPublicationResult
+import io.github.jub0h.taglib.android.publication.SavePlan
+import io.github.jub0h.taglib.android.publication.TagSessionState
 import io.github.jub0h.taglib.android.publication.TagWriteOperationResult
 import io.github.jub0h.taglib.android.publication.TagWriteOperationStatus
 import io.github.jub0h.taglib.android.publication.TagWriteResult
@@ -130,6 +132,7 @@ public class TagSession internal constructor(
     private val mp4AtomSnapshotOwner = Any()
     private val resourceLimits = options.resourceLimits
     private var closed = false
+    private var publishFailureRetryable = false
     private val nativeHandle: Long
     private val cleanupSession: () -> Throwable?
 
@@ -175,6 +178,57 @@ public class TagSession internal constructor(
      */
     public val isClosed: Boolean
         get() = synchronized(lock) { closed }
+
+    /** Current lifecycle state of this session and its private Working Copy. */
+    public val state: TagSessionState
+        get() = synchronized(lock) {
+            if (closed) {
+                return@synchronized TagSessionState.CLOSED
+            }
+            if (publishFailureRetryable) {
+                return@synchronized TagSessionState.PUBLISH_FAILED_RETRYABLE
+            }
+            when (NativeSessionAdapter.lifecycleState(nativeHandle)) {
+                0 -> TagSessionState.OPEN
+                1 -> TagSessionState.DIRTY
+                2 -> TagSessionState.SAVED
+                3 -> TagSessionState.WRITE_FAILED_REQUIRES_REOPEN
+                else -> TagSessionState.CLOSED
+            }
+        }
+
+    /**
+     * Returns a conservative preflight for the next save/publication cycle.
+     * The native save and validation pass remains authoritative.
+     */
+    @Throws(TagLibException::class)
+    public fun prepareSave(): SavePlan = synchronized(lock) {
+        val currentState = if (closed) TagSessionState.CLOSED else state
+        val blockers = ArrayList<String>()
+        if (currentState == TagSessionState.CLOSED) {
+            blockers += "The TagLib session is closed."
+        }
+        if (currentState == TagSessionState.WRITE_FAILED_REQUIRES_REOPEN) {
+            blockers += "The Working Copy is untrusted; reopen the original source."
+        }
+        val formatInfo = if (closed) null else NativeSessionAdapter.formatInfo(nativeHandle)
+        if (formatInfo != null && !formatInfo.hasWritableSession) {
+            blockers += "The session does not have a writable Working Copy."
+        }
+        val canSave = currentState == TagSessionState.OPEN ||
+            currentState == TagSessionState.DIRTY ||
+            currentState == TagSessionState.PUBLISH_FAILED_RETRYABLE
+        SavePlan(
+            state = currentState,
+            requiresSave = currentState == TagSessionState.DIRTY,
+            canSave = canSave && blockers.isEmpty(),
+            mayRewriteContainer = formatInfo?.writerCapabilities?.isNotEmpty() == true,
+            publicationAvailable = workingCopy != null &&
+                (publicationTarget != null || contentUriPublicationTarget != null),
+            publicationIsAtomic = publicationTarget != null,
+            blockers = blockers
+        )
+    }
 
     /**
      * Returns a detached snapshot of common technical audio properties.
@@ -1953,6 +2007,7 @@ public class TagSession internal constructor(
 
             try {
                 val reopenedAndValidated = saveWorkingCopy(nativeHandle)
+                publishFailureRetryable = false
                 TagWriteTransactionResult(
                     operations = results,
                     saved = true,
@@ -1994,7 +2049,10 @@ public class TagSession internal constructor(
      */
     @Throws(TagLibException::class)
     public fun save(): Unit {
-        withNativeSession { handle -> NativeSessionAdapter.save(handle) }
+        withNativeSession { handle ->
+            NativeSessionAdapter.save(handle)
+            publishFailureRetryable = false
+        }
     }
 
     /**
@@ -2006,7 +2064,10 @@ public class TagSession internal constructor(
      */
     @Throws(TagLibException::class)
     public fun save(version: Id3v2WriteVersion): Unit {
-        withNativeSession { handle -> NativeSessionAdapter.save(handle, version) }
+        withNativeSession { handle ->
+            NativeSessionAdapter.save(handle, version)
+            publishFailureRetryable = false
+        }
     }
 
     /**
@@ -2021,7 +2082,10 @@ public class TagSession internal constructor(
      */
     @Throws(TagLibException::class)
     public fun save(style: MatroskaWriteStyle): Unit {
-        withNativeSession { handle -> NativeSessionAdapter.save(handle, style) }
+        withNativeSession { handle ->
+            NativeSessionAdapter.save(handle, style)
+            publishFailureRetryable = false
+        }
     }
 
     /**
@@ -2040,105 +2104,114 @@ public class TagSession internal constructor(
     @Throws(TagLibException::class)
     public fun publish(mode: PublishMode): TagPublicationResult {
         return withNativeSession { handle ->
-            check(workingCopy != null) {
-                "Publication requires a Context-backed Working Copy."
-            }
-            when {
-                publicationTarget != null -> {
-                    val nativeStatus = NativeSessionAdapter.publish(
-                        handle = handle,
-                        directoryFileDescriptor = publicationTarget.directoryDescriptor.fd,
-                        destinationName = publicationTarget.destinationName,
-                        temporaryName = ".taglib-publish-${UUID.randomUUID()}.tmp"
-                    )
-                    TagPublicationResult(
-                        if (nativeStatus == 0) TagPublicationResult.Status.PUBLISHED_DURABLE
-                        else TagPublicationResult.Status.PUBLISHED_DURABILITY_UNCONFIRMED
-                    )
+            try {
+                check(workingCopy != null) {
+                    "Publication requires a Context-backed Working Copy."
                 }
-                contentUriPublicationTarget != null -> {
-                    val expectedDigest = if (mode == PublishMode.VERIFIED) {
-                        digestWorkingCopy()
-                    } else {
-                        null
-                    }
-                    val descriptor = contentUriPublicationTarget.openWritableDescriptor()
-                    var primaryFailure: Throwable? = null
-                    var nativeStatus: Int? = null
-                    try {
-                        nativeStatus = NativeSessionAdapter.publishContentUri(
-                            handle,
-                            descriptor.fd
+                val result = when {
+                    publicationTarget != null -> {
+                        val nativeStatus = NativeSessionAdapter.publish(
+                            handle = handle,
+                            directoryFileDescriptor = publicationTarget.directoryDescriptor.fd,
+                            destinationName = publicationTarget.destinationName,
+                            temporaryName = ".taglib-publish-${UUID.randomUUID()}.tmp"
                         )
-                    } catch (failure: Throwable) {
-                        primaryFailure = failure
-                        throw failure
-                    } finally {
-                        try {
-                            descriptor.close()
-                        } catch (cleanupFailure: Throwable) {
-                            if (primaryFailure != null) {
-                                primaryFailure.addSuppressed(cleanupFailure)
-                            } else {
-                                throw TagLibPublishException(
-                                    "Content publication completed, but its provider descriptor could not be closed.",
-                                    destinationMayBeModified = true,
-                                    cause = cleanupFailure,
-                                    reason = if (mode == PublishMode.VERIFIED) {
-                                        TagLibPublishException.Reason.CONTENT_VERIFICATION_UNAVAILABLE
-                                    } else {
-                                        TagLibPublishException.Reason.PROVIDER_REJECTED
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    val durable = nativeStatus == 0
-                    if (mode == PublishMode.FAST) {
                         TagPublicationResult(
-                            if (durable) {
-                                TagPublicationResult.Status.PUBLISHED_CONTENT_URI_DURABLE
-                            } else {
-                                TagPublicationResult.Status.PUBLISHED_CONTENT_URI_DURABILITY_UNCONFIRMED
-                            }
+                            if (nativeStatus == 0) TagPublicationResult.Status.PUBLISHED_DURABLE
+                            else TagPublicationResult.Status.PUBLISHED_DURABILITY_UNCONFIRMED
                         )
-                    } else {
-                        val expected = requireNotNull(expectedDigest)
-                        when (contentUriPublicationTarget.verifyReadable(
-                            expected.size,
-                            expected.sha256
-                        )) {
-                            ContentUriPublicationTarget.VerificationResult.VERIFIED ->
-                                TagPublicationResult(
-                                    if (durable) {
-                                        TagPublicationResult.Status.PUBLISHED_CONTENT_URI_VERIFIED_DURABLE
-                                    } else {
-                                        TagPublicationResult.Status.PUBLISHED_CONTENT_URI_VERIFIED_DURABILITY_UNCONFIRMED
-                                    }
-                                )
+                    }
+                    contentUriPublicationTarget != null -> {
+                        val expectedDigest = if (mode == PublishMode.VERIFIED) {
+                            digestWorkingCopy()
+                        } else {
+                            null
+                        }
+                        val descriptor = contentUriPublicationTarget.openWritableDescriptor()
+                        var primaryFailure: Throwable? = null
+                        var nativeStatus: Int? = null
+                        try {
+                            nativeStatus = NativeSessionAdapter.publishContentUri(
+                                handle,
+                                descriptor.fd
+                            )
+                        } catch (failure: Throwable) {
+                            primaryFailure = failure
+                            throw failure
+                        } finally {
+                            try {
+                                descriptor.close()
+                            } catch (cleanupFailure: Throwable) {
+                                if (primaryFailure != null) {
+                                    primaryFailure.addSuppressed(cleanupFailure)
+                                } else {
+                                    throw TagLibPublishException(
+                                        "Content publication completed, but its provider descriptor could not be closed.",
+                                        destinationMayBeModified = true,
+                                        cause = cleanupFailure,
+                                        reason = if (mode == PublishMode.VERIFIED) {
+                                            TagLibPublishException.Reason.CONTENT_VERIFICATION_UNAVAILABLE
+                                        } else {
+                                            TagLibPublishException.Reason.PROVIDER_REJECTED
+                                        }
+                                    )
+                                }
+                            }
+                        }
 
-                            ContentUriPublicationTarget.VerificationResult.UNAVAILABLE ->
-                                TagPublicationResult(
-                                    if (durable) {
-                                        TagPublicationResult.Status.PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABLE
-                                    } else {
-                                        TagPublicationResult.Status.PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABILITY_UNCONFIRMED
-                                    }
-                                )
+                        val durable = nativeStatus == 0
+                        if (mode == PublishMode.FAST) {
+                            TagPublicationResult(
+                                if (durable) {
+                                    TagPublicationResult.Status.PUBLISHED_CONTENT_URI_DURABLE
+                                } else {
+                                    TagPublicationResult.Status.PUBLISHED_CONTENT_URI_DURABILITY_UNCONFIRMED
+                                }
+                            )
+                        } else {
+                            val expected = requireNotNull(expectedDigest)
+                            when (contentUriPublicationTarget.verifyReadable(
+                                expected.size,
+                                expected.sha256
+                            )) {
+                                ContentUriPublicationTarget.VerificationResult.VERIFIED ->
+                                    TagPublicationResult(
+                                        if (durable) {
+                                            TagPublicationResult.Status.PUBLISHED_CONTENT_URI_VERIFIED_DURABLE
+                                        } else {
+                                            TagPublicationResult.Status.PUBLISHED_CONTENT_URI_VERIFIED_DURABILITY_UNCONFIRMED
+                                        }
+                                    )
 
-                            ContentUriPublicationTarget.VerificationResult.MISMATCH ->
-                                throw TagLibPublishException(
-                                    "The content provider's read-back did not match the saved Working Copy.",
-                                    destinationMayBeModified = true,
-                                    reason = TagLibPublishException.Reason.CONTENT_VERIFY_FAILED
-                                )
+                                ContentUriPublicationTarget.VerificationResult.UNAVAILABLE ->
+                                    TagPublicationResult(
+                                        if (durable) {
+                                            TagPublicationResult.Status.PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABLE
+                                        } else {
+                                            TagPublicationResult.Status.PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABILITY_UNCONFIRMED
+                                        }
+                                    )
+
+                                ContentUriPublicationTarget.VerificationResult.MISMATCH ->
+                                    throw TagLibPublishException(
+                                        "The content provider's read-back did not match the saved Working Copy.",
+                                        destinationMayBeModified = true,
+                                        reason = TagLibPublishException.Reason.CONTENT_VERIFY_FAILED
+                                    )
+                            }
                         }
                     }
+                    else -> throw IllegalStateException(
+                        "This session does not have a publishable destination."
+                    )
                 }
-                else -> throw IllegalStateException(
-                    "This session does not have a publishable destination."
-                )
+                publishFailureRetryable = false
+                result
+            } catch (failure: TagLibPublishException) {
+                publishFailureRetryable = !failure.destinationMayBeModified &&
+                    failure.reason != TagLibPublishException.Reason.CONTENT_VERIFY_FAILED &&
+                    failure.reason != TagLibPublishException.Reason.SOURCE_CHANGED
+                throw failure
             }
         }
     }
@@ -2182,7 +2255,6 @@ public class TagSession internal constructor(
             )
         }
     }
-
     private fun preadWorkingCopy(
         descriptor: java.io.FileDescriptor,
         buffer: ByteArray,

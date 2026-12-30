@@ -52,6 +52,22 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeIsWriteFailed(
 }
 
 extern "C" JNIEXPORT jint JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetLifecycleState(
+        JNIEnv *environment, jclass bridgeClass, jlong handle
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return 5;
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        std::lock_guard<std::mutex> guard(session->mutex());
+        return session->lifecycleState();
+    } catch (...) {
+        throwCurrentException(environment, "getLifecycleState");
+        return 5;
+    }
+}
+
+extern "C" JNIEXPORT jint JNICALL
 Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativePublish(
         JNIEnv *environment, jclass bridgeClass, jlong handle,
         jint directoryDescriptor, jstring destinationName, jstring temporaryName

@@ -127,6 +127,7 @@ void NativeSession::addId3v2Frame(const TagLib::ByteVector &data) {
                 "The parsed frame would exceed the session metadata budget.");
     }
     saved_ = false;
+    hasMutations_ = true;
     try {
         tag->addFrame(frame.release());
         verifyStream("addId3v2Frame");
@@ -201,6 +202,7 @@ void NativeSession::replaceId3v2Frame(jint index, const TagLib::ByteVector &data
     const std::vector<TagLib::ID3v2::Frame *> original(ordered);
     ordered[static_cast<size_t>(index)] = replacement.get();
     saved_ = false;
+    hasMutations_ = true;
     try {
         for (TagLib::ID3v2::Frame *frame : original) tag->removeFrame(frame, false);
         for (TagLib::ID3v2::Frame *frame : ordered) {
@@ -237,6 +239,7 @@ void NativeSession::removeId3v2Frame(jint index) {
                 "No ID3v2 frame exists at the requested index.");
     }
     saved_ = false;
+    hasMutations_ = true;
     try {
         tag->removeFrame(target);
         verifyStream("removeId3v2Frame");
@@ -262,6 +265,7 @@ void NativeSession::removeId3v2Frames(const std::string &frameId) {
     const TagLib::ByteVector id(frameId.data(), static_cast<unsigned int>(frameId.size()));
     if (tag->frameList(id).isEmpty()) return;
     saved_ = false;
+    hasMutations_ = true;
     try {
         tag->removeFrames(id);
         verifyStream("removeId3v2Frames");

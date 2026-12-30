@@ -40,6 +40,8 @@ bool NativeSession::saveAndVerify(
             // Chapters, or Attachments mutation.
             verifyStream("save");
             saved_ = true;
+            saveCompleted_ = true;
+            hasMutations_ = false;
             return false;
         }
     }
@@ -452,6 +454,8 @@ bool NativeSession::saveAndVerify(
         stream_ = std::move(validationStream);
         file_ = std::move(validationFile);
         saved_ = true;
+        saveCompleted_ = true;
+        hasMutations_ = false;
         matroskaTagsModified_ = false;
         matroskaChaptersModified_ = false;
         matroskaAttachmentsModified_ = false;

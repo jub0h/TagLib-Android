@@ -515,6 +515,10 @@ final class NativeBridge {
             long handle
     ) throws NativeTagLibException;
 
+    static native int nativeGetLifecycleState(
+            long handle
+    ) throws NativeTagLibException;
+
     static native int nativePublish(
             long handle,
             int directoryFileDescriptor,

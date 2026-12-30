@@ -88,6 +88,7 @@ void NativeSession::setMp4Chapters(
                 maxMetadataBytes_, maxTextFieldBytes_, maxTextFields_, &mutationStarted);
         if (mutationStarted) {
             saved_ = false;
+            hasMutations_ = true;
             const size_t slot = static_cast<size_t>(system);
             stagedMp4Chapters_[slot] = std::move(staged);
             hasStagedMp4Chapters_[slot] = true;
@@ -97,6 +98,7 @@ void NativeSession::setMp4Chapters(
     } catch (...) {
         if (mutationStarted) {
             saved_ = false;
+            hasMutations_ = true;
             writeFailed_ = true;
         }
         throw;
@@ -119,6 +121,7 @@ void NativeSession::removeMp4Chapters(jint system) {
                 &mutationStarted);
         if (mutationStarted) {
             saved_ = false;
+            hasMutations_ = true;
             const size_t slot = static_cast<size_t>(system);
             NativeMp4ChapterListRecord staged;
             staged.system = system;
@@ -131,6 +134,7 @@ void NativeSession::removeMp4Chapters(jint system) {
     } catch (...) {
         if (mutationStarted) {
             saved_ = false;
+            hasMutations_ = true;
             writeFailed_ = true;
         }
         throw;

@@ -359,6 +359,7 @@ void NativeSession::setApeItem(const NativeApeItemRecord &item) {
                     "TagLib did not preserve the requested APE item value.");
         }
         saved_ = false;
+        hasMutations_ = true;
         verifyStream("setApeItem");
     } catch (...) {
         if (mutationStarted) writeFailed_ = true;
@@ -394,6 +395,7 @@ void NativeSession::removeApeItem(const std::string &key) {
                     "TagLib did not remove the requested APE item.");
         }
         saved_ = false;
+        hasMutations_ = true;
         verifyStream("removeApeItem");
     } catch (...) {
         writeFailed_ = true;
