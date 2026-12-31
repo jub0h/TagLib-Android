@@ -147,6 +147,137 @@ NativeSnapshot NativeSession::tagSnapshot() {
 }
 
 
+NativeSnapshot NativeSession::tagSnapshot(const std::vector<std::string> &propertyKeys) {
+    ensureOpen("batchRead");
+    ensureCommonTagRead("batchRead");
+    taglib_android::ScopedCompressionBudget compressionScope(compressionBudget_);
+    taglib_android::ScopedContainerBudget containerScope(containerBudget_);
+    verifyBudgetState("batchRead");
+    // TagLib 2.3.2 exposes PropertyMap as a whole; filter before UTF-8 conversion
+    // and JNI DTO creation so unrequested values never cross the bridge.
+    const TagLib::PropertyMap properties = file_->properties();
+    verifyStream("batchRead");
+
+    NativeSnapshot snapshot;
+    std::unordered_set<std::string> emittedKeys;
+    emittedKeys.reserve(propertyKeys.size());
+    uint64_t totalBytes = 0U;
+    uint64_t fieldCount = 0U;
+    auto addText = [&](const TagLib::String &value) -> std::string {
+        const std::string utf8 = value.to8Bit(true);
+        if (utf8.size() > maxTextFieldBytes_) {
+            throw NativeFailure(kResourceLimit, "batchRead",
+                    "A metadata text value exceeded maxTextFieldBytes.", 0,
+                    "maxTextFieldBytes", static_cast<jlong>(utf8.size()),
+                    static_cast<jlong>(maxTextFieldBytes_));
+        }
+        const uint64_t size = static_cast<uint64_t>(utf8.size());
+        if (size > maxMetadataBytes_ - std::min(totalBytes, maxMetadataBytes_)) {
+            const uint64_t attempted = size > std::numeric_limits<uint64_t>::max() - totalBytes
+                    ? std::numeric_limits<uint64_t>::max() : totalBytes + size;
+            throw NativeFailure(kResourceLimit, "batchRead",
+                    "The requested metadata exceeded maxMetadataBytes.", 0,
+                    "maxMetadataBytes", static_cast<jlong>(attempted),
+                    static_cast<jlong>(maxMetadataBytes_));
+        }
+        totalBytes += size;
+        ++fieldCount;
+        if (fieldCount > maxTextFields_) {
+            throw NativeFailure(kResourceLimit, "batchRead",
+                    "The requested metadata exceeded maxTextFields.", 0,
+                    "maxTextFields", static_cast<jlong>(fieldCount),
+                    static_cast<jlong>(maxTextFields_));
+        }
+        return utf8;
+    };
+
+    for (const std::string &requestedKey : propertyKeys) {
+        const TagLib::String key(requestedKey, TagLib::String::UTF8);
+        const auto iterator = properties.find(key);
+        if (iterator == properties.end()) continue;
+        const std::string canonicalKey = iterator->first.to8Bit(true);
+        if (!emittedKeys.emplace(canonicalKey).second) continue;
+
+        snapshot.keys.push_back(addText(iterator->first));
+        std::vector<std::string> row;
+        row.reserve(static_cast<size_t>(iterator->second.size()));
+        for (const TagLib::String &value : iterator->second) {
+            row.push_back(addText(value));
+        }
+        snapshot.values.push_back(std::move(row));
+    }
+
+    verifyStream("batchRead");
+    return snapshot;
+}
+
+NativeBatchReadSnapshot NativeSession::batchReadSnapshot(
+        const std::vector<std::string> &propertyKeys,
+        bool includeAudioProperties,
+        bool includeArtworkInfo,
+        bool includeFormatInfo
+) {
+    ensureOpen("batchRead");
+    const std::vector<std::string> formatCaps = formatCapabilities();
+    const std::vector<std::string> sessionCaps = sessionCapabilities();
+    const auto supportedByBoth = [&](const char *capability) {
+        const std::string name(capability);
+        return std::find(formatCaps.begin(), formatCaps.end(), name) != formatCaps.end()
+                && std::find(sessionCaps.begin(), sessionCaps.end(), name) != sessionCaps.end();
+    };
+
+    if (!propertyKeys.empty() && !supportedByBoth("COMMON_TAG_READ")) {
+        throw NativeFailure(kUnsupportedFormat, "batchRead",
+                "Common PropertyMap reads are not supported by this format and session.");
+    }
+    if (includeAudioProperties && !supportedByBoth("AUDIO_PROPERTIES_READ")) {
+        throw NativeFailure(kUnsupportedFormat, "batchRead",
+                "Audio-property reads are not supported by this format and session.");
+    }
+    if (includeArtworkInfo && !supportedByBoth("EMBEDDED_PICTURES_READ")) {
+        throw NativeFailure(kUnsupportedFormat, "batchRead",
+                "Artwork metadata reads are not supported by this format and session.");
+    }
+
+    NativeBatchReadSnapshot result;
+    if (!propertyKeys.empty()) {
+        result.properties = tagSnapshot(propertyKeys);
+    }
+    if (includeAudioProperties) {
+        TagLib::AudioProperties *properties = audioProperties("batchRead");
+        if (properties != nullptr) {
+            const bool hasDuration = format_ != Format::MOD && format_ != Format::IT
+                    && format_ != Format::S3M && format_ != Format::XM;
+            const bool hasBitrateAndSampleRate = format_ != Format::IT
+                    && format_ != Format::S3M && format_ != Format::XM;
+            if (hasDuration) {
+                const int value = properties->lengthInMilliseconds();
+                result.audioProperties.durationMillis = value >= 0 ? value : -1;
+            }
+            if (hasBitrateAndSampleRate) {
+                const int bitrate = properties->bitrate();
+                const int sampleRate = properties->sampleRate();
+                result.audioProperties.bitrateKbps = bitrate >= 0 ? bitrate : -1;
+                result.audioProperties.sampleRateHz = sampleRate >= 0 ? sampleRate : -1;
+            }
+            const int channels = properties->channels();
+            result.audioProperties.channels = channels >= 0 ? channels : -1;
+        }
+        verifyStream("batchRead");
+        result.hasAudioProperties = true;
+    }
+    if (includeArtworkInfo) {
+        result.artworkInfo = artworkSnapshot("batchRead");
+        result.hasArtworkInfo = true;
+    }
+    if (includeFormatInfo) {
+        result.formatInfo = formatInfoSnapshot();
+        result.hasFormatInfo = true;
+    }
+    return result;
+}
+
+
 std::vector<NativeArtworkRecord> NativeSession::artworkSnapshot(
         const char *operation,
         int dataIndex

@@ -12,9 +12,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetArtworkInfo(
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        const std::vector<NativeArtworkRecord> pictures =
-                session->artworkSnapshot("artworkInfo");
+        std::vector<NativeArtworkRecord> pictures;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            pictures = session->artworkSnapshot("artworkInfo");
+        }
         return newArtworkInfoArray(environment, pictures);
     } catch (...) {
         throwCurrentException(environment, "artworkInfo");
@@ -34,15 +36,20 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetArtwork(
         if (environment->ExceptionCheck()) return nullptr;
         if (index < 0) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        const std::vector<NativeArtworkRecord> pictures =
-                session->artworkSnapshot("getArtwork", index);
-        if (static_cast<size_t>(index) >= pictures.size()) {
-            return nullptr;
+        NativeArtworkRecord picture;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            std::vector<NativeArtworkRecord> pictures =
+                    session->artworkSnapshot("getArtwork", index);
+            if (static_cast<size_t>(index) >= pictures.size()) {
+                return nullptr;
+            }
+            picture = std::move(pictures[static_cast<size_t>(index)]);
         }
-        jobject result = newArtworkObject(environment, pictures[static_cast<size_t>(index)], index);
+        jobject result = newArtworkObject(environment, picture, index);
         if (result != nullptr && !environment->ExceptionCheck()) {
-            session->recordArtworkTransfer(pictures[static_cast<size_t>(index)].data.size());
+            std::lock_guard<std::mutex> guard(session->mutex());
+            session->recordArtworkTransfer(picture.data.size());
         }
         return result;
     } catch (...) {

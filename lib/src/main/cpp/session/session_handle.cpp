@@ -15,12 +15,9 @@ std::atomic<jlong> gNextHandle{1};
 std::mutex gResourceMutexesMutex;
 std::map<std::pair<uint64_t, uint64_t>, std::weak_ptr<std::mutex>> gResourceMutexes;
 
-std::shared_ptr<std::mutex> acquireResourceMutex(const struct stat &status) {
-    const auto key = std::make_pair(
-            static_cast<uint64_t>(status.st_dev),
-            static_cast<uint64_t>(status.st_ino)
-    );
-    std::lock_guard<std::mutex> guard(gResourceMutexesMutex);
+namespace {
+
+void pruneExpiredResourceMutexesLocked() {
     for (auto iterator = gResourceMutexes.begin(); iterator != gResourceMutexes.end();) {
         if (iterator->second.expired()) {
             iterator = gResourceMutexes.erase(iterator);
@@ -28,6 +25,17 @@ std::shared_ptr<std::mutex> acquireResourceMutex(const struct stat &status) {
             ++iterator;
         }
     }
+}
+
+} // namespace
+
+std::shared_ptr<std::mutex> acquireResourceMutex(const struct stat &status) {
+    const auto key = std::make_pair(
+            static_cast<uint64_t>(status.st_dev),
+            static_cast<uint64_t>(status.st_ino)
+    );
+    std::lock_guard<std::mutex> guard(gResourceMutexesMutex);
+    pruneExpiredResourceMutexesLocked();
     const auto existing = gResourceMutexes.find(key);
     if (existing != gResourceMutexes.end()) {
         std::shared_ptr<std::mutex> retained = existing->second.lock();
@@ -107,13 +115,20 @@ int getDescriptorFlags(int descriptor) {
 }
 
 std::shared_ptr<NativeSession> removeSession(jlong handle) {
-    std::lock_guard<std::mutex> guard(gRegistryMutex);
-    const auto iterator = gSessions.find(handle);
-    if (iterator == gSessions.end()) {
-        return nullptr;
+    std::shared_ptr<NativeSession> session;
+    {
+        std::lock_guard<std::mutex> guard(gRegistryMutex);
+        const auto iterator = gSessions.find(handle);
+        if (iterator == gSessions.end()) {
+            return nullptr;
+        }
+        session = std::move(iterator->second);
+        gSessions.erase(iterator);
     }
-    std::shared_ptr<NativeSession> session = std::move(iterator->second);
-    gSessions.erase(iterator);
+    {
+        std::lock_guard<std::mutex> guard(gResourceMutexesMutex);
+        pruneExpiredResourceMutexesLocked();
+    }
     return session;
 }
 

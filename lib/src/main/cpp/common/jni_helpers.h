@@ -28,6 +28,23 @@ jfieldID getFieldIdCached(
         const char *signature
 );
 void releaseCachedClasses(JNIEnv *environment);
+
+/** Bounds temporary local references and reliably pops the frame on every path. */
+class ScopedJniLocalFrame final {
+public:
+    ScopedJniLocalFrame(JNIEnv *environment, jint capacity) noexcept;
+    ~ScopedJniLocalFrame();
+
+    ScopedJniLocalFrame(const ScopedJniLocalFrame &) = delete;
+    ScopedJniLocalFrame &operator=(const ScopedJniLocalFrame &) = delete;
+
+    bool isActive() const noexcept;
+    jobject pop(jobject result = nullptr) noexcept;
+
+private:
+    JNIEnv *environment_;
+    bool active_;
+};
 std::string readJavaString(
         JNIEnv *environment,
         jstring value,

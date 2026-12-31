@@ -29,6 +29,7 @@ public enum class Id3v1TextEncoding {
  * the canonical genre table.
  * @property trackNumber Parsed track number, or zero when absent.
  */
+@ConsistentCopyVisibility
 public data class Id3v1TagInfo internal constructor(
     val version: Id3v1Version,
     val genreNumber: Int,

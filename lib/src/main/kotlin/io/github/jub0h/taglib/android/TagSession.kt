@@ -18,6 +18,7 @@ import io.github.jub0h.taglib.android.artwork.toComplexProperty
 import io.github.jub0h.taglib.android.asf.AsfAttribute
 import io.github.jub0h.taglib.android.asf.AsfAttributeValue
 import io.github.jub0h.taglib.android.asf.AsfAudioProperties
+import io.github.jub0h.taglib.android.core.BatchReadResult
 import io.github.jub0h.taglib.android.core.AudioCapability
 import io.github.jub0h.taglib.android.core.AudioFormat
 import io.github.jub0h.taglib.android.core.AudioFormatInfo
@@ -1811,6 +1812,44 @@ public class TagSession internal constructor(
     override fun properties(): Map<String, List<String>> {
         return withNativeSession { handle ->
             NativeSessionAdapter.tagSnapshot(handle).properties
+        }
+    }
+
+    /**
+     * Reads selected PropertyMap keys and optional common snapshots with one
+     * native session lock and one JNI call.
+     *
+     * [propertyKeys] uses TagLib PropertyMap key names such as `TITLE` and
+     * `ARTIST`. Only requested keys are returned. Audio properties, artwork
+     * metadata (without image bytes), and format information are a closed set
+     * of optional extras. Requesting an unsupported extra fails with a
+     * [TagLibException] rather than silently omitting it.
+     *
+     * @throws IllegalArgumentException when no field is requested or a key is empty.
+     * @throws TagLibException when the native read fails or a requested extra is unsupported.
+     */
+    @Throws(TagLibException::class)
+    public fun read(
+        propertyKeys: Set<String> = emptySet(),
+        includeAudioProperties: Boolean = false,
+        includeArtworkInfo: Boolean = false,
+        includeFormatInfo: Boolean = false
+    ): BatchReadResult {
+        require(propertyKeys.isNotEmpty() || includeAudioProperties
+                || includeArtworkInfo || includeFormatInfo) {
+            "At least one batch-read field must be requested."
+        }
+        require(propertyKeys.none { it.isEmpty() }) {
+            "PropertyMap keys must not be empty."
+        }
+        return withNativeSession { handle ->
+            NativeSessionAdapter.readBatch(
+                handle = handle,
+                propertyKeys = propertyKeys.toList(),
+                includeAudioProperties = includeAudioProperties,
+                includeArtworkInfo = includeArtworkInfo,
+                includeFormatInfo = includeFormatInfo
+            )
         }
     }
 

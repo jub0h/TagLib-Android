@@ -1,5 +1,7 @@
 #include "common/jni_helpers.h"
 
+#include <algorithm>
+#include <functional>
 #include <limits>
 #include <mutex>
 #include <unordered_map>
@@ -13,22 +15,83 @@ namespace {
 std::mutex cachedClassesMutex;
 std::unordered_map<std::string, jclass> cachedClasses;
 
-struct CachedMethod final {
-    jclass clazz;
+struct CachedMemberKey final {
+    std::string classBinaryName;
     std::string name;
     std::string signature;
-    jmethodID id;
+
+    bool operator==(const CachedMemberKey &other) const noexcept {
+        return classBinaryName == other.classBinaryName
+                && name == other.name
+                && signature == other.signature;
+    }
 };
 
-struct CachedField final {
-    jclass clazz;
-    std::string name;
-    std::string signature;
-    jfieldID id;
+struct CachedMemberKeyHash final {
+    size_t operator()(const CachedMemberKey &key) const noexcept {
+        const std::hash<std::string> hash;
+        size_t result = hash(key.classBinaryName);
+        result ^= hash(key.name) + 0x9E3779B9U + (result << 6U) + (result >> 2U);
+        result ^= hash(key.signature) + 0x9E3779B9U + (result << 6U) + (result >> 2U);
+        return result;
+    }
 };
 
-std::vector<CachedMethod> cachedMethods;
-std::vector<CachedField> cachedFields;
+std::unordered_map<CachedMemberKey, jmethodID, CachedMemberKeyHash> cachedMethods;
+std::unordered_map<CachedMemberKey, jfieldID, CachedMemberKeyHash> cachedFields;
+
+std::mutex classNameMethodMutex;
+jmethodID classGetNameMethod = nullptr;
+
+std::string classBinaryName(JNIEnv *environment, jclass clazz) {
+    if (clazz == nullptr) {
+        throw NativeFailure(kInvalidArgument, "jniMemberLookup",
+                "JNI class reference must not be null.");
+    }
+
+    jmethodID getNameMethod = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(classNameMethodMutex);
+        if (classGetNameMethod == nullptr) {
+            jclass classClass = environment->GetObjectClass(clazz);
+            if (classClass == nullptr || environment->ExceptionCheck()) {
+                return {};
+            }
+            classGetNameMethod = environment->GetMethodID(
+                    classClass, "getName", "()Ljava/lang/String;");
+            environment->DeleteLocalRef(classClass);
+            if (classGetNameMethod == nullptr || environment->ExceptionCheck()) {
+                return {};
+            }
+        }
+        getNameMethod = classGetNameMethod;
+    }
+
+    jstring javaName = static_cast<jstring>(
+            environment->CallObjectMethod(clazz, getNameMethod));
+    if (javaName == nullptr || environment->ExceptionCheck()) {
+        if (javaName != nullptr) environment->DeleteLocalRef(javaName);
+        return {};
+    }
+
+    const char *characters = environment->GetStringUTFChars(javaName, nullptr);
+    if (characters == nullptr || environment->ExceptionCheck()) {
+        environment->DeleteLocalRef(javaName);
+        return {};
+    }
+    std::string result;
+    try {
+        result.assign(characters);
+    } catch (...) {
+        environment->ReleaseStringUTFChars(javaName, characters);
+        environment->DeleteLocalRef(javaName);
+        throw;
+    }
+    environment->ReleaseStringUTFChars(javaName, characters);
+    environment->DeleteLocalRef(javaName);
+    std::replace(result.begin(), result.end(), '.', '/');
+    return result;
+}
 
 } // namespace
 
@@ -208,30 +271,23 @@ jmethodID getMethodIdCached(
                 "JNI method lookup arguments must not be null.");
     }
 
-    std::lock_guard<std::mutex> guard(cachedClassesMutex);
-    for (const CachedMethod &cached : cachedMethods) {
-        if (cached.name == name
-                && cached.signature == signature
-                && environment->IsSameObject(clazz, cached.clazz) == JNI_TRUE) {
-            return cached.id;
-        }
+    const std::string binaryName = classBinaryName(environment, clazz);
+    if (binaryName.empty() || environment->ExceptionCheck()) return nullptr;
+    const CachedMemberKey key{binaryName, name, signature};
+
+    {
+        std::lock_guard<std::mutex> guard(cachedClassesMutex);
+        const auto cached = cachedMethods.find(key);
+        if (cached != cachedMethods.end()) return cached->second;
     }
 
     jmethodID id = environment->GetMethodID(clazz, name, signature);
-    if (id == nullptr || environment->ExceptionCheck()) {
-        return nullptr;
-    }
-    jclass globalClass = static_cast<jclass>(environment->NewGlobalRef(clazz));
-    if (globalClass == nullptr || environment->ExceptionCheck()) {
-        return nullptr;
-    }
-    try {
-        cachedMethods.push_back({globalClass, name, signature, id});
-    } catch (...) {
-        environment->DeleteGlobalRef(globalClass);
-        throw;
-    }
-    return id;
+    if (id == nullptr || environment->ExceptionCheck()) return nullptr;
+
+    std::lock_guard<std::mutex> guard(cachedClassesMutex);
+    const auto [cached, inserted] = cachedMethods.emplace(key, id);
+    (void) inserted;
+    return cached->second;
 }
 
 jfieldID getFieldIdCached(
@@ -245,46 +301,54 @@ jfieldID getFieldIdCached(
                 "JNI field lookup arguments must not be null.");
     }
 
-    std::lock_guard<std::mutex> guard(cachedClassesMutex);
-    for (const CachedField &cached : cachedFields) {
-        if (cached.name == name
-                && cached.signature == signature
-                && environment->IsSameObject(clazz, cached.clazz) == JNI_TRUE) {
-            return cached.id;
-        }
+    const std::string binaryName = classBinaryName(environment, clazz);
+    if (binaryName.empty() || environment->ExceptionCheck()) return nullptr;
+    const CachedMemberKey key{binaryName, name, signature};
+
+    {
+        std::lock_guard<std::mutex> guard(cachedClassesMutex);
+        const auto cached = cachedFields.find(key);
+        if (cached != cachedFields.end()) return cached->second;
     }
 
     jfieldID id = environment->GetFieldID(clazz, name, signature);
-    if (id == nullptr || environment->ExceptionCheck()) {
-        return nullptr;
-    }
-    jclass globalClass = static_cast<jclass>(environment->NewGlobalRef(clazz));
-    if (globalClass == nullptr || environment->ExceptionCheck()) {
-        return nullptr;
-    }
-    try {
-        cachedFields.push_back({globalClass, name, signature, id});
-    } catch (...) {
-        environment->DeleteGlobalRef(globalClass);
-        throw;
-    }
-    return id;
+    if (id == nullptr || environment->ExceptionCheck()) return nullptr;
+
+    std::lock_guard<std::mutex> guard(cachedClassesMutex);
+    const auto [cached, inserted] = cachedFields.emplace(key, id);
+    (void) inserted;
+    return cached->second;
 }
 
 void releaseCachedClasses(JNIEnv *environment) {
     std::lock_guard<std::mutex> guard(cachedClassesMutex);
-    for (const CachedMethod &cached : cachedMethods) {
-        environment->DeleteGlobalRef(cached.clazz);
-    }
-    for (const CachedField &cached : cachedFields) {
-        environment->DeleteGlobalRef(cached.clazz);
-    }
     cachedMethods.clear();
     cachedFields.clear();
     for (const auto &entry : cachedClasses) {
         environment->DeleteGlobalRef(entry.second);
     }
     cachedClasses.clear();
+}
+
+ScopedJniLocalFrame::ScopedJniLocalFrame(JNIEnv *environment, jint capacity) noexcept
+        : environment_(environment),
+          active_(environment != nullptr && capacity > 0
+                  && environment->PushLocalFrame(capacity) == JNI_OK) {}
+
+ScopedJniLocalFrame::~ScopedJniLocalFrame() {
+    if (active_) {
+        environment_->PopLocalFrame(nullptr);
+    }
+}
+
+bool ScopedJniLocalFrame::isActive() const noexcept {
+    return active_;
+}
+
+jobject ScopedJniLocalFrame::pop(jobject result) noexcept {
+    if (!active_) return result;
+    active_ = false;
+    return environment_->PopLocalFrame(result);
 }
 
 std::string readJavaString(
@@ -394,6 +458,11 @@ jobjectArray newStringArray(
     }
 
     for (size_t index = 0U; index < values.size(); ++index) {
+        ScopedJniLocalFrame itemFrame(environment, 4);
+        if (!itemFrame.isActive()) {
+            environment->DeleteLocalRef(array);
+            return nullptr;
+        }
         jstring value = newUtf8StringOrThrow(environment, values[index]);
         if (value == nullptr || environment->ExceptionCheck()) {
             if (value != nullptr) {

@@ -22,10 +22,13 @@ jobject newArtworkObject(
 );
 jobject newId3v2Info(JNIEnv *environment, const NativeId3v2Info &info);
 jobject newId3v2Frame(JNIEnv *environment, const NativeId3v2FrameRecord &frame);
-jobject newAudioProperties(
-        JNIEnv *environment,
+NativeAudioPropertiesSnapshot snapshotAudioProperties(
         TagLib::AudioProperties *properties,
         Format format
+);
+jobject newAudioProperties(
+        JNIEnv *environment,
+        const NativeAudioPropertiesSnapshot &snapshot
 );
 jobject newFormatInfo(
         JNIEnv *environment,
@@ -37,6 +40,10 @@ jobjectArray newTagFamilySnapshotArray(
         const std::vector<NativeTagFamilyRecord> &records
 );
 jobject newTagSnapshot(JNIEnv *environment, NativeSnapshot snapshot);
+jobject newBatchReadResult(
+        JNIEnv *environment,
+        NativeBatchReadSnapshot snapshot
+);
 jobject newNativeWriteResult(JNIEnv *environment, const TagLib::PropertyMap &properties);
 
 } // namespace taglib_android::internal

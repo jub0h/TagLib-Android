@@ -12,11 +12,102 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetTagSnapshot(
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        jobject result = newTagSnapshot(environment, session->tagSnapshot());
-        return result;
+        NativeSnapshot snapshot;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            snapshot = session->tagSnapshot();
+        }
+        return newTagSnapshot(environment, std::move(snapshot));
     } catch (...) {
         throwCurrentException(environment, "readTag");
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeReadBatch(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jlong handle,
+        jobjectArray propertyKeyArray,
+        jboolean includeAudioProperties,
+        jboolean includeArtworkInfo,
+        jboolean includeFormatInfo
+) {
+    (void) bridgeClass;
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        if (includeAudioProperties != JNI_TRUE && includeAudioProperties != JNI_FALSE) {
+            throw NativeFailure(kInvalidArgument, "batchRead",
+                    "includeAudioProperties must be a valid Java boolean.");
+        }
+        if (includeArtworkInfo != JNI_TRUE && includeArtworkInfo != JNI_FALSE) {
+            throw NativeFailure(kInvalidArgument, "batchRead",
+                    "includeArtworkInfo must be a valid Java boolean.");
+        }
+        if (includeFormatInfo != JNI_TRUE && includeFormatInfo != JNI_FALSE) {
+            throw NativeFailure(kInvalidArgument, "batchRead",
+                    "includeFormatInfo must be a valid Java boolean.");
+        }
+
+        std::shared_ptr<NativeSession> session = acquireSession(handle);
+        NativeBatchReadSnapshot snapshot;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            if (propertyKeyArray == nullptr) {
+                throw NativeFailure(kInvalidArgument, "batchRead",
+                        "The PropertyMap key array must not be null.");
+            }
+            const jsize count = environment->GetArrayLength(propertyKeyArray);
+            if (environment->ExceptionCheck()) return nullptr;
+            if (static_cast<uint64_t>(count) > session->maxTextFields()) {
+                throw NativeFailure(kResourceLimit, "batchRead",
+                        "Requested PropertyMap key count exceeds maxTextFields.", 0,
+                        "maxTextFields", count,
+                        static_cast<jlong>(session->maxTextFields()));
+            }
+
+            std::vector<std::string> keys;
+            keys.reserve(static_cast<size_t>(count));
+            std::unordered_set<std::string> uniqueKeys;
+            uniqueKeys.reserve(static_cast<size_t>(count));
+            for (jsize index = 0; index < count; ++index) {
+                ScopedJniLocalFrame itemFrame(environment, 2);
+                if (!itemFrame.isActive()) return nullptr;
+                jstring key = static_cast<jstring>(
+                        environment->GetObjectArrayElement(propertyKeyArray, index));
+                if (environment->ExceptionCheck()) return nullptr;
+                const std::string value = readJavaString(environment, key,
+                        "A PropertyMap key", "batchRead", session->maxTextFieldBytes());
+                if (key != nullptr) environment->DeleteLocalRef(key);
+                if (environment->ExceptionCheck()) return nullptr;
+                if (value.empty()) {
+                    throw NativeFailure(kInvalidArgument, "batchRead",
+                            "PropertyMap keys must not be empty.");
+                }
+                const std::string canonicalKey =
+                        TagLib::String(value, TagLib::String::UTF8).upper().to8Bit(true);
+                if (!uniqueKeys.emplace(canonicalKey).second) {
+                    throw NativeFailure(kInvalidArgument, "batchRead",
+                            "PropertyMap keys must not contain duplicates, ignoring case.");
+                }
+                keys.push_back(canonicalKey);
+            }
+
+            if (keys.empty() && includeAudioProperties == JNI_FALSE
+                    && includeArtworkInfo == JNI_FALSE && includeFormatInfo == JNI_FALSE) {
+                throw NativeFailure(kInvalidArgument, "batchRead",
+                        "At least one batch-read field must be requested.");
+            }
+            snapshot = session->batchReadSnapshot(
+                    keys,
+                    includeAudioProperties == JNI_TRUE,
+                    includeArtworkInfo == JNI_TRUE,
+                    includeFormatInfo == JNI_TRUE);
+        }
+        return newBatchReadResult(environment, std::move(snapshot));
+    } catch (...) {
+        throwCurrentException(environment, "batchRead");
         return nullptr;
     }
 }
@@ -29,8 +120,12 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetTagFamilySnap
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        return newTagFamilySnapshotArray(environment, session->tagFamilySnapshots());
+        std::vector<NativeTagFamilyRecord> snapshots;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            snapshots = session->tagFamilySnapshots();
+        }
+        return newTagFamilySnapshotArray(environment, snapshots);
     } catch (...) {
         throwCurrentException(environment, "tagSnapshots");
         return nullptr;
@@ -97,10 +192,13 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetTagProperties
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        const std::string type = readJavaString(environment, typeObject,
-                "A tag-family type", "tagProperties", session->maxTextFieldBytes());
-        NativeTagFamilyRecord record = session->tagFamilySnapshot(type, "tagProperties");
+        NativeTagFamilyRecord record;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            const std::string type = readJavaString(environment, typeObject,
+                    "A tag-family type", "tagProperties", session->maxTextFieldBytes());
+            record = session->tagFamilySnapshot(type, "tagProperties");
+        }
         return newTagSnapshot(environment, std::move(record.metadata));
     } catch (...) {
         throwCurrentException(environment, "tagProperties");
@@ -116,10 +214,13 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetTagComplexPro
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
         const std::string type = readJavaString(environment, typeObject,
                 "A tag-family type", "tagComplexPropertyKeys", session->maxTextFieldBytes());
-        const TagLib::StringList keys = session->tagComplexPropertyKeys(type);
+        TagLib::StringList keys;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            keys = session->tagComplexPropertyKeys(type);
+        }
         ComplexTransportBudget budget;
         budget.addItems(static_cast<uint64_t>(keys.size()), 1U,
                 "tagComplexPropertyKeys", *session);
@@ -144,13 +245,15 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetTagComplexPro
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
         const std::string type = readJavaString(environment, typeObject,
                 "A tag-family type", "tagComplexProperties", session->maxTextFieldBytes());
         const std::string key = readJavaString(environment, keyObject,
                 "A complex-property key", "tagComplexProperties", session->maxTextFieldBytes());
-        const TagLib::List<TagLib::VariantMap> values =
-                session->tagComplexProperties(type, TagLib::String(key, TagLib::String::UTF8));
+        TagLib::List<TagLib::VariantMap> values;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            values = session->tagComplexProperties(type, TagLib::String(key, TagLib::String::UTF8));
+        }
         validateComplexPropertiesSnapshot(values, *session, "tagComplexProperties");
         return newNativeComplexProperties(environment, values);
     } catch (...) { throwCurrentException(environment, "tagComplexProperties"); return nullptr; }

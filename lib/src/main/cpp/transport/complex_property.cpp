@@ -3,6 +3,8 @@
 namespace taglib_android::internal {
 
 jobject newNativeComplexValue(JNIEnv *environment, const TagLib::Variant &value) {
+    ScopedJniLocalFrame localFrame(environment, 32);
+    if (!localFrame.isActive()) return nullptr;
     jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeComplexValue");
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
@@ -88,6 +90,8 @@ jobject newNativeComplexValue(JNIEnv *environment, const TagLib::Variant &value)
             if (bytesValues == nullptr || environment->ExceptionCheck()) break;
             jsize index = 0;
             for (const TagLib::ByteVector &bytes : list) {
+                ScopedJniLocalFrame itemFrame(environment, 4);
+                if (!itemFrame.isActive()) break;
                 if (bytes.size() > static_cast<unsigned int>(std::numeric_limits<jsize>::max())) {
                     environment->DeleteLocalRef(bytesValues);
                     environment->DeleteLocalRef(dtoClass);
@@ -116,6 +120,8 @@ jobject newNativeComplexValue(JNIEnv *environment, const TagLib::Variant &value)
             if (listValues == nullptr || environment->ExceptionCheck()) break;
             jsize index = 0;
             for (const TagLib::Variant &item : list) {
+                ScopedJniLocalFrame itemFrame(environment, 16);
+                if (!itemFrame.isActive()) break;
                 jobject nativeItem = newNativeComplexValue(environment, item);
                 if (nativeItem == nullptr || environment->ExceptionCheck()) break;
                 environment->SetObjectArrayElement(listValues, index++, nativeItem);
@@ -140,6 +146,8 @@ jobject newNativeComplexValue(JNIEnv *environment, const TagLib::Variant &value)
             if (mapValues == nullptr || environment->ExceptionCheck()) break;
             jsize index = 0;
             for (auto iterator = map.cbegin(); iterator != map.cend(); ++iterator) {
+                ScopedJniLocalFrame itemFrame(environment, 16);
+                if (!itemFrame.isActive()) break;
                 jobject nativeItem = newNativeComplexValue(environment, iterator->second);
                 if (nativeItem == nullptr || environment->ExceptionCheck()) break;
                 environment->SetObjectArrayElement(mapValues, index++, nativeItem);
@@ -177,10 +185,12 @@ jobject newNativeComplexValue(JNIEnv *environment, const TagLib::Variant &value)
     if (mapKeys != nullptr) environment->DeleteLocalRef(mapKeys);
     if (mapValues != nullptr) environment->DeleteLocalRef(mapValues);
     environment->DeleteLocalRef(dtoClass);
-    return result;
+    return localFrame.pop(result);
 }
 
 jobject newNativeComplexProperty(JNIEnv *environment, const TagLib::VariantMap &property) {
+    ScopedJniLocalFrame localFrame(environment, 24);
+    if (!localFrame.isActive()) return nullptr;
     std::vector<std::string> keys;
     keys.reserve(static_cast<size_t>(property.size()));
     for (auto iterator = property.cbegin(); iterator != property.cend(); ++iterator) {
@@ -203,6 +213,8 @@ jobject newNativeComplexProperty(JNIEnv *environment, const TagLib::VariantMap &
     }
     jsize index = 0;
     for (auto iterator = property.cbegin(); iterator != property.cend(); ++iterator) {
+        ScopedJniLocalFrame itemFrame(environment, 16);
+        if (!itemFrame.isActive()) return nullptr;
         jobject value = newNativeComplexValue(environment, iterator->second);
         if (value == nullptr || environment->ExceptionCheck()) {
             if (value != nullptr) environment->DeleteLocalRef(value);
@@ -232,13 +244,15 @@ jobject newNativeComplexProperty(JNIEnv *environment, const TagLib::VariantMap &
     environment->DeleteLocalRef(dtoClass);
     environment->DeleteLocalRef(keyArray);
     environment->DeleteLocalRef(valueArray);
-    return result;
+    return localFrame.pop(result);
 }
 
 jobjectArray newNativeComplexProperties(
         JNIEnv *environment,
         const TagLib::List<TagLib::VariantMap> &properties
 ) {
+    ScopedJniLocalFrame localFrame(environment, 12);
+    if (!localFrame.isActive()) return nullptr;
     jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeComplexProperty");
     if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
@@ -248,6 +262,8 @@ jobjectArray newNativeComplexProperties(
     if (result == nullptr || environment->ExceptionCheck()) return nullptr;
     jsize index = 0;
     for (const TagLib::VariantMap &property : properties) {
+        ScopedJniLocalFrame itemFrame(environment, 16);
+        if (!itemFrame.isActive()) return nullptr;
         jobject item = newNativeComplexProperty(environment, property);
         if (item == nullptr || environment->ExceptionCheck()) {
             if (item != nullptr) environment->DeleteLocalRef(item);
@@ -261,13 +277,15 @@ jobjectArray newNativeComplexProperties(
             return nullptr;
         }
     }
-    return result;
+    return static_cast<jobjectArray>(localFrame.pop(result));
 }
 
 jobjectArray newStringMatrix(
         JNIEnv *environment,
         const std::vector<std::vector<std::string>> &rows
 ) {
+    ScopedJniLocalFrame localFrame(environment, 8);
+    if (!localFrame.isActive()) return nullptr;
     jclass stringArrayClass = findClassCached(environment, "[Ljava/lang/String;");
     if (stringArrayClass == nullptr || environment->ExceptionCheck()) {
         return nullptr;
@@ -285,6 +303,8 @@ jobjectArray newStringMatrix(
     }
 
     for (size_t index = 0U; index < rows.size(); ++index) {
+        ScopedJniLocalFrame rowFrame(environment, 4);
+        if (!rowFrame.isActive()) return nullptr;
         jobjectArray row = newStringArray(environment, rows[index]);
         if (row == nullptr || environment->ExceptionCheck()) {
             if (row != nullptr) {
@@ -307,7 +327,7 @@ jobjectArray newStringMatrix(
         }
     }
 
-    return matrix;
+    return static_cast<jobjectArray>(localFrame.pop(matrix));
 }
 
 

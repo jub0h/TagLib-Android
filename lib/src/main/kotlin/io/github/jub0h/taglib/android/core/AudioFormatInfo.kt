@@ -138,7 +138,8 @@ public enum class AudioCapability {
     MATROSKA_SEEK_HEAD_READ,
     MATROSKA_EBML_ELEMENTS_READ,
     MATROSKA_EBML_BINARY_READ,
-    WAV_AUDIO_PROPERTIES_READ
+    WAV_AUDIO_PROPERTIES_READ,
+    AUDIO_PROPERTIES_READ
 }
 
 /**
@@ -247,10 +248,10 @@ public class AudioFormatInfo private constructor(
     /**
      * Creates a snapshot using one capability set for both format and session.
      *
-     * This constructor is retained for compatibility with the original public
-     * API. New internal snapshots should use the separated capability layers.
+     * This constructor is retained for internal compatibility with the original
+     * capability model. External callers consume parser-created snapshots.
      */
-    public constructor(
+    internal constructor(
         format: AudioFormat,
         mimeType: String?,
         capabilities: Set<AudioCapability>,

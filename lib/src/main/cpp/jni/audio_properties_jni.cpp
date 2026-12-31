@@ -12,9 +12,14 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAudioProperti
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        TagLib::AudioProperties *properties = session->audioProperties("audioProperties");
-        return newAudioProperties(environment, properties, session->format());
+        NativeAudioPropertiesSnapshot snapshot;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            TagLib::AudioProperties *properties = session->audioProperties("audioProperties");
+            snapshot = snapshotAudioProperties(properties, session->format());
+            session->verifyStream("audioProperties");
+        }
+        return newAudioProperties(environment, snapshot);
     } catch (...) {
         throwCurrentException(environment, "audioProperties");
         return nullptr;

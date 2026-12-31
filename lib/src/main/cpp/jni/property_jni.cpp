@@ -12,8 +12,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetComplexProper
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        const TagLib::StringList keys = session->complexPropertyKeys("complexPropertyKeys");
+        TagLib::StringList keys;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            keys = session->complexPropertyKeys("complexPropertyKeys");
+        }
         ComplexTransportBudget budget;
         budget.addItems(static_cast<uint64_t>(keys.size()), 1U, "complexPropertyKeys", *session);
         std::vector<std::string> result;
@@ -41,14 +44,16 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetComplexProper
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
         const std::string keyUtf8 = readJavaString(environment, keyObject,
                 "A complex-property key", "complexProperties", session->maxTextFieldBytes());
         ComplexTransportBudget keyBudget;
         keyBudget.addText(keyUtf8, "A complex-property key", "complexProperties", *session);
         const TagLib::String key(keyUtf8, TagLib::String::UTF8);
-        const TagLib::List<TagLib::VariantMap> values =
-                session->complexProperties(key, "complexProperties");
+        TagLib::List<TagLib::VariantMap> values;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            values = session->complexProperties(key, "complexProperties");
+        }
         validateComplexPropertiesSnapshot(values, *session, "complexProperties");
         return newNativeComplexProperties(environment, values);
     } catch (...) {

@@ -209,8 +209,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetApeItems(
     try {
         if (pending(environment)) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        const std::vector<NativeApeItemRecord> items = session->apeItems();
+        std::vector<NativeApeItemRecord> items;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            items = session->apeItems();
+        }
         jclass dtoClass = findClassCached(environment, kApeItemClass);
         if (dtoClass == nullptr || pending(environment)) return nullptr;
         if (items.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
@@ -223,6 +226,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetApeItems(
             return nullptr;
         }
         for (jsize index = 0; index < static_cast<jsize>(items.size()); ++index) {
+            ScopedJniLocalFrame itemFrame(environment, 16);
+            if (!itemFrame.isActive()) return nullptr;
             jobject item = newApeItem(environment, items[static_cast<size_t>(index)]);
             if (item == nullptr || pending(environment)) {
                 environment->DeleteLocalRef(result);

@@ -110,6 +110,8 @@ jobject newCuePoint(JNIEnv *env, const NativeMatroskaCuePointRecord &r) {
     jobjectArray positions = env->NewObjectArray(static_cast<jsize>(r.positions.size()), positionClass, nullptr);
     if (!ctor || !positions || pending(env)) { if (positions) env->DeleteLocalRef(positions); env->DeleteLocalRef(positionClass); env->DeleteLocalRef(cls); return nullptr; }
     for (jsize i = 0; i < static_cast<jsize>(r.positions.size()); ++i) {
+        ScopedJniLocalFrame itemFrame(env, 12);
+        if (!itemFrame.isActive()) return nullptr;
         jobject value = newCuePosition(env, r.positions[static_cast<size_t>(i)]);
         if (!value || pending(env)) { if (value) env->DeleteLocalRef(value); env->DeleteLocalRef(positions); env->DeleteLocalRef(positionClass); env->DeleteLocalRef(cls); return nullptr; }
         env->SetObjectArrayElement(positions, i, value); env->DeleteLocalRef(value);
@@ -164,6 +166,8 @@ jobjectArray buildArray(JNIEnv *env, const std::vector<T> &items, const char *cl
     jobjectArray result = env->NewObjectArray(static_cast<jsize>(items.size()), cls, nullptr);
     if (!result || pending(env)) { env->DeleteLocalRef(cls); return nullptr; }
     for (jsize i = 0; i < static_cast<jsize>(items.size()); ++i) {
+        ScopedJniLocalFrame itemFrame(env, 16);
+        if (!itemFrame.isActive()) return nullptr;
         jobject item = builder(env, items[static_cast<size_t>(i)]);
         if (!item || pending(env)) { if (item) env->DeleteLocalRef(item); env->DeleteLocalRef(result); env->DeleteLocalRef(cls); return nullptr; }
         env->SetObjectArrayElement(result, i, item); env->DeleteLocalRef(item);
@@ -180,8 +184,12 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaTrack
         JNIEnv *env, jclass, jlong handle) {
     try {
         if (pending(env)) return nullptr;
-        auto session = acquireSession(handle); std::lock_guard<std::mutex> guard(session->mutex());
-        const auto items = session->matroskaTracks();
+        auto session = acquireSession(handle);
+        std::vector<NativeMatroskaTrackRecord> items;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            items = session->matroskaTracks();
+        }
         return buildArray(env, items, "io/github/jub0h/taglib/android/internal/NativeMatroskaTrack", newTrack);
     } catch (...) { throwCurrentException(env, "matroskaTracks"); return nullptr; }
 }
@@ -191,8 +199,12 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaCuePo
         JNIEnv *env, jclass, jlong handle) {
     try {
         if (pending(env)) return nullptr;
-        auto session = acquireSession(handle); std::lock_guard<std::mutex> guard(session->mutex());
-        const auto items = session->matroskaCuePoints();
+        auto session = acquireSession(handle);
+        std::vector<NativeMatroskaCuePointRecord> items;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            items = session->matroskaCuePoints();
+        }
         return buildArray(env, items, "io/github/jub0h/taglib/android/internal/NativeMatroskaCuePoint", newCuePoint);
     } catch (...) { throwCurrentException(env, "matroskaCuePoints"); return nullptr; }
 }
@@ -202,8 +214,12 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaSeekH
         JNIEnv *env, jclass, jlong handle) {
     try {
         if (pending(env)) return nullptr;
-        auto session = acquireSession(handle); std::lock_guard<std::mutex> guard(session->mutex());
-        const auto items = session->matroskaSeekHeadEntries();
+        auto session = acquireSession(handle);
+        std::vector<NativeMatroskaSeekHeadEntryRecord> items;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            items = session->matroskaSeekHeadEntries();
+        }
         return buildArray(env, items, "io/github/jub0h/taglib/android/internal/NativeMatroskaSeekHeadEntry", newSeekEntry);
     } catch (...) { throwCurrentException(env, "matroskaSeekHeadEntries"); return nullptr; }
 }
@@ -213,9 +229,13 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaEbmlS
         JNIEnv *env, jclass, jlong handle) {
     try {
         if (pending(env)) return nullptr;
-        auto session = acquireSession(handle); std::lock_guard<std::mutex> guard(session->mutex());
-        std::vector<NativeMatroskaEbmlElementRecord> items; bool complete = false;
-        if (!session->matroskaEbmlSnapshot(&items, &complete)) return nullptr;
+        auto session = acquireSession(handle);
+        std::vector<NativeMatroskaEbmlElementRecord> items;
+        bool complete = false;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            if (!session->matroskaEbmlSnapshot(&items, &complete)) return nullptr;
+        }
         jobjectArray elements = buildArray(env, items, "io/github/jub0h/taglib/android/internal/NativeMatroskaEbmlElement", newEbmlElement);
         if (!elements || pending(env)) return nullptr;
         jclass cls = findClassCached(env, "io/github/jub0h/taglib/android/internal/NativeMatroskaEbmlSnapshot");
@@ -236,10 +256,13 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeReadMatroskaEbml
             throw NativeFailure(kInvalidArgument, "readMatroskaEbmlBinaryElement", "The EBML binary read arguments are invalid.");
         }
         auto session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        const TagLib::ByteVector bytes = session->readMatroskaEbmlBinaryElement(
-                static_cast<unsigned int>(index), static_cast<uint64_t>(maxElementBytes),
-                static_cast<uint64_t>(maxTotalBytes));
+        TagLib::ByteVector bytes;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            bytes = session->readMatroskaEbmlBinaryElement(
+                    static_cast<unsigned int>(index), static_cast<uint64_t>(maxElementBytes),
+                    static_cast<uint64_t>(maxTotalBytes));
+        }
         if (bytes.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
             throw NativeFailure(kResourceLimit, "readMatroskaEbmlBinaryElement", "The EBML binary payload exceeds the JNI array limit.");
         }

@@ -53,6 +53,8 @@ jobject newChapterList(JNIEnv *environment, const NativeMp4ChapterListRecord &re
     bool failed = starts == nullptr || durations == nullptr || pending(environment);
     if (!failed) {
         for (jsize index = 0; index < static_cast<jsize>(record.chapters.size()); ++index) {
+            ScopedJniLocalFrame itemFrame(environment, 4);
+            if (!itemFrame.isActive()) return nullptr;
             const auto &chapter = record.chapters[static_cast<size_t>(index)];
             jstring title = newUtf8StringOrThrow(environment, chapter.title);
             if (title == nullptr || pending(environment)) {
@@ -158,8 +160,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMp4Chapters(
     try {
         if (pending(environment)) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        const NativeMp4ChapterListRecord record = session->mp4Chapters(system);
+        NativeMp4ChapterListRecord record;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            record = session->mp4Chapters(system);
+        }
         return newChapterList(environment, record);
     } catch (...) {
         throwCurrentException(environment, "mp4Chapters");

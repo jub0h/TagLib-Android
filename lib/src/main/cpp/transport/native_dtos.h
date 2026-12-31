@@ -30,6 +30,13 @@ struct NativeFormatInfoSnapshot {
     bool sessionWritable = false;
 };
 
+struct NativeAudioPropertiesSnapshot {
+    int64_t durationMillis = -1;
+    int bitrateKbps = -1;
+    int sampleRateHz = -1;
+    int channels = -1;
+};
+
 struct NativeTagFamilyRecord {
     std::string typeName;
     NativeSnapshot metadata;
@@ -542,6 +549,16 @@ struct NativeArtworkRecord {
     int height = 0;
     int colorDepth = 0;
     int numberOfColors = 0;
+};
+
+struct NativeBatchReadSnapshot {
+    NativeSnapshot properties;
+    bool hasAudioProperties = false;
+    NativeAudioPropertiesSnapshot audioProperties;
+    bool hasArtworkInfo = false;
+    std::vector<NativeArtworkRecord> artworkInfo;
+    bool hasFormatInfo = false;
+    NativeFormatInfoSnapshot formatInfo;
 };
 
 } // namespace taglib_android::internal

@@ -36,6 +36,7 @@ public sealed interface MatroskaEbmlPayload {
 }
 
 /** Detached structural description of one EBML element; no native object or payload is retained. */
+@ConsistentCopyVisibility
 public data class MatroskaEbmlElement internal constructor(
     val elementId: Int,
     val offset: Long,
@@ -72,6 +73,7 @@ public data class MatroskaEbmlElement internal constructor(
 }
 
 /** A bounded EBML tree snapshot. [isComplete] indicates whether the full Segment was scanned. */
+@ConsistentCopyVisibility
 public data class MatroskaEbmlSnapshot internal constructor(
     val elements: List<MatroskaEbmlElement>,
     val isComplete: Boolean

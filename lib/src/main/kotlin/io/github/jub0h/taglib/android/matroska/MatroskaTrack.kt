@@ -1,6 +1,7 @@
 package io.github.jub0h.taglib.android.matroska
 
 /** Detached properties decoded from one Matroska TrackEntry. */
+@ConsistentCopyVisibility
 public data class MatroskaTrack internal constructor(
     val trackNumber: Long?,
     val trackUid: Long?,

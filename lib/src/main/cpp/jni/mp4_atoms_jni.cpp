@@ -41,6 +41,8 @@ jobjectArray newMp4AtomArray(
     }
 
     for (jsize index = 0; index < static_cast<jsize>(records.size()); ++index) {
+        ScopedJniLocalFrame itemFrame(environment, 12);
+        if (!itemFrame.isActive()) return nullptr;
         const NativeMp4AtomRecord &record = records[static_cast<size_t>(index)];
         if (record.path.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
             environment->DeleteLocalRef(result);
@@ -118,8 +120,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMp4Atoms(
     try {
         if (pending(environment)) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        const std::vector<NativeMp4AtomRecord> records = session->mp4Atoms();
+        std::vector<NativeMp4AtomRecord> records;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            records = session->mp4Atoms();
+        }
         return newMp4AtomArray(environment, records);
     } catch (...) {
         throwCurrentException(environment, "mp4Atoms");
@@ -143,9 +148,12 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMp4AtomPayloa
                     "The MP4 atom snapshot generation is invalid.");
         }
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        const std::vector<uint8_t> payload = session->mp4AtomPayload(
-                static_cast<uint64_t>(snapshotGeneration), snapshotIndex);
+        std::vector<uint8_t> payload;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            payload = session->mp4AtomPayload(
+                    static_cast<uint64_t>(snapshotGeneration), snapshotIndex);
+        }
         if (payload.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
             throw NativeFailure(kResourceLimit, "mp4AtomPayload",
                     "The MP4 atom payload exceeds the JNI byte-array limit.");

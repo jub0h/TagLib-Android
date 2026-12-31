@@ -244,6 +244,8 @@ jobjectArray newAsfAttributeArray(
         return nullptr;
     }
     for (jsize index = 0; index < static_cast<jsize>(records.size()); ++index) {
+        ScopedJniLocalFrame itemFrame(environment, 16);
+        if (!itemFrame.isActive()) return nullptr;
         jobject record = newAsfAttribute(environment, records[static_cast<size_t>(index)]);
         if (record == nullptr || pending(environment)) {
             environment->DeleteLocalRef(result);
@@ -332,8 +334,12 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAsfAttributes
     try {
         if (pending(environment)) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        return newAsfAttributeArray(environment, session->asfAttributes());
+        std::vector<NativeAsfAttributeRecord> records;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            records = session->asfAttributes();
+        }
+        return newAsfAttributeArray(environment, records);
     } catch (...) {
         throwCurrentException(environment, "asfAttributes");
         return nullptr;
@@ -348,11 +354,15 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAsfAttributes
     try {
         if (pending(environment)) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
         const std::string name = readJavaString(environment, nameObject, "An ASF attribute name",
                 "asfAttributesByName", session->maxTextFieldBytes());
         if (pending(environment)) return nullptr;
-        return newAsfAttributeArray(environment, session->asfAttributes(name));
+        std::vector<NativeAsfAttributeRecord> records;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            records = session->asfAttributes(name);
+        }
+        return newAsfAttributeArray(environment, records);
     } catch (...) {
         throwCurrentException(environment, "asfAttributesByName");
         return nullptr;

@@ -22,6 +22,10 @@ jobjectArray newArtworkInfoArray(
         JNIEnv *environment,
         const std::vector<NativeArtworkRecord> &pictures
 ) {
+    if (pictures.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
+        throw NativeFailure(kResourceLimit, "artworkInfo",
+                "The artwork information list exceeds the JNI array limit.");
+    }
     jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeArtworkInfo"
     );
@@ -50,6 +54,12 @@ jobjectArray newArtworkInfoArray(
     }
 
     for (size_t index = 0U; index < pictures.size(); ++index) {
+        ScopedJniLocalFrame itemFrame(environment, 16);
+        if (!itemFrame.isActive()) {
+            environment->DeleteLocalRef(array);
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
         const NativeArtworkRecord &picture = pictures[index];
         jstring mimeType = picture.mimeType.empty()
                 ? nullptr : newUtf8StringOrThrow(environment, picture.mimeType);
@@ -111,6 +121,8 @@ jobject newArtworkObject(
         const NativeArtworkRecord &picture,
         jint index
 ) {
+    ScopedJniLocalFrame localFrame(environment, 16);
+    if (!localFrame.isActive()) return nullptr;
     if (picture.data.size() > static_cast<unsigned int>(
             std::numeric_limits<jsize>::max())) {
         throw NativeFailure(
@@ -194,7 +206,7 @@ jobject newArtworkObject(
     if (pictureType != nullptr) environment->DeleteLocalRef(pictureType);
     environment->DeleteLocalRef(data);
     environment->DeleteLocalRef(dtoClass);
-    return result;
+    return localFrame.pop(result);
 }
 
 jobject newId3v2Info(JNIEnv *environment, const NativeId3v2Info &info) {
@@ -278,60 +290,58 @@ jobject newId3v2Frame(JNIEnv *environment, const NativeId3v2FrameRecord &frame) 
     return result;
 }
 
-jobject newAudioProperties(
-        JNIEnv *environment,
+NativeAudioPropertiesSnapshot snapshotAudioProperties(
         TagLib::AudioProperties *properties,
         Format format
 ) {
-    jlong duration = -1;
-    jint bitrate = -1;
-    jint sampleRate = -1;
-    jint channels = -1;
-
+    NativeAudioPropertiesSnapshot snapshot;
     if (properties != nullptr) {
         const bool hasDuration = format != Format::MOD && format != Format::IT
                 && format != Format::S3M && format != Format::XM;
         const bool hasBitrateAndSampleRate = format != Format::IT
                 && format != Format::S3M && format != Format::XM;
-
         if (hasDuration) {
             const int value = properties->lengthInMilliseconds();
-            duration = value >= 0 ? static_cast<jlong>(value) : -1;
+            snapshot.durationMillis = value >= 0 ? value : -1;
         }
         if (hasBitrateAndSampleRate) {
-            const int bitrateValue = properties->bitrate();
-            const int sampleRateValue = properties->sampleRate();
-            bitrate = bitrateValue >= 0 ? bitrateValue : -1;
-            sampleRate = sampleRateValue >= 0 ? sampleRateValue : -1;
+            const int bitrate = properties->bitrate();
+            const int sampleRate = properties->sampleRate();
+            snapshot.bitrateKbps = bitrate >= 0 ? bitrate : -1;
+            snapshot.sampleRateHz = sampleRate >= 0 ? sampleRate : -1;
         }
-        const int channelsValue = properties->channels();
-        channels = channelsValue >= 0 ? channelsValue : -1;
+        const int channels = properties->channels();
+        snapshot.channels = channels >= 0 ? channels : -1;
     }
+    return snapshot;
+}
 
+jobject newAudioProperties(
+        JNIEnv *environment,
+        const NativeAudioPropertiesSnapshot &snapshot
+) {
+    ScopedJniLocalFrame localFrame(environment, 8);
+    if (!localFrame.isActive()) return nullptr;
     jclass dtoClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeAudioProperties"
     );
-    if (dtoClass == nullptr || environment->ExceptionCheck()) {
-        return nullptr;
-    }
+    if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
 
     jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>", "(JIII)V");
-    if (constructor == nullptr || environment->ExceptionCheck()) {
-        environment->DeleteLocalRef(dtoClass);
-        return nullptr;
-    }
+    if (constructor == nullptr || environment->ExceptionCheck()) return nullptr;
 
     jobject result = environment->NewObject(
             dtoClass,
             constructor,
-            duration,
-            bitrate,
-            sampleRate,
-            channels
+            static_cast<jlong>(snapshot.durationMillis),
+            static_cast<jint>(snapshot.bitrateKbps),
+            static_cast<jint>(snapshot.sampleRateHz),
+            static_cast<jint>(snapshot.channels)
     );
-    environment->DeleteLocalRef(dtoClass);
-    return result;
+    if (result == nullptr || environment->ExceptionCheck()) return nullptr;
+    return localFrame.pop(result);
 }
+
 
 jobject newFormatInfo(
         JNIEnv *environment,
@@ -499,6 +509,12 @@ jobjectArray newTagFamilySnapshotArray(
         return nullptr;
     }
     for (size_t index = 0; index < records.size(); ++index) {
+        ScopedJniLocalFrame itemFrame(environment, 16);
+        if (!itemFrame.isActive()) {
+            environment->DeleteLocalRef(result);
+            environment->DeleteLocalRef(dtoClass);
+            return nullptr;
+        }
         jobject item = newTagFamilySnapshot(environment, records[index]);
         if (item == nullptr || environment->ExceptionCheck()) {
             if (item != nullptr) environment->DeleteLocalRef(item);
@@ -564,6 +580,44 @@ jobject newTagSnapshot(JNIEnv *environment, NativeSnapshot snapshot) {
     environment->DeleteLocalRef(values);
     environment->DeleteLocalRef(unsupported);
     return result;
+}
+
+
+
+jobject newBatchReadResult(
+        JNIEnv *environment,
+        NativeBatchReadSnapshot snapshot
+) {
+    ScopedJniLocalFrame localFrame(environment, 32);
+    if (!localFrame.isActive()) return nullptr;
+
+    jobject properties = newTagSnapshot(environment, std::move(snapshot.properties));
+    jobject audioProperties = snapshot.hasAudioProperties
+            ? newAudioProperties(environment, snapshot.audioProperties) : nullptr;
+    jobjectArray artworkInfo = snapshot.hasArtworkInfo
+            ? newArtworkInfoArray(environment, snapshot.artworkInfo) : nullptr;
+    jobject formatInfo = snapshot.hasFormatInfo
+            ? newFormatInfo(environment, snapshot.formatInfo) : nullptr;
+    if (properties == nullptr || environment->ExceptionCheck()
+            || (snapshot.hasAudioProperties && audioProperties == nullptr)
+            || (snapshot.hasArtworkInfo && artworkInfo == nullptr)
+            || (snapshot.hasFormatInfo && formatInfo == nullptr)) {
+        return nullptr;
+    }
+
+    jclass dtoClass = findClassCached(environment,
+            "io/github/jub0h/taglib/android/internal/NativeBatchReadResult");
+    if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
+    jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>",
+            "(Lio/github/jub0h/taglib/android/internal/NativeTagSnapshot;"
+            "Lio/github/jub0h/taglib/android/internal/NativeAudioProperties;"
+            "[Lio/github/jub0h/taglib/android/internal/NativeArtworkInfo;"
+            "Lio/github/jub0h/taglib/android/internal/NativeFormatInfo;)V");
+    if (constructor == nullptr || environment->ExceptionCheck()) return nullptr;
+    jobject result = environment->NewObject(
+            dtoClass, constructor, properties, audioProperties, artworkInfo, formatInfo);
+    if (result == nullptr || environment->ExceptionCheck()) return nullptr;
+    return localFrame.pop(result);
 }
 
 jobject newNativeWriteResult(JNIEnv *environment, const TagLib::PropertyMap &properties) {

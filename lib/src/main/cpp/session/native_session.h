@@ -475,6 +475,15 @@ public:
 
     NativeSnapshot tagSnapshot();
 
+    NativeSnapshot tagSnapshot(const std::vector<std::string> &propertyKeys);
+
+    NativeBatchReadSnapshot batchReadSnapshot(
+            const std::vector<std::string> &propertyKeys,
+            bool includeAudioProperties,
+            bool includeArtworkInfo,
+            bool includeFormatInfo
+    );
+
     std::vector<NativeArtworkRecord> artworkSnapshot(
             const char *operation,
             int dataIndex = -1

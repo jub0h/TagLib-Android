@@ -96,6 +96,8 @@ jobject newMp4Item(JNIEnv *environment, const NativeMp4ItemRecord &record) {
                 static_cast<jsize>(record.binaryValues.size()), byteArrayClass, nullptr);
         if (binaryValues != nullptr && !checkPending(environment)) {
             for (jsize index = 0; index < static_cast<jsize>(record.binaryValues.size()); ++index) {
+                ScopedJniLocalFrame itemFrame(environment, 4);
+                if (!itemFrame.isActive()) break;
                 jbyteArray bytes = newByteArray(environment,
                         record.binaryValues[static_cast<size_t>(index)]);
                 if (bytes == nullptr || checkPending(environment)) break;
@@ -113,6 +115,8 @@ jobject newMp4Item(JNIEnv *environment, const NativeMp4ItemRecord &record) {
                 static_cast<jsize>(record.coverArts.size()), coverClass, nullptr);
         if (coverArts != nullptr && !checkPending(environment)) {
             for (jsize index = 0; index < static_cast<jsize>(record.coverArts.size()); ++index) {
+                ScopedJniLocalFrame itemFrame(environment, 12);
+                if (!itemFrame.isActive()) break;
                 jobject cover = newCoverArt(environment,
                         record.coverArts[static_cast<size_t>(index)]);
                 if (cover == nullptr || checkPending(environment)) break;
@@ -358,8 +362,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMp4Items(
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        const std::vector<NativeMp4ItemRecord> items = session->mp4Items();
+        std::vector<NativeMp4ItemRecord> items;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            items = session->mp4Items();
+        }
         jclass dtoClass = findClassCached(environment, kMp4ItemClass);
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
         jobjectArray result = environment->NewObjectArray(
@@ -369,6 +376,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMp4Items(
             return nullptr;
         }
         for (jsize index = 0; index < static_cast<jsize>(items.size()); ++index) {
+            ScopedJniLocalFrame itemFrame(environment, 16);
+            if (!itemFrame.isActive()) return nullptr;
             jobject item = newMp4Item(environment, items[static_cast<size_t>(index)]);
             if (item == nullptr || environment->ExceptionCheck()) {
                 environment->DeleteLocalRef(result);

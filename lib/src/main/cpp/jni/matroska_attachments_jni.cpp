@@ -115,8 +115,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaAttac
     try {
         if (pending(environment)) return nullptr;
         auto session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        const auto items = session->matroskaAttachments();
+        std::vector<NativeMatroskaAttachmentRecord> items;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            items = session->matroskaAttachments();
+        }
         if (items.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
             throw NativeFailure(kResourceLimit, "matroskaAttachments",
                     "Matroska attachment count exceeds the JNI array limit.");
@@ -130,6 +133,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaAttac
             return nullptr;
         }
         for (jsize index = 0; index < static_cast<jsize>(items.size()); ++index) {
+            ScopedJniLocalFrame itemFrame(environment, 16);
+            if (!itemFrame.isActive()) return nullptr;
             jobject item = newAttachment(environment, items[static_cast<size_t>(index)]);
             if (item == nullptr || pending(environment)) {
                 if (item != nullptr) environment->DeleteLocalRef(item);
@@ -165,9 +170,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeReadMatroskaAtta
                     "Matroska attachment index must not be negative.");
         }
         auto session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        const TagLib::ByteVector data = session->readMatroskaAttachment(
-                static_cast<unsigned int>(index));
+        TagLib::ByteVector data;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            data = session->readMatroskaAttachment(static_cast<unsigned int>(index));
+        }
         return newAttachmentBytes(environment, data);
     } catch (...) {
         throwCurrentException(environment, "readMatroskaAttachment");

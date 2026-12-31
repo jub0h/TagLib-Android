@@ -42,10 +42,17 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetOggContainerI
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
         std::vector<NativeOggPageRecord> pages;
         std::vector<NativeOggStreamRecord> streams;
-        if (!session->oggContainerInfo(&pages, &streams)) return nullptr;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            if (!session->oggContainerInfo(&pages, &streams)) return nullptr;
+        }
+        if (pages.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())
+                || streams.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
+            throw NativeFailure(kResourceLimit, "oggContainerInfo",
+                    "The Ogg page or stream count exceeds the JNI array limit.");
+        }
 
         jclass pageClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeOggPageInfo");
@@ -73,6 +80,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetOggContainerI
             return nullptr;
         }
         for (size_t index = 0; index < pages.size(); ++index) {
+            ScopedJniLocalFrame itemFrame(environment, 16);
+            if (!itemFrame.isActive()) return nullptr;
             const auto &page = pages[index];
             jintArray fragments = environment->NewIntArray(
                     static_cast<jsize>(page.packetFragmentSizes.size()));
@@ -102,6 +111,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetOggContainerI
             if (environment->ExceptionCheck()) return nullptr;
         }
         for (size_t index = 0; index < streams.size(); ++index) {
+            ScopedJniLocalFrame itemFrame(environment, 8);
+            if (!itemFrame.isActive()) return nullptr;
             const auto &stream = streams[index];
             jobject item = environment->NewObject(streamClass, streamCtor,
                     static_cast<jlong>(stream.serialNumber),

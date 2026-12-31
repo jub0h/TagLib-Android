@@ -52,6 +52,8 @@ jobjectArray newWavInfoFieldArray(
         return nullptr;
     }
     for (jsize index = 0; index < static_cast<jsize>(records.size()); ++index) {
+        ScopedJniLocalFrame itemFrame(environment, 12);
+        if (!itemFrame.isActive()) return nullptr;
         jobject record = newWavInfoField(environment, records[static_cast<size_t>(index)]);
         if (record == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(result);
@@ -80,8 +82,12 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetWavInfoFields
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        return newWavInfoFieldArray(environment, session->wavInfoFields());
+        std::vector<NativeWavInfoFieldRecord> records;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            records = session->wavInfoFields();
+        }
+        return newWavInfoFieldArray(environment, records);
     } catch (...) {
         throwCurrentException(environment, "wavInfoFields");
         return nullptr;

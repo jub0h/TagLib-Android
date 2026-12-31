@@ -31,9 +31,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetId3v2TagInfo(
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
         NativeId3v2Info info;
-        if (!session->id3v2TagInfo(&info)) return nullptr;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            if (!session->id3v2TagInfo(&info)) return nullptr;
+        }
         return newId3v2Info(environment, info);
     } catch (...) {
         throwCurrentException(environment, "id3v2TagInfo");
@@ -49,8 +51,15 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetId3v2Frames(
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        const std::vector<NativeId3v2FrameRecord> frames = session->id3v2Frames();
+        std::vector<NativeId3v2FrameRecord> frames;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            frames = session->id3v2Frames();
+        }
+        if (frames.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
+            throw NativeFailure(kResourceLimit, "id3v2Frames",
+                    "The ID3v2 frame list exceeds the JNI array limit.");
+        }
         jclass dtoClass = findClassCached(environment,
                 "io/github/jub0h/taglib/android/internal/NativeId3v2Frame");
         if (dtoClass == nullptr || environment->ExceptionCheck()) return nullptr;
@@ -61,6 +70,12 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetId3v2Frames(
             return nullptr;
         }
         for (jsize index = 0; index < static_cast<jsize>(frames.size()); ++index) {
+            ScopedJniLocalFrame itemFrame(environment, 16);
+            if (!itemFrame.isActive()) {
+                environment->DeleteLocalRef(result);
+                environment->DeleteLocalRef(dtoClass);
+                return nullptr;
+            }
             jobject item = newId3v2Frame(environment, frames[static_cast<size_t>(index)]);
             if (item == nullptr || environment->ExceptionCheck()) {
                 environment->DeleteLocalRef(result);

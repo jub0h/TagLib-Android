@@ -17,6 +17,7 @@ import io.github.jub0h.taglib.android.asf.AsfAttribute
 import io.github.jub0h.taglib.android.asf.AsfAttributeValue
 import io.github.jub0h.taglib.android.asf.AsfAudioCodec
 import io.github.jub0h.taglib.android.asf.AsfAudioProperties
+import io.github.jub0h.taglib.android.core.BatchReadResult
 import io.github.jub0h.taglib.android.core.AudioCapability
 import io.github.jub0h.taglib.android.core.AudioFileStructure
 import io.github.jub0h.taglib.android.core.AudioFormat
@@ -1191,6 +1192,84 @@ internal object NativeSessionAdapter {
                     .mapTo(LinkedHashSet()) { AudioFormatLimitation.valueOf(it) }
             )
         }
+    }
+
+    /** Reads selected common properties and optional closed-catalog snapshots in one JNI call. */
+    public fun readBatch(
+        handle: Long,
+        propertyKeys: List<String>,
+        includeAudioProperties: Boolean,
+        includeArtworkInfo: Boolean,
+        includeFormatInfo: Boolean
+    ): BatchReadResult = translate {
+        val native = NativeBridge.nativeReadBatch(
+            handle,
+            propertyKeys.toTypedArray(),
+            includeAudioProperties,
+            includeArtworkInfo,
+            includeFormatInfo
+        )
+
+        val properties = LinkedHashMap<String, List<String>>(native.properties.propertyKeys.size)
+        native.properties.propertyKeys.indices.forEach { index ->
+            properties[native.properties.propertyKeys[index]] =
+                native.properties.propertyValues[index].asList()
+        }
+
+        val audioProperties = native.audioProperties?.let { item ->
+            AudioProperties(
+                durationMillis = item.durationMillis.takeIf { it >= 0L },
+                bitrateKbps = item.bitrateKbps.takeIf { it >= 0 },
+                sampleRateHz = item.sampleRateHz.takeIf { it >= 0 },
+                channels = item.channels.takeIf { it >= 0 }
+            )
+        }
+
+        val artworkInfo = native.artworkInfo?.map { item ->
+            ArtworkInfo(
+                index = item.index,
+                sizeBytes = item.sizeBytes,
+                mimeType = item.mimeType,
+                description = item.description,
+                type = PictureType.fromNative(item.pictureType),
+                nativeType = item.pictureType,
+                width = item.width.takeIf { it > 0 },
+                height = item.height.takeIf { it > 0 },
+                colorDepth = item.colorDepth.takeIf { it > 0 },
+                numberOfColors = item.numberOfColors.takeIf { it > 0 }
+            )
+        }
+
+        val formatInfo = native.formatInfo?.let { item ->
+            AudioFormatInfo.fromNative(
+                format = AudioFormat.valueOf(item.formatName),
+                mimeType = item.mimeType,
+                formatCapabilities = item.formatCapabilityNames
+                    .mapTo(LinkedHashSet()) { AudioCapability.valueOf(it) },
+                sessionCapabilities = item.sessionCapabilityNames
+                    .mapTo(LinkedHashSet()) { AudioCapability.valueOf(it) },
+                writerCapabilities = item.writerCapabilityNames
+                    .mapTo(LinkedHashSet()) { AudioCapability.valueOf(it) },
+                hasWritableSession = item.sessionWritable,
+                presentTagTypes = item.presentTagTypeNames
+                    .mapTo(LinkedHashSet()) { AudioTagType.valueOf(it) },
+                availableTagTypes = item.availableTagTypeNames
+                    .mapTo(LinkedHashSet()) { AudioTagType.valueOf(it) },
+                strippableTagTypes = item.strippableTagTypeNames
+                    .mapTo(LinkedHashSet()) { AudioTagType.valueOf(it) },
+                presentStructures = item.presentStructureNames
+                    .mapTo(LinkedHashSet()) { AudioFileStructure.valueOf(it) },
+                limitations = item.limitationNames
+                    .mapTo(LinkedHashSet()) { AudioFormatLimitation.valueOf(it) }
+            )
+        }
+
+        BatchReadResult(
+            properties = properties,
+            audioProperties = audioProperties,
+            artworkInfo = artworkInfo,
+            formatInfo = formatInfo
+        )
     }
 
     public fun tagSnapshot(handle: Long): TagMetadataSnapshot {

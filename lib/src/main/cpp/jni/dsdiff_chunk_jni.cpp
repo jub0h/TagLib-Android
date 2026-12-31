@@ -35,6 +35,8 @@ jobjectArray newDsdiffChunkInfoArray(
         return nullptr;
     }
     for (jsize index = 0; index < static_cast<jsize>(records.size()); ++index) {
+        ScopedJniLocalFrame itemFrame(environment, 12);
+        if (!itemFrame.isActive()) return nullptr;
         const NativeDsdiffChunkInfo &record = records[static_cast<size_t>(index)];
         jstring id = newUtf8StringOrThrow(environment, record.id);
         jobject item = nullptr;
@@ -100,9 +102,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetDsdiffChunkSn
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
         std::vector<NativeDsdiffChunkInfo> records;
-        if (!session->dsdiffChunkSnapshot(&records)) return nullptr;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            if (!session->dsdiffChunkSnapshot(&records)) return nullptr;
+        }
         return newDsdiffChunkSnapshot(environment, records);
     } catch (...) {
         throwCurrentException(environment, "dsdiffChunkSnapshot");

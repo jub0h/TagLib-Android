@@ -77,6 +77,8 @@ jobject newChapter(JNIEnv *environment, const NativeMatroskaChapterRecord &recor
     bool failed = displays == nullptr || pending(environment);
     if (!failed) {
         for (jsize index = 0; index < static_cast<jsize>(record.displays.size()); ++index) {
+            ScopedJniLocalFrame itemFrame(environment, 16);
+            if (!itemFrame.isActive()) return nullptr;
             jobject display = newDisplay(environment, record.displays[static_cast<size_t>(index)]);
             if (display == nullptr || pending(environment)) {
                 if (display != nullptr) environment->DeleteLocalRef(display);
@@ -128,6 +130,8 @@ jobject newEdition(JNIEnv *environment, const NativeMatroskaChapterEditionRecord
     bool failed = chapters == nullptr || pending(environment);
     if (!failed) {
         for (jsize index = 0; index < static_cast<jsize>(record.chapters.size()); ++index) {
+            ScopedJniLocalFrame itemFrame(environment, 16);
+            if (!itemFrame.isActive()) return nullptr;
             jobject chapter = newChapter(environment, record.chapters[static_cast<size_t>(index)]);
             if (chapter == nullptr || pending(environment)) {
                 if (chapter != nullptr) environment->DeleteLocalRef(chapter);
@@ -441,8 +445,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaChapt
     try {
         if (pending(environment)) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
-        std::lock_guard<std::mutex> guard(session->mutex());
-        const auto editions = session->matroskaChapterEditions();
+        std::vector<NativeMatroskaChapterEditionRecord> editions;
+        {
+            std::lock_guard<std::mutex> guard(session->mutex());
+            editions = session->matroskaChapterEditions();
+        }
         jclass dtoClass = findClassCached(environment, kEditionClass);
         if (dtoClass == nullptr || pending(environment)) return nullptr;
         if (editions.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
@@ -457,6 +464,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaChapt
             return nullptr;
         }
         for (jsize index = 0; index < static_cast<jsize>(editions.size()); ++index) {
+            ScopedJniLocalFrame itemFrame(environment, 16);
+            if (!itemFrame.isActive()) return nullptr;
             jobject edition = newEdition(environment, editions[static_cast<size_t>(index)]);
             if (edition == nullptr || pending(environment)) {
                 if (edition != nullptr) environment->DeleteLocalRef(edition);

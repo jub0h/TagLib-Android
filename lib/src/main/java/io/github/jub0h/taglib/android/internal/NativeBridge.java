@@ -445,6 +445,14 @@ final class NativeBridge {
             long handle
     ) throws NativeTagLibException;
 
+    static native NativeBatchReadResult nativeReadBatch(
+            long handle,
+            String[] propertyKeys,
+            boolean includeAudioProperties,
+            boolean includeArtworkInfo,
+            boolean includeFormatInfo
+    ) throws NativeTagLibException;
+
     static native NativeIoMetrics nativeGetIoMetrics(
             long handle
     ) throws NativeTagLibException;

@@ -172,6 +172,10 @@ std::vector<std::string> NativeSession::formatCapabilities() const {
         }
     }
 
+    // The common audio-properties getter is implemented for every parser
+    // family, independently of each format's specialized property snapshot.
+    result.emplace_back("AUDIO_PROPERTIES_READ");
+
     // Preserve the original format-level API contract while keeping the
     // concrete serialization routes in one independently inspectable set.
     const std::vector<std::string> writers = writerCapabilities();
@@ -335,6 +339,10 @@ std::vector<std::string> NativeSession::sessionCapabilities() const {
             result.emplace_back("ADVANCED_PROPERTIES_READ");
         }
     }
+
+    // The common audio-properties getter is implemented for every open
+    // session, including parsers with additional format-specific properties.
+    result.emplace_back("AUDIO_PROPERTIES_READ");
 
     if (hasWritableTagSession()) {
         const std::vector<std::string> writers = writerCapabilities();

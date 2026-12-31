@@ -25,6 +25,11 @@
     *;
 }
 
+# Preserve the grouped PropertyMap-centered batch-read JNI transport DTO.
+-keep class io.github.jub0h.taglib.android.internal.NativeBatchReadResult {
+    *;
+}
+
 -keep class io.github.jub0h.taglib.android.internal.NativeWriteResult {
     *;
 }
