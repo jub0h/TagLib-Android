@@ -183,7 +183,7 @@ public class TagSession internal constructor(
         get() = synchronized(lock) { closed }
 
     /** Current lifecycle state of this session and its private Working Copy. */
-    public val state: TagSessionState
+    override public val state: TagSessionState
         get() = synchronized(lock) {
             if (closed) {
                 return@synchronized TagSessionState.CLOSED
@@ -205,7 +205,7 @@ public class TagSession internal constructor(
      * The native save and validation pass remains authoritative.
      */
     @Throws(TagLibException::class)
-    public fun prepareSave(): SavePlan = synchronized(lock) {
+    override public fun prepareSave(): SavePlan = synchronized(lock) {
         val currentState = if (closed) TagSessionState.CLOSED else state
         val blockers = ArrayList<String>()
         if (currentState == TagSessionState.CLOSED) {
@@ -237,7 +237,7 @@ public class TagSession internal constructor(
      * Returns a detached snapshot of common technical audio properties.
      */
     @get:Throws(TagLibException::class)
-    public val audioProperties: AudioProperties
+    override public val audioProperties: AudioProperties
         get() = withNativeSession(NativeSessionAdapter::audioProperties)
 
     /**
@@ -389,7 +389,7 @@ public class TagSession internal constructor(
      * Sessions opened without Context remain read-only and parse the original.
      */
     @get:Throws(TagLibException::class)
-    public val formatInfo: AudioFormatInfo
+    override public val formatInfo: AudioFormatInfo
         get() = withNativeSession(NativeSessionAdapter::formatInfo)
 
     /**
@@ -398,7 +398,7 @@ public class TagSession internal constructor(
      * by empty snapshots with [AudioTagSnapshot.presentInSource] set to false.
      */
     @Throws(TagLibException::class)
-    public fun tagSnapshots(): List<AudioTagSnapshot> = withNativeSession { handle ->
+    override public fun tagSnapshots(): List<AudioTagSnapshot> = withNativeSession { handle ->
         NativeSessionAdapter.tagSnapshots(handle)
     }
 
@@ -413,7 +413,7 @@ public class TagSession internal constructor(
      * remain the source of raw payload data.
      */
     @Throws(TagLibException::class)
-    public fun metadataPreservationReport(): MetadataPreservationReport = withNativeSession { handle ->
+    override public fun metadataPreservationReport(): MetadataPreservationReport = withNativeSession { handle ->
         val format = NativeSessionAdapter.formatInfo(handle).format
         val entries = ArrayList<MetadataPreservationEntry>()
         val limitations = ArrayList<MetadataPreservationLimitation>()
@@ -2051,7 +2051,7 @@ public class TagSession internal constructor(
      * destination is never modified by this operation.
      */
     @Throws(TagLibException::class)
-    public fun save(): Unit {
+    override public fun save(): Unit {
         withNativeSession { handle ->
             NativeSessionAdapter.save(handle)
             publishFailureRetryable = false
@@ -2097,7 +2097,7 @@ public class TagSession internal constructor(
      * Local destinations retain their existing atomic publication behavior.
      */
     @Throws(TagLibException::class)
-    public fun publish(): TagPublicationResult = publish(PublishMode.VERIFIED)
+    override public fun publish(): TagPublicationResult = publish(PublishMode.VERIFIED)
 
     /**
      * Publishes the saved Working Copy. [mode] controls post-publication
@@ -2105,7 +2105,7 @@ public class TagSession internal constructor(
      * retains its existing atomic replacement and durability checks.
      */
     @Throws(TagLibException::class)
-    public fun publish(mode: PublishMode): TagPublicationResult {
+    override public fun publish(mode: PublishMode): TagPublicationResult {
         return withNativeSession { handle ->
             try {
                 check(workingCopy != null) {
@@ -2288,7 +2288,7 @@ public class TagSession internal constructor(
      * decoded by TagLib-Android.
      */
     @Throws(TagLibException::class)
-    public fun artwork(): List<ArtworkInfo> {
+    override public fun artwork(): List<ArtworkInfo> {
         return withNativeSession(NativeSessionAdapter::artworkInfo)
     }
 
