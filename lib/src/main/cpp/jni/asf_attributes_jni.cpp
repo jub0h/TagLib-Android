@@ -53,17 +53,14 @@ uint64_t attributeValueBytes(const NativeAsfAttributeRecord &record) {
     }
 }
 
-jbyteArray newByteArray(JNIEnv *environment, const std::vector<uint8_t> &bytes) {
-    if (bytes.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
-        throw std::length_error("ASF attribute data exceeds the JNI array limit.");
-    }
-    jbyteArray result = environment->NewByteArray(static_cast<jsize>(bytes.size()));
-    if (result == nullptr || pending(environment)) return nullptr;
-    if (!bytes.empty()) {
-        environment->SetByteArrayRegion(result, 0, static_cast<jsize>(bytes.size()),
-                reinterpret_cast<const jbyte *>(bytes.data()));
-    }
-    return pending(environment) ? nullptr : result;
+jbyteArray newByteArray(
+        JNIEnv *environment,
+        const std::vector<uint8_t> &bytes,
+        uint64_t maxSingleBytes,
+        const char *limitName
+) {
+    return newJniByteArrayWithLimit(
+            environment, bytes.data(), bytes.size(), maxSingleBytes, limitName);
 }
 
 std::vector<uint8_t> readByteArray(
@@ -90,7 +87,12 @@ std::vector<uint8_t> readByteArray(
     return result;
 }
 
-jobject newAsfAttribute(JNIEnv *environment, const NativeAsfAttributeRecord &record) {
+jobject newAsfAttribute(
+        JNIEnv *environment,
+        const NativeAsfAttributeRecord &record,
+        uint64_t maxMetadataBytes,
+        uint64_t maxArtworkBytes
+) {
     jclass dtoClass = findClassCached(environment, kAsfAttributeClass);
     if (dtoClass == nullptr || pending(environment)) return nullptr;
     const jmethodID constructor = getMethodIdCached(environment,
@@ -103,7 +105,10 @@ jobject newAsfAttribute(JNIEnv *environment, const NativeAsfAttributeRecord &rec
 
     jstring name = newUtf8StringOrThrow(environment, record.name);
     jstring textValue = newUtf8StringOrThrow(environment, record.textValue);
-    jbyteArray data = newByteArray(environment, record.data);
+    const bool artworkPayload = record.valueKind == 7;
+    jbyteArray data = newByteArray(environment, record.data,
+            artworkPayload ? maxArtworkBytes : maxMetadataBytes,
+            artworkPayload ? "maxArtworkBytes" : "maxMetadataBytes");
     jstring pictureType = newUtf8StringOrThrow(environment, record.pictureType);
     jstring mimeType = newUtf8StringOrThrow(environment, record.mimeType);
     jstring description = newUtf8StringOrThrow(environment, record.description);
@@ -230,7 +235,9 @@ NativeAsfAttributeRecord readAsfAttribute(
 
 jobjectArray newAsfAttributeArray(
         JNIEnv *environment,
-        const std::vector<NativeAsfAttributeRecord> &records
+        const std::vector<NativeAsfAttributeRecord> &records,
+        uint64_t maxMetadataBytes,
+        uint64_t maxArtworkBytes
 ) {
     if (records.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
         throw std::length_error("ASF attribute count exceeds the JNI array limit.");
@@ -246,7 +253,8 @@ jobjectArray newAsfAttributeArray(
     for (jsize index = 0; index < static_cast<jsize>(records.size()); ++index) {
         ScopedJniLocalFrame itemFrame(environment, 16);
         if (!itemFrame.isActive()) return nullptr;
-        jobject record = newAsfAttribute(environment, records[static_cast<size_t>(index)]);
+        jobject record = newAsfAttribute(environment, records[static_cast<size_t>(index)],
+                maxMetadataBytes, maxArtworkBytes);
         if (record == nullptr || pending(environment)) {
             environment->DeleteLocalRef(result);
             environment->DeleteLocalRef(dtoClass);
@@ -334,12 +342,19 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAsfAttributes
     try {
         if (pending(environment)) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        const uint64_t maxSingleJniBytes = combinedJniByteArrayBudget(
+                session->maxMetadataBytes(), session->maxArtworkBytes());
+        const uint64_t maxTotalJniBytes = combinedJniByteArrayBudget(
+                session->maxMetadataBytes(), session->maxTotalArtworkBytes());
+        ScopedJniByteArrayBudget byteBudget("asfAttributes",
+                maxSingleJniBytes, maxTotalJniBytes);
         std::vector<NativeAsfAttributeRecord> records;
         {
             std::lock_guard<std::mutex> guard(session->mutex());
             records = session->asfAttributes();
         }
-        return newAsfAttributeArray(environment, records);
+        return newAsfAttributeArray(environment, records,
+                session->maxMetadataBytes(), session->maxArtworkBytes());
     } catch (...) {
         throwCurrentException(environment, "asfAttributes");
         return nullptr;
@@ -354,6 +369,12 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAsfAttributes
     try {
         if (pending(environment)) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        const uint64_t maxSingleJniBytes = combinedJniByteArrayBudget(
+                session->maxMetadataBytes(), session->maxArtworkBytes());
+        const uint64_t maxTotalJniBytes = combinedJniByteArrayBudget(
+                session->maxMetadataBytes(), session->maxTotalArtworkBytes());
+        ScopedJniByteArrayBudget byteBudget("asfAttributesByName",
+                maxSingleJniBytes, maxTotalJniBytes);
         const std::string name = readJavaString(environment, nameObject, "An ASF attribute name",
                 "asfAttributesByName", session->maxTextFieldBytes());
         if (pending(environment)) return nullptr;
@@ -362,7 +383,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAsfAttributes
             std::lock_guard<std::mutex> guard(session->mutex());
             records = session->asfAttributes(name);
         }
-        return newAsfAttributeArray(environment, records);
+        return newAsfAttributeArray(environment, records,
+                session->maxMetadataBytes(), session->maxArtworkBytes());
     } catch (...) {
         throwCurrentException(environment, "asfAttributesByName");
         return nullptr;

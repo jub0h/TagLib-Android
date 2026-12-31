@@ -29,16 +29,7 @@ uint64_t fromJLongBits(jlong value) {
 }
 
 jbyteArray newByteArray(JNIEnv *environment, const std::vector<uint8_t> &bytes) {
-    if (bytes.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
-        throw std::length_error("Matroska SimpleTag binary value exceeds the JNI array limit.");
-    }
-    jbyteArray result = environment->NewByteArray(static_cast<jsize>(bytes.size()));
-    if (result == nullptr || pending(environment)) return nullptr;
-    if (!bytes.empty()) {
-        environment->SetByteArrayRegion(result, 0, static_cast<jsize>(bytes.size()),
-                reinterpret_cast<const jbyte *>(bytes.data()));
-    }
-    return pending(environment) ? nullptr : result;
+    return newJniByteArray(environment, bytes.data(), bytes.size());
 }
 
 std::vector<uint8_t> readByteArray(
@@ -202,6 +193,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMatroskaSimpl
     try {
         if (pending(environment)) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("matroskaSimpleTags", session->maxMetadataBytes(),
+                session->maxMetadataBytes());
         std::vector<NativeMatroskaSimpleTagRecord> tags;
         {
             std::lock_guard<std::mutex> guard(session->mutex());

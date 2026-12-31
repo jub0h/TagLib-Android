@@ -15,6 +15,7 @@
 #include <unistd.h>
 
 #include "content_publication_descriptor.h"
+#include "binary_payload_budget.h"
 #include "source_file_version.h"
 #include "utf16_conversion.h"
 #include "tpropertymap.h"
@@ -213,6 +214,156 @@ bool runContentDestinationIdentityRegression() {
                 currentStatus, zeroInodeExpected)
             != taglib_android::internal::ContentDestinationIdentity::Unstable) {
         std::cerr << "A zero provider inode was incorrectly treated as stable identity\n";
+        return false;
+    }
+    return true;
+}
+
+bool runContentDestinationPreflightRegression() {
+    struct stat stableBefore {};
+    stableBefore.st_dev = static_cast<dev_t>(11);
+    stableBefore.st_ino = static_cast<ino_t>(23);
+    stableBefore.st_size = 64;
+    struct stat stableAfter = stableBefore;
+    stableAfter.st_ctim.tv_nsec = 1;
+    if (!taglib_android::internal::contentDescriptorUnchangedForPreflight(
+                stableBefore, stableBefore)
+            || taglib_android::internal::contentDescriptorUnchangedForPreflight(
+                stableBefore, stableAfter)) {
+        std::cerr << "Stable provider preflight did not compare version timestamps\n";
+        return false;
+    }
+
+    struct stat unstableAfter = stableBefore;
+    unstableAfter.st_ino++;
+    unstableAfter.st_ctim.tv_nsec = 1;
+    if (!taglib_android::internal::contentDescriptorUnchangedForPreflight(
+                stableBefore, unstableAfter)) {
+        std::cerr << "Unstable provider preflight did not retain the size-only fallback\n";
+        return false;
+    }
+    unstableAfter.st_size++;
+    if (taglib_android::internal::contentDescriptorUnchangedForPreflight(
+                stableBefore, unstableAfter)) {
+        std::cerr << "Provider preflight ignored a destination size change\n";
+        return false;
+    }
+
+    char path[] = "/tmp/taglib-android-content-preflight-XXXXXX";
+    const int descriptor = ::mkstemp(path);
+    if (descriptor < 0) {
+        std::cerr << "Unable to create the content-preflight regression file\n";
+        return false;
+    }
+
+    const char original[] = "provider-content";
+    struct stat beforePreflight {};
+    if (!writeAll(descriptor, original, sizeof(original) - 1U)
+            || ::fstat(descriptor, &beforePreflight) != 0
+            || ::lseek(descriptor, 5, SEEK_SET) != 5) {
+        std::cerr << "Unable to initialize the content-preflight regression file\n";
+        (void) ::close(descriptor);
+        (void) ::unlink(path);
+        return false;
+    }
+
+    const auto valid = taglib_android::internal::preflightContentDestination(descriptor);
+    off_t currentOffset = ::lseek(descriptor, 0, SEEK_CUR);
+    struct stat afterPreflight {};
+    const bool metadataUnchanged = ::fstat(descriptor, &afterPreflight) == 0
+            && taglib_android::internal::contentDescriptorUnchangedForPreflight(
+                    beforePreflight, afterPreflight);
+    char actual[sizeof(original)]{};
+    const bool unchanged = ::pread(descriptor, actual, sizeof(original) - 1U, 0)
+                    == static_cast<ssize_t>(sizeof(original) - 1U)
+            && std::memcmp(actual, original, sizeof(original) - 1U) == 0;
+    if (valid.error != taglib_android::internal::ContentDestinationPreflightError::None
+            || valid.status.st_size != static_cast<off_t>(sizeof(original) - 1U)
+            || currentOffset != 0 || !unchanged || !metadataUnchanged) {
+        std::cerr << "A valid content destination did not pass non-mutating preflight\n";
+        (void) ::close(descriptor);
+        (void) ::unlink(path);
+        return false;
+    }
+
+    const int originalFlags = ::fcntl(descriptor, F_GETFL);
+    if (originalFlags < 0 || ::fcntl(descriptor, F_SETFL, originalFlags | O_APPEND) != 0) {
+        std::cerr << "Unable to enable O_APPEND for content-preflight regression\n";
+        (void) ::close(descriptor);
+        (void) ::unlink(path);
+        return false;
+    }
+    const auto append = taglib_android::internal::preflightContentDestination(descriptor);
+    (void) ::fcntl(descriptor, F_SETFL, originalFlags);
+    const int readOnlyDescriptor = ::open(path, O_RDONLY | O_CLOEXEC);
+    if (readOnlyDescriptor < 0) {
+        std::cerr << "Unable to open read-only content-preflight descriptor\n";
+        (void) ::close(descriptor);
+        (void) ::unlink(path);
+        return false;
+    }
+    const auto readOnly = taglib_android::internal::preflightContentDestination(readOnlyDescriptor);
+    (void) ::close(readOnlyDescriptor);
+
+    int pipeDescriptors[2] = {-1, -1};
+    if (::pipe(pipeDescriptors) != 0) {
+        std::cerr << "Unable to create non-seekable content-preflight descriptor\n";
+        (void) ::close(descriptor);
+        (void) ::unlink(path);
+        return false;
+    }
+    const auto nonRegular = taglib_android::internal::preflightContentDestination(pipeDescriptors[0]);
+    (void) ::close(pipeDescriptors[0]);
+    (void) ::close(pipeDescriptors[1]);
+
+    const bool finalUnchanged = ::pread(descriptor, actual, sizeof(original) - 1U, 0)
+                    == static_cast<ssize_t>(sizeof(original) - 1U)
+            && std::memcmp(actual, original, sizeof(original) - 1U) == 0;
+    (void) ::close(descriptor);
+    (void) ::unlink(path);
+
+    if (append.error != taglib_android::internal::ContentDestinationPreflightError::AppendOnly
+            || readOnly.error != taglib_android::internal::ContentDestinationPreflightError::ReadOnly
+            || nonRegular.error != taglib_android::internal::ContentDestinationPreflightError::NotRegular
+            || !finalUnchanged) {
+        std::cerr << "Content descriptor preflight accepted an unsafe descriptor or modified bytes\n";
+        return false;
+    }
+    return true;
+}
+
+bool runBinaryPayloadBudgetRegression() {
+    using taglib_android::internal::BinaryPayloadBudget;
+    using taglib_android::internal::BinaryPayloadBudgetError;
+
+    BinaryPayloadBudget exactBudget(7U);
+    uint64_t requestedTotal = 0U;
+    if (exactBudget.reserve(3U, 3U, &requestedTotal) != BinaryPayloadBudgetError::None
+            || requestedTotal != 3U
+            || exactBudget.reserve(4U, 4U, &requestedTotal) != BinaryPayloadBudgetError::None
+            || requestedTotal != 7U
+            || exactBudget.usedBytes() != 7U) {
+        std::cerr << "JNI payload budget rejected an exact aggregate boundary\n";
+        return false;
+    }
+    if (exactBudget.reserve(1U, 7U, &requestedTotal)
+                    != BinaryPayloadBudgetError::AggregateExceeded
+            || requestedTotal != 8U || exactBudget.usedBytes() != 7U) {
+        std::cerr << "JNI payload budget did not reject an aggregate overflow\n";
+        return false;
+    }
+
+    BinaryPayloadBudget individualBudget(10U);
+    if (individualBudget.reserve(5U, 4U, &requestedTotal)
+                    != BinaryPayloadBudgetError::SinglePayloadExceeded
+            || individualBudget.usedBytes() != 0U) {
+        std::cerr << "JNI payload budget did not reject an oversized individual payload\n";
+        return false;
+    }
+    if (individualBudget.reserve(0U, 4U, &requestedTotal)
+                    != BinaryPayloadBudgetError::None
+            || individualBudget.usedBytes() != 0U) {
+        std::cerr << "JNI payload budget mishandled an empty payload\n";
         return false;
     }
     return true;
@@ -427,6 +578,16 @@ int main(int argc, char **argv) {
 
     if (!runContentDestinationIdentityRegression()) {
         std::cerr << "Content publication provider-identity regression failed\n";
+        return 1;
+    }
+
+    if (!runContentDestinationPreflightRegression()) {
+        std::cerr << "Content destination non-mutating preflight regression failed\n";
+        return 1;
+    }
+
+    if (!runBinaryPayloadBudgetRegression()) {
+        std::cerr << "JNI binary payload budget regression failed\n";
         return 1;
     }
 

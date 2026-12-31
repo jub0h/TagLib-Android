@@ -84,6 +84,7 @@
 
 #include "common/error_codes.h"
 #include "common/jni_helpers.h"
+#include "common/jni_byte_array_budget.h"
 #include "common/native_failure.h"
 #include "common/scoped_fd.h"
 #include "session/native_session.h"

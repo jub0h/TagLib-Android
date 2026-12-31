@@ -219,34 +219,34 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
 
     verifySourceUnchanged("publishContentUri");
 
-    struct stat destinationStatus {};
-    if (::fstat(destinationDescriptor, &destinationStatus) != 0) {
-        const int error = errno;
-        throw NativeFailure(writeFailureCode(error), "publishContentUri",
-                "Unable to inspect the content destination before publication.", error);
-    }
-    if (!S_ISREG(destinationStatus.st_mode) || destinationStatus.st_size < 0) {
-        throw NativeFailure(kWriteFailed, "publishContentUri",
-                "The content provider did not expose a seekable regular-file destination.");
+    const ContentDestinationPreflight preflight =
+            preflightContentDestination(destinationDescriptor);
+    switch (preflight.error) {
+        case ContentDestinationPreflightError::None:
+            break;
+        case ContentDestinationPreflightError::StatFailed:
+        case ContentDestinationPreflightError::FlagsUnavailable:
+        case ContentDestinationPreflightError::NotSeekable:
+        case ContentDestinationPreflightError::ResetPositionFailed:
+            throw NativeFailure(writeFailureCode(preflight.nativeError), "publishContentUri",
+                    "The content destination failed non-mutating descriptor prevalidation.",
+                    preflight.nativeError);
+        case ContentDestinationPreflightError::NotRegular:
+            throw NativeFailure(kWriteFailed, "publishContentUri",
+                    "The content provider did not expose a seekable regular-file destination.");
+        case ContentDestinationPreflightError::ReadOnly:
+            throw NativeFailure(kReadOnly, "publishContentUri",
+                    "The content provider returned a read-only destination descriptor.");
+        case ContentDestinationPreflightError::AppendOnly:
+            throw NativeFailure(kWriteFailed, "publishContentUri",
+                    "The content provider returned an O_APPEND descriptor; safe overwrite is not possible.",
+                    0, {}, -1, -1, false);
+        case ContentDestinationPreflightError::ChangedDuringPreflight:
+            throw NativeFailure(kSourceChanged, "publishContentUri",
+                    "The content destination changed during non-mutating descriptor prevalidation.");
     }
 
-    const ContentDescriptorAccess destinationAccess =
-            inspectContentDestinationDescriptor(destinationDescriptor);
-    if (destinationAccess.error == ContentDescriptorAccessError::FlagsUnavailable) {
-        throw NativeFailure(writeFailureCode(destinationAccess.nativeError), "publishContentUri",
-                "Unable to inspect the content destination access mode.",
-                destinationAccess.nativeError);
-    }
-    if (destinationAccess.error == ContentDescriptorAccessError::ReadOnly) {
-        throw NativeFailure(kReadOnly, "publishContentUri",
-                "The content provider returned a read-only destination descriptor.");
-    }
-    if (destinationAccess.error == ContentDescriptorAccessError::AppendOnly) {
-        throw NativeFailure(kWriteFailed, "publishContentUri",
-                "The content provider returned an O_APPEND descriptor; safe overwrite is not possible.",
-                0, {}, -1, -1, false);
-    }
-
+    const struct stat destinationStatus = preflight.status;
     const struct stat &expectedDestinationStatus = contentPublished_
             ? contentPublicationStatus_ : initialStatus_;
     if (destinationStatus.st_size != expectedDestinationStatus.st_size) {
@@ -264,35 +264,8 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
                 "The content destination changed since it was opened or last published.");
     }
 
-    // Check random-access positioning without issuing a potentially mutating truncation probe.
-    off_t currentOffset;
-    do { currentOffset = ::lseek(destinationDescriptor, 0, SEEK_CUR); }
-    while (currentOffset < 0 && errno == EINTR);
-    if (currentOffset < 0) {
-        const int error = errno;
-        throw NativeFailure(writeFailureCode(error), "publishContentUri",
-                "The content provider does not support random-access positioning.", error);
-    }
-    struct stat preWriteStatus {};
-    if (::fstat(destinationDescriptor, &preWriteStatus) != 0) {
-        const int error = errno;
-        throw NativeFailure(writeFailureCode(error), "publishContentUri",
-                "Unable to recheck the content destination before publication.", error);
-    }
-    if (preWriteStatus.st_size != destinationStatus.st_size
-            || preWriteStatus.st_dev != destinationStatus.st_dev
-            || preWriteStatus.st_ino != destinationStatus.st_ino) {
-        throw NativeFailure(kSourceChanged, "publishContentUri",
-                "The content destination changed during capability validation.");
-    }
-    off_t resetOffset;
-    do { resetOffset = ::lseek(destinationDescriptor, 0, SEEK_SET); }
-    while (resetOffset < 0 && errno == EINTR);
-    if (resetOffset < 0) {
-        const int error = errno;
-        throw NativeFailure(writeFailureCode(error), "publishContentUri",
-                "Unable to position the content destination at its beginning.", error);
-    }
+    // The preflight left the non-append regular-file descriptor positioned at byte zero.
+    const struct stat preWriteStatus = destinationStatus;
 
     struct stat workingStatus {};
     if (::fstat(stream_->descriptor(), &workingStatus) != 0
@@ -322,13 +295,17 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
                 "The content provider returned the session's private Working Copy instead of the original destination.");
     }
 
-    if (destinationBeforeWrite.st_size != preWriteStatus.st_size
-            || destinationBeforeWrite.st_dev != preWriteStatus.st_dev
-            || destinationBeforeWrite.st_ino != preWriteStatus.st_ino
-            || destinationBeforeWrite.st_mtim.tv_sec != preWriteStatus.st_mtim.tv_sec
-            || destinationBeforeWrite.st_mtim.tv_nsec != preWriteStatus.st_mtim.tv_nsec
-            || destinationBeforeWrite.st_ctim.tv_sec != preWriteStatus.st_ctim.tv_sec
-            || destinationBeforeWrite.st_ctim.tv_nsec != preWriteStatus.st_ctim.tv_nsec) {
+    const bool destinationSizeChanged =
+            destinationBeforeWrite.st_size != preWriteStatus.st_size;
+    const ContentDestinationIdentity preWriteIdentity =
+            classifyContentDestinationIdentity(destinationBeforeWrite, preWriteStatus);
+    const bool destinationMetadataChanged =
+            preWriteIdentity == ContentDestinationIdentity::Stable
+            && (destinationBeforeWrite.st_mtim.tv_sec != preWriteStatus.st_mtim.tv_sec
+                || destinationBeforeWrite.st_mtim.tv_nsec != preWriteStatus.st_mtim.tv_nsec
+                || destinationBeforeWrite.st_ctim.tv_sec != preWriteStatus.st_ctim.tv_sec
+                || destinationBeforeWrite.st_ctim.tv_nsec != preWriteStatus.st_ctim.tv_nsec);
+    if (destinationSizeChanged || destinationMetadataChanged) {
         throw NativeFailure(kSourceChanged, "publishContentUri",
                 "The content destination changed immediately before publication.");
     }

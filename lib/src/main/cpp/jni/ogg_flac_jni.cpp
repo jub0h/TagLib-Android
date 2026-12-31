@@ -151,6 +151,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeReadOggPage(
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("readOggPage", session->maxMetadataBytes(),
+                session->maxMetadataBytes());
         std::lock_guard<std::mutex> guard(session->mutex());
         NativeOggPageRecord page;
         TagLib::ByteVector bytes;
@@ -193,12 +195,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeReadOggPage(
                 fragments);
         environment->DeleteLocalRef(fragments);
         if (pageObject == nullptr || environment->ExceptionCheck()) return nullptr;
-        jbyteArray data = environment->NewByteArray(static_cast<jsize>(bytes.size()));
+        jbyteArray data = newJniByteArray(environment, bytes.data(), bytes.size());
         if (data == nullptr || environment->ExceptionCheck()) return nullptr;
-        if (!bytes.isEmpty()) {
-            environment->SetByteArrayRegion(data, 0, static_cast<jsize>(bytes.size()),
-                    reinterpret_cast<const jbyte *>(bytes.data()));
-        }
         jobject result = environment->NewObject(dataClass, dataCtor, pageObject, data);
         environment->DeleteLocalRef(pageObject);
         environment->DeleteLocalRef(data);
@@ -257,20 +255,12 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFlacBextData(
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("flacBEXTData", session->maxMetadataBytes(),
+                session->maxMetadataBytes());
         std::lock_guard<std::mutex> guard(session->mutex());
         TagLib::ByteVector value;
         if (!session->flacBEXTData(&value)) return nullptr;
-        if (value.size() > static_cast<unsigned int>(std::numeric_limits<jsize>::max())) {
-            throw NativeFailure(kResourceLimit, "flacBEXTData",
-                    "The FLAC BEXT data exceeds the JNI array limit.");
-        }
-        jbyteArray result = environment->NewByteArray(static_cast<jsize>(value.size()));
-        if (result == nullptr || environment->ExceptionCheck()) return nullptr;
-        if (!value.isEmpty()) {
-            environment->SetByteArrayRegion(result, 0, static_cast<jsize>(value.size()),
-                    reinterpret_cast<const jbyte *>(value.data()));
-        }
-        return environment->ExceptionCheck() ? nullptr : result;
+        return newJniByteArray(environment, value.data(), value.size());
     } catch (...) {
         throwCurrentException(environment, "flacBEXTData");
         return nullptr;

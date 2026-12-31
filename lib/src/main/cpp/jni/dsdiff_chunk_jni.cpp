@@ -122,19 +122,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeReadDsdiffChunkD
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("readDsdiffChunkData", session->maxMetadataBytes(),
+                session->maxMetadataBytes());
         std::lock_guard<std::mutex> guard(session->mutex());
         const TagLib::ByteVector value = session->readDsdiffChunkData(index);
-        if (value.size() > static_cast<unsigned int>(std::numeric_limits<jsize>::max())) {
-            throw NativeFailure(kResourceLimit, "readDsdiffChunkData",
-                    "The DSDIFF chunk payload exceeds the JNI byte-array limit.");
-        }
-        jbyteArray result = environment->NewByteArray(static_cast<jsize>(value.size()));
-        if (result == nullptr || environment->ExceptionCheck()) return nullptr;
-        if (!value.isEmpty()) {
-            environment->SetByteArrayRegion(result, 0, static_cast<jsize>(value.size()),
-                    reinterpret_cast<const jbyte *>(value.data()));
-        }
-        return environment->ExceptionCheck() ? nullptr : result;
+        return newJniByteArray(environment, value.data(), value.size());
     } catch (...) {
         throwCurrentException(environment, "readDsdiffChunkData");
         return nullptr;

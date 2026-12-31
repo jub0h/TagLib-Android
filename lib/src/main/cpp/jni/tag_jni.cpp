@@ -245,6 +245,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetTagComplexPro
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("tagComplexProperties", session->maxMetadataBytes(),
+                session->maxMetadataBytes());
         const std::string type = readJavaString(environment, typeObject,
                 "A tag-family type", "tagComplexProperties", session->maxTextFieldBytes());
         const std::string key = readJavaString(environment, keyObject,

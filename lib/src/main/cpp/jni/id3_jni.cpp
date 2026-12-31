@@ -51,6 +51,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetId3v2Frames(
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("id3v2Frames", session->maxMetadataBytes(),
+                session->maxMetadataBytes());
         std::vector<NativeId3v2FrameRecord> frames;
         {
             std::lock_guard<std::mutex> guard(session->mutex());

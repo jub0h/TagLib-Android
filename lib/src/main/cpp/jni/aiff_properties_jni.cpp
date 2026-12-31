@@ -12,6 +12,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAiffAudioProp
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("aiffAudioProperties", session->maxMetadataBytes(),
+                session->maxMetadataBytes());
         std::lock_guard<std::mutex> guard(session->mutex());
         NativeAiffAudioPropertiesRecord record;
         if (!session->aiffAudioProperties(&record)) return nullptr;
@@ -26,18 +28,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetAiffAudioProp
             return nullptr;
         }
 
-        jbyteArray compressionType = environment->NewByteArray(
-                static_cast<jsize>(record.compressionType.size()));
+        jbyteArray compressionType = newJniByteArray(environment,
+                record.compressionType.data(), record.compressionType.size());
         if (compressionType == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
             return nullptr;
-        }
-        if (!record.compressionType.empty()) {
-            environment->SetByteArrayRegion(
-                    compressionType,
-                    0,
-                    static_cast<jsize>(record.compressionType.size()),
-                    reinterpret_cast<const jbyte *>(record.compressionType.data()));
         }
         jstring compressionName = nullptr;
         if (!environment->ExceptionCheck()) {

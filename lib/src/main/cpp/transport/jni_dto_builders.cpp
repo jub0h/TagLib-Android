@@ -150,22 +150,8 @@ jobject newArtworkObject(
         return nullptr;
     }
 
-    const jsize byteCount = static_cast<jsize>(picture.data.size());
-    jbyteArray data = environment->NewByteArray(byteCount);
+    jbyteArray data = newJniByteArray(environment, picture.data.data(), picture.data.size());
     if (data == nullptr || environment->ExceptionCheck()) {
-        environment->DeleteLocalRef(dtoClass);
-        return nullptr;
-    }
-    if (byteCount > 0) {
-        environment->SetByteArrayRegion(
-                data,
-                0,
-                byteCount,
-                reinterpret_cast<const jbyte *>(picture.data.data())
-        );
-    }
-    if (environment->ExceptionCheck()) {
-        environment->DeleteLocalRef(data);
         environment->DeleteLocalRef(dtoClass);
         return nullptr;
     }
@@ -243,20 +229,8 @@ jobject newId3v2Info(JNIEnv *environment, const NativeId3v2Info &info) {
 }
 
 jobject newId3v2Frame(JNIEnv *environment, const NativeId3v2FrameRecord &frame) {
-    if (frame.frameData.size() > static_cast<unsigned int>(std::numeric_limits<jsize>::max())) {
-        throw NativeFailure(kResourceLimit, "id3v2Frames",
-                "A rendered ID3v2 frame exceeds the JNI byte-array limit.");
-    }
-    jbyteArray data = environment->NewByteArray(static_cast<jsize>(frame.frameData.size()));
+    jbyteArray data = newJniByteArray(environment, frame.frameData.data(), frame.frameData.size());
     if (data == nullptr || environment->ExceptionCheck()) return nullptr;
-    if (frame.frameData.size() > 0U) {
-        environment->SetByteArrayRegion(data, 0, static_cast<jsize>(frame.frameData.size()),
-                reinterpret_cast<const jbyte *>(frame.frameData.data()));
-    }
-    if (environment->ExceptionCheck()) {
-        environment->DeleteLocalRef(data);
-        return nullptr;
-    }
     jstring frameId = newUtf8StringOrThrow(environment, frame.frameId);
     if (frameId == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(data);

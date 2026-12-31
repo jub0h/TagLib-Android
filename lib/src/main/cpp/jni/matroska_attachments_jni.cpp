@@ -27,19 +27,7 @@ uint64_t fromJLongBits(jlong value) {
 }
 
 jbyteArray newAttachmentBytes(JNIEnv *environment, const TagLib::ByteVector &data) {
-    if (static_cast<uint64_t>(data.size())
-            > static_cast<uint64_t>(std::numeric_limits<jsize>::max())) {
-        throw NativeFailure(kResourceLimit, "readMatroskaAttachment",
-                "The Matroska attachment exceeds the JNI byte-array limit.");
-    }
-    const jsize size = static_cast<jsize>(data.size());
-    jbyteArray result = environment->NewByteArray(size);
-    if (result == nullptr || pending(environment)) return nullptr;
-    if (size > 0) {
-        environment->SetByteArrayRegion(result, 0, size,
-                reinterpret_cast<const jbyte *>(data.data()));
-    }
-    return pending(environment) ? nullptr : result;
+    return newJniByteArray(environment, data.data(), data.size());
 }
 
 jobject newAttachment(JNIEnv *environment, const NativeMatroskaAttachmentRecord &record) {
@@ -170,6 +158,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeReadMatroskaAtta
                     "Matroska attachment index must not be negative.");
         }
         auto session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("readMatroskaAttachment",
+                session->maxAttachmentBytes(), session->maxTotalAttachmentBytes());
         TagLib::ByteVector data;
         {
             std::lock_guard<std::mutex> guard(session->mutex());

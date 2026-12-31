@@ -69,16 +69,7 @@ jobject newNativeComplexValue(JNIEnv *environment, const TagLib::Variant &value)
         }
         case TagLib::Variant::ByteVector: {
             const TagLib::ByteVector bytes = value.toByteVector();
-            if (bytes.size() > static_cast<unsigned int>(std::numeric_limits<jsize>::max())) {
-                environment->DeleteLocalRef(dtoClass);
-                throw NativeFailure(kResourceLimit, "complexProperties",
-                        "A complex-property binary value exceeds the JNI array limit.");
-            }
-            bytesValue = environment->NewByteArray(static_cast<jsize>(bytes.size()));
-            if (bytesValue != nullptr && bytes.size() > 0U) {
-                environment->SetByteArrayRegion(bytesValue, 0, static_cast<jsize>(bytes.size()),
-                        reinterpret_cast<const jbyte *>(bytes.data()));
-            }
+            bytesValue = newJniByteArray(environment, bytes.data(), bytes.size());
             break;
         }
         case TagLib::Variant::ByteVectorList: {
@@ -92,18 +83,8 @@ jobject newNativeComplexValue(JNIEnv *environment, const TagLib::Variant &value)
             for (const TagLib::ByteVector &bytes : list) {
                 ScopedJniLocalFrame itemFrame(environment, 4);
                 if (!itemFrame.isActive()) break;
-                if (bytes.size() > static_cast<unsigned int>(std::numeric_limits<jsize>::max())) {
-                    environment->DeleteLocalRef(bytesValues);
-                    environment->DeleteLocalRef(dtoClass);
-                    throw NativeFailure(kResourceLimit, "complexProperties",
-                            "A complex-property binary list item exceeds the JNI array limit.");
-                }
-                jbyteArray item = environment->NewByteArray(static_cast<jsize>(bytes.size()));
+                jbyteArray item = newJniByteArray(environment, bytes.data(), bytes.size());
                 if (item == nullptr || environment->ExceptionCheck()) break;
-                if (bytes.size() > 0U) {
-                    environment->SetByteArrayRegion(item, 0, static_cast<jsize>(bytes.size()),
-                            reinterpret_cast<const jbyte *>(bytes.data()));
-                }
                 environment->SetObjectArrayElement(bytesValues, index++, item);
                 environment->DeleteLocalRef(item);
                 if (environment->ExceptionCheck()) break;

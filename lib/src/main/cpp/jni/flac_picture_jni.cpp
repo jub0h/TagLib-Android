@@ -8,6 +8,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeParseFlacPicture
 ) {
     (void) bridgeClass;
     try {
+        ScopedJniByteArrayBudget byteBudget("parseFlacPicture", 0x00FFFFFFULL, 0x00FFFFFFULL);
         if (environment->ExceptionCheck()) return nullptr;
         if (payload == nullptr) {
             throw NativeFailure(kInvalidArgument, "parseFlacPicture", "payload must not be null.");
@@ -97,19 +98,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeParseFlacPicture
         const std::string description = picture.description().to8Bit(true);
         jstring mimeString = newUtf8StringOrThrow(environment, mime);
         jstring descriptionString = newUtf8StringOrThrow(environment, description);
-        jbyteArray imageData = environment->NewByteArray(static_cast<jsize>(image.size()));
-        if (mimeString == nullptr || descriptionString == nullptr || imageData == nullptr
-                || environment->ExceptionCheck()) {
-            if (mimeString != nullptr) environment->DeleteLocalRef(mimeString);
-            if (descriptionString != nullptr) environment->DeleteLocalRef(descriptionString);
-            if (imageData != nullptr) environment->DeleteLocalRef(imageData);
-            environment->DeleteLocalRef(dtoClass);
-            return nullptr;
-        }
-        if (!image.isEmpty()) {
-            environment->SetByteArrayRegion(imageData, 0, static_cast<jsize>(image.size()),
-                    reinterpret_cast<const jbyte *>(image.data()));
-        }
+        jbyteArray imageData = newJniByteArray(environment, image.data(), image.size());
+        if (imageData == nullptr || environment->ExceptionCheck()) return nullptr;
         jobject result = nullptr;
         if (!environment->ExceptionCheck()) {
             result = environment->NewObject(dtoClass, constructor,
@@ -138,6 +128,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeRenderFlacPictur
 ) {
     (void) bridgeClass;
     try {
+        ScopedJniByteArrayBudget byteBudget("renderFlacPicture", 0x00FFFFFFULL, 0x00FFFFFFULL);
         if (environment->ExceptionCheck()) return nullptr;
         constexpr jsize kMaximumPayload = 0x00FFFFFF;
         constexpr uint64_t kMaximumTextBytes = 1024ULL * 1024ULL;
@@ -180,13 +171,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeRenderFlacPictur
                     "maxFlacMetadataBlockBytes", static_cast<jlong>(rendered.size()),
                     kMaximumPayload);
         }
-        jbyteArray result = environment->NewByteArray(static_cast<jsize>(rendered.size()));
-        if (result == nullptr || environment->ExceptionCheck()) return nullptr;
-        if (!rendered.isEmpty()) {
-            environment->SetByteArrayRegion(result, 0, static_cast<jsize>(rendered.size()),
-                    reinterpret_cast<const jbyte *>(rendered.data()));
-        }
-        return environment->ExceptionCheck() ? nullptr : result;
+        return newJniByteArray(environment, rendered.data(), rendered.size());
     } catch (...) {
         throwCurrentException(environment, "renderFlacPicture");
         return nullptr;
@@ -199,6 +184,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeRenderFlacUnknow
 ) {
     (void) bridgeClass;
     try {
+        ScopedJniByteArrayBudget byteBudget("renderFlacUnknown", 0x00FFFFFFULL, 0x00FFFFFFULL);
         if (environment->ExceptionCheck()) return nullptr;
         constexpr jsize kMaximumPayload = 0x00FFFFFF;
         if (typeCode < 7 || typeCode > 126 || payload == nullptr) {
@@ -221,13 +207,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeRenderFlacUnknow
         const TagLib::ByteVector input(inputData, static_cast<unsigned int>(bytes.size()));
         const TagLib::FLAC::UnknownMetadataBlock block(typeCode, input);
         const TagLib::ByteVector rendered = block.render();
-        jbyteArray result = environment->NewByteArray(static_cast<jsize>(rendered.size()));
-        if (result == nullptr || environment->ExceptionCheck()) return nullptr;
-        if (!rendered.isEmpty()) {
-            environment->SetByteArrayRegion(result, 0, static_cast<jsize>(rendered.size()),
-                    reinterpret_cast<const jbyte *>(rendered.data()));
-        }
-        return environment->ExceptionCheck() ? nullptr : result;
+        return newJniByteArray(environment, rendered.data(), rendered.size());
     } catch (...) {
         throwCurrentException(environment, "renderFlacUnknown");
         return nullptr;

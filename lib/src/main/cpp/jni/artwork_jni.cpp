@@ -36,6 +36,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetArtwork(
         if (environment->ExceptionCheck()) return nullptr;
         if (index < 0) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("getArtwork", session->maxArtworkBytes(),
+                session->maxTotalArtworkBytes());
         NativeArtworkRecord picture;
         {
             std::lock_guard<std::mutex> guard(session->mutex());

@@ -222,11 +222,12 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetOggFlacAudioP
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("oggFlacAudioProperties",
+                session->maxMetadataBytes(), session->maxMetadataBytes());
         std::lock_guard<std::mutex> guard(session->mutex());
         NativeFlacAudioProperties properties;
         if (!session->oggFlacAudioProperties(&properties)) return nullptr;
-        if (properties.sampleFrames > static_cast<uint64_t>(std::numeric_limits<jlong>::max())
-                || properties.signature.size() > static_cast<unsigned int>(std::numeric_limits<jsize>::max())) {
+        if (properties.sampleFrames > static_cast<uint64_t>(std::numeric_limits<jlong>::max())) {
             throw NativeFailure(kResourceLimit, "oggFlacAudioProperties",
                     "Ogg FLAC technical properties exceed the JNI representation limits.");
         }
@@ -238,16 +239,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetOggFlacAudioP
             environment->DeleteLocalRef(dtoClass);
             return nullptr;
         }
-        jbyteArray signature = environment->NewByteArray(
-                static_cast<jsize>(properties.signature.size()));
+        jbyteArray signature = newJniByteArray(environment,
+                properties.signature.data(), properties.signature.size());
         if (signature == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
             return nullptr;
-        }
-        if (!properties.signature.isEmpty()) {
-            environment->SetByteArrayRegion(signature, 0,
-                    static_cast<jsize>(properties.signature.size()),
-                    reinterpret_cast<const jbyte *>(properties.signature.data()));
         }
         jobject result = nullptr;
         if (!environment->ExceptionCheck()) {
@@ -272,11 +268,12 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFlacAudioProp
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("flacAudioProperties",
+                session->maxMetadataBytes(), session->maxMetadataBytes());
         std::lock_guard<std::mutex> guard(session->mutex());
         NativeFlacAudioProperties properties;
         if (!session->flacAudioProperties(&properties)) return nullptr;
-        if (properties.sampleFrames > static_cast<uint64_t>(std::numeric_limits<jlong>::max())
-                || properties.signature.size() > static_cast<unsigned int>(std::numeric_limits<jsize>::max())) {
+        if (properties.sampleFrames > static_cast<uint64_t>(std::numeric_limits<jlong>::max())) {
             throw NativeFailure(kResourceLimit, "flacAudioProperties",
                     "FLAC technical properties exceed the JNI representation limits.");
         }
@@ -288,15 +285,11 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetFlacAudioProp
             environment->DeleteLocalRef(dtoClass);
             return nullptr;
         }
-        jbyteArray signature = environment->NewByteArray(static_cast<jsize>(properties.signature.size()));
+        jbyteArray signature = newJniByteArray(environment,
+                properties.signature.data(), properties.signature.size());
         if (signature == nullptr || environment->ExceptionCheck()) {
             environment->DeleteLocalRef(dtoClass);
             return nullptr;
-        }
-        if (!properties.signature.isEmpty()) {
-            environment->SetByteArrayRegion(signature, 0,
-                    static_cast<jsize>(properties.signature.size()),
-                    reinterpret_cast<const jbyte *>(properties.signature.data()));
         }
         jobject result = nullptr;
         if (!environment->ExceptionCheck()) {

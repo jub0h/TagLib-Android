@@ -44,6 +44,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetComplexProper
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("complexProperties", session->maxMetadataBytes(),
+                session->maxMetadataBytes());
         const std::string keyUtf8 = readJavaString(environment, keyObject,
                 "A complex-property key", "complexProperties", session->maxTextFieldBytes());
         ComplexTransportBudget keyBudget;

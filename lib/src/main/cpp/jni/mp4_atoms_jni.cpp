@@ -148,24 +148,15 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMp4AtomPayloa
                     "The MP4 atom snapshot generation is invalid.");
         }
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("mp4AtomPayload", session->maxMetadataBytes(),
+                session->maxMetadataBytes());
         std::vector<uint8_t> payload;
         {
             std::lock_guard<std::mutex> guard(session->mutex());
             payload = session->mp4AtomPayload(
                     static_cast<uint64_t>(snapshotGeneration), snapshotIndex);
         }
-        if (payload.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
-            throw NativeFailure(kResourceLimit, "mp4AtomPayload",
-                    "The MP4 atom payload exceeds the JNI byte-array limit.");
-        }
-        jbyteArray result = environment->NewByteArray(static_cast<jsize>(payload.size()));
-        if (result == nullptr || pending(environment)) return nullptr;
-        if (!payload.empty()) {
-            environment->SetByteArrayRegion(result, 0,
-                    static_cast<jsize>(payload.size()),
-                    reinterpret_cast<const jbyte *>(payload.data()));
-        }
-        return pending(environment) ? nullptr : result;
+        return newJniByteArray(environment, payload.data(), payload.size());
     } catch (...) {
         throwCurrentException(environment, "mp4AtomPayload");
         return nullptr;

@@ -18,16 +18,7 @@ bool pending(JNIEnv *environment) {
 }
 
 jbyteArray newByteArray(JNIEnv *environment, const std::vector<uint8_t> &bytes) {
-    if (bytes.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
-        throw std::length_error("APE item payload exceeds the JNI array limit.");
-    }
-    jbyteArray result = environment->NewByteArray(static_cast<jsize>(bytes.size()));
-    if (result == nullptr || pending(environment)) return nullptr;
-    if (!bytes.empty()) {
-        environment->SetByteArrayRegion(result, 0, static_cast<jsize>(bytes.size()),
-                reinterpret_cast<const jbyte *>(bytes.data()));
-    }
-    return pending(environment) ? nullptr : result;
+    return newJniByteArray(environment, bytes.data(), bytes.size());
 }
 
 std::vector<uint8_t> readByteArray(
@@ -209,6 +200,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetApeItems(
     try {
         if (pending(environment)) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("apeItems", session->maxMetadataBytes(),
+                session->maxMetadataBytes());
         std::vector<NativeApeItemRecord> items;
         {
             std::lock_guard<std::mutex> guard(session->mutex());
@@ -258,6 +251,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetApeItem(
     try {
         if (pending(environment)) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        ScopedJniByteArrayBudget byteBudget("apeItem", session->maxMetadataBytes(),
+                session->maxMetadataBytes());
         std::lock_guard<std::mutex> guard(session->mutex());
         const std::string key = readJavaString(environment, keyObject, "An APE item key",
                 "apeItem", session->maxTextFieldBytes());

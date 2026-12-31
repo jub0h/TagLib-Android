@@ -19,21 +19,21 @@ bool checkPending(JNIEnv *environment) {
     return environment->ExceptionCheck();
 }
 
-jbyteArray newByteArray(JNIEnv *environment, const std::vector<uint8_t> &bytes) {
-    if (bytes.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
-        throw std::length_error("MP4 binary payload exceeds the JNI array limit.");
-    }
-    jbyteArray result = environment->NewByteArray(static_cast<jsize>(bytes.size()));
-    if (result == nullptr || checkPending(environment)) return nullptr;
-    if (!bytes.empty()) {
-        environment->SetByteArrayRegion(
-                result, 0, static_cast<jsize>(bytes.size()),
-                reinterpret_cast<const jbyte *>(bytes.data()));
-    }
-    return checkPending(environment) ? nullptr : result;
+jbyteArray newByteArray(
+        JNIEnv *environment,
+        const std::vector<uint8_t> &bytes,
+        uint64_t maxSingleBytes,
+        const char *limitName
+) {
+    return newJniByteArrayWithLimit(
+            environment, bytes.data(), bytes.size(), maxSingleBytes, limitName);
 }
 
-jobject newCoverArt(JNIEnv *environment, const NativeMp4CoverArtRecord &record) {
+jobject newCoverArt(
+        JNIEnv *environment,
+        const NativeMp4CoverArtRecord &record,
+        uint64_t maxArtworkBytes
+) {
     jclass dtoClass = findClassCached(environment, kMp4CoverArtClass);
     if (dtoClass == nullptr || checkPending(environment)) return nullptr;
     jmethodID constructor = getMethodIdCached(environment, dtoClass, "<init>", "(I[B)V");
@@ -41,7 +41,8 @@ jobject newCoverArt(JNIEnv *environment, const NativeMp4CoverArtRecord &record) 
         environment->DeleteLocalRef(dtoClass);
         return nullptr;
     }
-    jbyteArray data = newByteArray(environment, record.data);
+    jbyteArray data = newByteArray(
+            environment, record.data, maxArtworkBytes, "maxArtworkBytes");
     if (data == nullptr || checkPending(environment)) {
         environment->DeleteLocalRef(dtoClass);
         return nullptr;
@@ -53,7 +54,12 @@ jobject newCoverArt(JNIEnv *environment, const NativeMp4CoverArtRecord &record) 
     return checkPending(environment) ? nullptr : result;
 }
 
-jobject newMp4Item(JNIEnv *environment, const NativeMp4ItemRecord &record) {
+jobject newMp4Item(
+        JNIEnv *environment,
+        const NativeMp4ItemRecord &record,
+        uint64_t maxMetadataBytes,
+        uint64_t maxArtworkBytes
+) {
     if (record.numericValues.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())
             || record.stringValues.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())
             || record.binaryValues.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())
@@ -99,7 +105,8 @@ jobject newMp4Item(JNIEnv *environment, const NativeMp4ItemRecord &record) {
                 ScopedJniLocalFrame itemFrame(environment, 4);
                 if (!itemFrame.isActive()) break;
                 jbyteArray bytes = newByteArray(environment,
-                        record.binaryValues[static_cast<size_t>(index)]);
+                        record.binaryValues[static_cast<size_t>(index)],
+                        maxMetadataBytes, "maxMetadataBytes");
                 if (bytes == nullptr || checkPending(environment)) break;
                 environment->SetObjectArrayElement(binaryValues, index, bytes);
                 environment->DeleteLocalRef(bytes);
@@ -118,7 +125,7 @@ jobject newMp4Item(JNIEnv *environment, const NativeMp4ItemRecord &record) {
                 ScopedJniLocalFrame itemFrame(environment, 12);
                 if (!itemFrame.isActive()) break;
                 jobject cover = newCoverArt(environment,
-                        record.coverArts[static_cast<size_t>(index)]);
+                        record.coverArts[static_cast<size_t>(index)], maxArtworkBytes);
                 if (cover == nullptr || checkPending(environment)) break;
                 environment->SetObjectArrayElement(coverArts, index, cover);
                 environment->DeleteLocalRef(cover);
@@ -362,6 +369,12 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMp4Items(
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        const uint64_t maxSingleJniBytes = combinedJniByteArrayBudget(
+                session->maxMetadataBytes(), session->maxArtworkBytes());
+        const uint64_t maxTotalJniBytes = combinedJniByteArrayBudget(
+                session->maxMetadataBytes(), session->maxTotalArtworkBytes());
+        ScopedJniByteArrayBudget byteBudget("mp4Items",
+                maxSingleJniBytes, maxTotalJniBytes);
         std::vector<NativeMp4ItemRecord> items;
         {
             std::lock_guard<std::mutex> guard(session->mutex());
@@ -378,7 +391,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMp4Items(
         for (jsize index = 0; index < static_cast<jsize>(items.size()); ++index) {
             ScopedJniLocalFrame itemFrame(environment, 16);
             if (!itemFrame.isActive()) return nullptr;
-            jobject item = newMp4Item(environment, items[static_cast<size_t>(index)]);
+            jobject item = newMp4Item(environment, items[static_cast<size_t>(index)],
+                    session->maxMetadataBytes(), session->maxArtworkBytes());
             if (item == nullptr || environment->ExceptionCheck()) {
                 environment->DeleteLocalRef(result);
                 environment->DeleteLocalRef(dtoClass);
@@ -408,13 +422,20 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetMp4Item(
     try {
         if (environment->ExceptionCheck()) return nullptr;
         std::shared_ptr<NativeSession> session = acquireSession(handle);
+        const uint64_t maxSingleJniBytes = combinedJniByteArrayBudget(
+                session->maxMetadataBytes(), session->maxArtworkBytes());
+        const uint64_t maxTotalJniBytes = combinedJniByteArrayBudget(
+                session->maxMetadataBytes(), session->maxTotalArtworkBytes());
+        ScopedJniByteArrayBudget byteBudget("mp4Item",
+                maxSingleJniBytes, maxTotalJniBytes);
         std::lock_guard<std::mutex> guard(session->mutex());
         const std::string key = readJavaString(environment, keyObject,
                 "An MP4 item key", "mp4Item", session->maxTextFieldBytes());
         if (environment->ExceptionCheck()) return nullptr;
         NativeMp4ItemRecord record;
         if (!session->mp4Item(key, &record)) return nullptr;
-        return newMp4Item(environment, record);
+        return newMp4Item(environment, record,
+                session->maxMetadataBytes(), session->maxArtworkBytes());
     } catch (...) {
         throwCurrentException(environment, "mp4Item");
         return nullptr;
