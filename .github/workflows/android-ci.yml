@@ -85,13 +85,15 @@ jobs:
             -Dorg.gradle.internal.repository.initial.backoff=5000
         run: ./gradlew :lib:lintDebug --stacktrace
 
-      - name: Verify Kotlin binary API compatibility
-        if: hashFiles('lib/api/lib.api') != ''
-        run: ./gradlew :lib:releaseApiCheck --stacktrace
+      - name: Require committed Kotlin binary API baseline
+        run: |
+          if [[ ! -s lib/api/lib.api ]]; then
+            echo "::error::Missing lib/api/lib.api. Generate the baseline with './gradlew :lib:releaseApiDump' and commit the resulting file."
+            exit 1
+          fi
 
-      - name: Report missing Kotlin binary API baseline
-        if: hashFiles('lib/api/lib.api') == ''
-        run: echo "::warning::The Kotlin binary API baseline is not committed yet. Generate it once with :lib:releaseApiDump and commit lib/api/lib.api."
+      - name: Verify Kotlin binary API compatibility
+        run: ./gradlew :lib:releaseApiCheck --stacktrace
 
   native-regression:
     name: Native regression tests (ASan and UBSan)
