@@ -56,12 +56,17 @@ internal class ContentUriPublicationTarget(
 
     /**
      * Reopens the published URI independently and compares its complete bytes
-     * with the expected Working Copy size and SHA-256 digest.
+     * with the expected Working Copy size and SHA-256 digest. The read is
+     * bounded to [expectedSize] bytes plus one probe byte, so an oversized
+     * provider stream is rejected without being consumed to EOF.
      *
      * A provider that refuses read access, or fails while streaming the
      * descriptor, produces UNAVAILABLE rather than a false verification.
      */
     public fun verifyReadable(expectedSize: Long, expectedDigest: ByteArray): VerificationResult {
+        if (expectedSize < 0L || expectedDigest.size != SHA_256_DIGEST_BYTES) {
+            return VerificationResult.MISMATCH
+        }
         val resolver = retainedResolver ?: return VerificationResult.UNAVAILABLE
         val destinationUri = retainedUri ?: return VerificationResult.UNAVAILABLE
         val descriptor = try {
@@ -78,29 +83,36 @@ internal class ContentUriPublicationTarget(
             var actualSize = 0L
             ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
                 val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    if (count == 0) {
-                        val singleByte = input.read()
-                        if (singleByte < 0) break
-                        digest.update(singleByte.toByte())
-                        if (actualSize == Long.MAX_VALUE) {
-                            return VerificationResult.MISMATCH
+                while (actualSize < expectedSize) {
+                    val requested = minOf(
+                        buffer.size.toLong(),
+                        expectedSize - actualSize
+                    ).toInt()
+                    val count = input.read(buffer, 0, requested)
+                    when {
+                        count < 0 -> break
+                        count == 0 -> {
+                            val singleByte = input.read()
+                            if (singleByte < 0) break
+                            digest.update(singleByte.toByte())
+                            actualSize++
                         }
-                        actualSize++
-                        continue
+                        else -> {
+                            digest.update(buffer, 0, count)
+                            actualSize += count.toLong()
+                        }
                     }
-                    if (actualSize > Long.MAX_VALUE - count.toLong()) {
-                        return VerificationResult.MISMATCH
-                    }
-                    actualSize += count.toLong()
-                    digest.update(buffer, 0, count)
+                }
+
+                if (actualSize != expectedSize) {
+                    return VerificationResult.MISMATCH
+                }
+                // One additional byte is sufficient to detect any size excess.
+                if (input.read() >= 0) {
+                    return VerificationResult.MISMATCH
                 }
             }
-            if (actualSize == expectedSize &&
-                MessageDigest.isEqual(digest.digest(), expectedDigest)
-            ) {
+            if (MessageDigest.isEqual(digest.digest(), expectedDigest)) {
                 VerificationResult.VERIFIED
             } else {
                 VerificationResult.MISMATCH
@@ -109,14 +121,16 @@ internal class ContentUriPublicationTarget(
             VerificationResult.UNAVAILABLE
         } catch (_: IOException) {
             VerificationResult.UNAVAILABLE
-        } finally {
-            // AutoCloseInputStream owns and closes the descriptor.
         }
     }
 
     override fun close() {
         retainedResolver = null
         retainedUri = null
+    }
+
+    private companion object {
+        const val SHA_256_DIGEST_BYTES = 32
     }
 
     internal enum class VerificationResult {

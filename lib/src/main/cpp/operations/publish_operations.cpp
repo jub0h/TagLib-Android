@@ -253,8 +253,9 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
         throw NativeFailure(kSourceChanged, "publishContentUri",
                 "The content destination size changed since it was opened or last published.");
     }
-    if (destinationStatus.st_dev == expectedDestinationStatus.st_dev
-            && destinationStatus.st_ino == expectedDestinationStatus.st_ino
+    const ContentDestinationIdentity destinationIdentity =
+            classifyContentDestinationIdentity(destinationStatus, expectedDestinationStatus);
+    if (destinationIdentity == ContentDestinationIdentity::Stable
             && (destinationStatus.st_mtim.tv_sec != expectedDestinationStatus.st_mtim.tv_sec
                 || destinationStatus.st_mtim.tv_nsec != expectedDestinationStatus.st_mtim.tv_nsec
                 || destinationStatus.st_ctim.tv_sec != expectedDestinationStatus.st_ctim.tv_sec

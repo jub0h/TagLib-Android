@@ -2,6 +2,7 @@
 
 #include <cerrno>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 
 namespace taglib_android::internal {
@@ -17,6 +18,28 @@ struct ContentDescriptorAccess final {
     ContentDescriptorAccessError error = ContentDescriptorAccessError::None;
     int nativeError = 0;
 };
+
+enum class ContentDestinationIdentity {
+    Stable,
+    Unstable
+};
+
+/**
+ * Classifies identity only when a nonzero inode and its device/inode pair
+ * match the captured destination snapshot. Synthetic or changing identities
+ * must use the weaker size-only conflict check.
+ */
+inline ContentDestinationIdentity classifyContentDestinationIdentity(
+        const struct stat &current,
+        const struct stat &expected
+) noexcept {
+    if (current.st_ino == 0 || expected.st_ino == 0
+            || current.st_dev != expected.st_dev
+            || current.st_ino != expected.st_ino) {
+        return ContentDestinationIdentity::Unstable;
+    }
+    return ContentDestinationIdentity::Stable;
+}
 
 /** Inspects overwrite suitability without changing the descriptor or file. */
 inline ContentDescriptorAccess inspectContentDestinationDescriptor(int descriptor) noexcept {

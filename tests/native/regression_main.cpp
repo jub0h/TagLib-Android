@@ -176,6 +176,48 @@ bool runContentTruncateFailureRegression() {
     return true;
 }
 
+bool runContentDestinationIdentityRegression() {
+    struct stat expectedStatus {};
+    expectedStatus.st_dev = static_cast<dev_t>(7);
+    expectedStatus.st_ino = static_cast<ino_t>(41);
+
+    struct stat currentStatus = expectedStatus;
+    if (taglib_android::internal::classifyContentDestinationIdentity(
+                currentStatus, expectedStatus)
+            != taglib_android::internal::ContentDestinationIdentity::Stable) {
+        std::cerr << "A matching nonzero provider identity was not classified as stable\n";
+        return false;
+    }
+
+    currentStatus.st_ino++;
+    if (taglib_android::internal::classifyContentDestinationIdentity(
+                currentStatus, expectedStatus)
+            != taglib_android::internal::ContentDestinationIdentity::Unstable) {
+        std::cerr << "A changed provider inode was not classified as unstable\n";
+        return false;
+    }
+
+    currentStatus = expectedStatus;
+    currentStatus.st_dev++;
+    if (taglib_android::internal::classifyContentDestinationIdentity(
+                currentStatus, expectedStatus)
+            != taglib_android::internal::ContentDestinationIdentity::Unstable) {
+        std::cerr << "A changed provider device was not classified as unstable\n";
+        return false;
+    }
+
+    currentStatus = expectedStatus;
+    currentStatus.st_ino = 0;
+    struct stat zeroInodeExpected = currentStatus;
+    if (taglib_android::internal::classifyContentDestinationIdentity(
+                currentStatus, zeroInodeExpected)
+            != taglib_android::internal::ContentDestinationIdentity::Unstable) {
+        std::cerr << "A zero provider inode was incorrectly treated as stable identity\n";
+        return false;
+    }
+    return true;
+}
+
 bool runContentAppendDescriptorRegression() {
     char path[] = "/tmp/taglib-android-content-append-XXXXXX";
     const int descriptor = ::mkstemp(path);
@@ -380,6 +422,11 @@ int main(int argc, char **argv) {
 
     if (!runSourceFileVersionRegression()) {
         std::cerr << "Working-copy source-version handshake regression failed\n";
+        return 1;
+    }
+
+    if (!runContentDestinationIdentityRegression()) {
+        std::cerr << "Content publication provider-identity regression failed\n";
         return 1;
     }
 
