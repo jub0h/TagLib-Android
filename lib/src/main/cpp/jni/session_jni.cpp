@@ -1,4 +1,5 @@
 #include "native_bridge_internal.h"
+#include "common/source_file_version.h"
 
 using namespace taglib_android::internal;
 
@@ -50,6 +51,60 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeUnlockFile(
     return result == 0 ? 0 : errno;
 }
 
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeGetSourceFileVersion(
+        JNIEnv *environment,
+        jclass bridgeClass,
+        jint fileDescriptor
+) {
+    (void) bridgeClass;
+
+    try {
+        if (environment->ExceptionCheck()) return nullptr;
+        if (fileDescriptor < 0) {
+            throw NativeFailure(kInvalidArgument, "sourceFileVersion",
+                    "The source file descriptor is invalid.");
+        }
+
+        struct stat status {};
+        if (::fstat(fileDescriptor, &status) != 0) {
+            const int error = errno;
+            throw NativeFailure(error == EACCES || error == EPERM
+                            ? kSourcePermissionDenied : kSourceOpenFailed,
+                    "sourceFileVersion",
+                    "Unable to inspect the source file descriptor.", error);
+        }
+        if (!S_ISREG(status.st_mode) || status.st_size < 0) {
+            throw NativeFailure(kSourceOpenFailed, "sourceFileVersion",
+                    "The source must be a regular file with a non-negative size.");
+        }
+
+        const auto snapshot = sourceFileVersionFromStat(status);
+        const std::array<jlong, 7> values = {
+                static_cast<jlong>(snapshot.device),
+                static_cast<jlong>(snapshot.inode),
+                static_cast<jlong>(snapshot.size),
+                static_cast<jlong>(snapshot.modificationSeconds),
+                static_cast<jlong>(snapshot.modificationNanoseconds),
+                static_cast<jlong>(snapshot.changeSeconds),
+                static_cast<jlong>(snapshot.changeNanoseconds)
+        };
+        jlongArray result = environment->NewLongArray(static_cast<jsize>(values.size()));
+        if (result == nullptr || environment->ExceptionCheck()) {
+            return nullptr;
+        }
+        environment->SetLongArrayRegion(
+                result, 0, static_cast<jsize>(values.size()), values.data());
+        if (environment->ExceptionCheck()) {
+            return nullptr;
+        }
+        return result;
+    } catch (...) {
+        throwCurrentException(environment, "sourceFileVersion");
+        return nullptr;
+    }
+}
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         JNIEnv *environment,
@@ -57,6 +112,7 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
         jint borrowedSourceDescriptor,
         jint borrowedWorkingCopyDescriptor,
         jboolean readOnly,
+        jlongArray expectedSourceVersion,
         jlong maxFileSizeBytes,
         jint maxSingleReadBytes,
         jlong maxMetadataBytes,
@@ -79,6 +135,8 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
                 || borrowedWorkingCopyDescriptor < -1
                 || (readOnly == JNI_TRUE && borrowedWorkingCopyDescriptor != -1)
                 || (readOnly == JNI_FALSE && borrowedWorkingCopyDescriptor < 0)
+                || (readOnly == JNI_TRUE && expectedSourceVersion != nullptr)
+                || (readOnly == JNI_FALSE && expectedSourceVersion == nullptr)
                 || (readOnly != JNI_TRUE && readOnly != JNI_FALSE)
                 || maxFileSizeBytes < 0
                 || maxFileSizeBytes > 64LL * 1024LL * 1024LL * 1024LL
@@ -107,6 +165,21 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
                     "open",
                     "The native open arguments are invalid."
             );
+        }
+
+        constexpr jsize kSourceVersionFieldCount = 7;
+        std::array<jlong, static_cast<size_t>(kSourceVersionFieldCount)> expectedSourceVersionValues{};
+        if (expectedSourceVersion != nullptr) {
+            if (environment->GetArrayLength(expectedSourceVersion) != kSourceVersionFieldCount) {
+                throw NativeFailure(kInvalidArgument, "open",
+                        "The expected source-version snapshot has an invalid field count.");
+            }
+            environment->GetLongArrayRegion(
+                    expectedSourceVersion,
+                    0,
+                    kSourceVersionFieldCount,
+                    expectedSourceVersionValues.data());
+            if (environment->ExceptionCheck()) return 0;
         }
 
         if (resourceBudgets == nullptr) {
@@ -268,6 +341,22 @@ Java_io_github_jub0h_taglib_android_internal_NativeBridge_nativeOpen(
                     "open",
                     "The original source reports an invalid size."
             );
+        }
+
+        if (readOnly == JNI_FALSE) {
+            const SourceFileVersionSnapshot expectedVersion = {
+                    static_cast<std::uint64_t>(expectedSourceVersionValues[0]),
+                    static_cast<std::uint64_t>(expectedSourceVersionValues[1]),
+                    static_cast<std::int64_t>(expectedSourceVersionValues[2]),
+                    static_cast<std::int64_t>(expectedSourceVersionValues[3]),
+                    static_cast<std::int64_t>(expectedSourceVersionValues[4]),
+                    static_cast<std::int64_t>(expectedSourceVersionValues[5]),
+                    static_cast<std::int64_t>(expectedSourceVersionValues[6])
+            };
+            if (!matchesSourceFileVersion(initialStatus, expectedVersion)) {
+                throw NativeFailure(kSourceChanged, "open",
+                        "The original source changed after its private Working Copy was created.");
+            }
         }
 
         if (maxFileSizeBytes > 0

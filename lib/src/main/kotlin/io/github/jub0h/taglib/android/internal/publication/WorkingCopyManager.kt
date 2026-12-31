@@ -48,8 +48,9 @@ internal object WorkingCopyManager {
 
         try {
             ensurePrivateDirectory(workingDirectory)
+            val sourceVersion = NativeSessionAdapter.captureSourceFileVersion(source.fd)
             val sourceStat = Os.fstat(source.fileDescriptor)
-            validateSource(sourceStat, maxFileSizeBytes)
+            validateSource(sourceStat, sourceVersion, maxFileSizeBytes)
 
             val destinationStat = withDirectoryLock(workingDirectory) {
                 recoverOrphans(workingDirectory)
@@ -76,14 +77,16 @@ internal object WorkingCopyManager {
                 ?: throw IOException("The working-copy descriptor was not registered.")
 
             copyAndVerify(
+                source.fd,
                 source.fileDescriptor,
                 ownedDescriptor.fileDescriptor,
-                sourceStat
+                sourceVersion
             )
 
             return WorkingCopy(
                 file = ownedPath,
                 parcelFileDescriptor = ownedDescriptor,
+                sourceVersion = sourceVersion,
                 device = destinationStat.st_dev,
                 inode = destinationStat.st_ino
             )
@@ -233,6 +236,7 @@ internal object WorkingCopyManager {
 
     private fun validateSource(
         status: StructStat,
+        sourceVersion: SourceFileVersion,
         maxFileSizeBytes: Long?
     ) {
         if (!OsConstants.S_ISREG(status.st_mode)) {
@@ -240,14 +244,24 @@ internal object WorkingCopyManager {
                 "The source must be a seekable regular file before a working copy can be created."
             )
         }
-        if (status.st_size < 0L) {
+        if (status.st_size < 0L || sourceVersion.size < 0L) {
             throw TagLibSourceException("The source reports an invalid file size.")
         }
-        if (maxFileSizeBytes != null && status.st_size > maxFileSizeBytes) {
+        if (status.st_dev != sourceVersion.device ||
+            status.st_ino != sourceVersion.inode ||
+            status.st_size != sourceVersion.size ||
+            status.st_mtime != sourceVersion.modificationSeconds ||
+            status.st_ctime != sourceVersion.changeSeconds
+        ) {
+            throw TagLibSourceChangedException(
+                "The source changed while its initial version was being captured."
+            )
+        }
+        if (maxFileSizeBytes != null && sourceVersion.size > maxFileSizeBytes) {
             throw TagLibResourceLimitException(
                 resource = "maxFileSizeBytes",
                 message = "The source exceeds maxFileSizeBytes.",
-                actualValue = status.st_size,
+                actualValue = sourceVersion.size,
                 maximumValue = maxFileSizeBytes
             )
         }
@@ -417,18 +431,19 @@ internal object WorkingCopyManager {
     }
 
     private fun copyAndVerify(
+        sourceDescriptor: Int,
         source: java.io.FileDescriptor,
         destination: java.io.FileDescriptor,
-        initialSourceStat: StructStat
+        initialSourceVersion: SourceFileVersion
     ) {
         val buffer = ByteArray(COPY_BUFFER_BYTES)
         val copiedDigest = MessageDigest.getInstance("SHA-256")
         var offset = 0L
 
-        while (offset < initialSourceStat.st_size) {
+        while (offset < initialSourceVersion.size) {
             val requested = minOf(
                 buffer.size.toLong(),
-                initialSourceStat.st_size - offset
+                initialSourceVersion.size - offset
             ).toInt()
             val count = preadRetry(source, buffer, requested, offset)
             if (count <= 0) {
@@ -448,9 +463,9 @@ internal object WorkingCopyManager {
             throw IOException("Unable to synchronize the working-copy contents.", cause)
         }
 
-        val verificationDigest = digestSource(source, initialSourceStat.st_size, buffer)
-        val finalSourceStat = Os.fstat(source)
-        if (!sameSourceVersion(initialSourceStat, finalSourceStat) ||
+        val verificationDigest = digestSource(source, initialSourceVersion.size, buffer)
+        val finalSourceVersion = NativeSessionAdapter.captureSourceFileVersion(sourceDescriptor)
+        if (finalSourceVersion != initialSourceVersion ||
             !MessageDigest.isEqual(copiedDigest.digest(), verificationDigest)
         ) {
             throw TagLibSourceChangedException(
@@ -459,7 +474,7 @@ internal object WorkingCopyManager {
         }
 
         val destinationStat = Os.fstat(destination)
-        if (destinationStat.st_size != initialSourceStat.st_size) {
+        if (destinationStat.st_size != initialSourceVersion.size) {
             throw IOException("The working-copy size does not match the source size.")
         }
     }
@@ -522,14 +537,6 @@ internal object WorkingCopyManager {
             }
             written += count
         }
-    }
-
-    private fun sameSourceVersion(first: StructStat, second: StructStat): Boolean {
-        return first.st_dev == second.st_dev &&
-                first.st_ino == second.st_ino &&
-                first.st_size == second.st_size &&
-                first.st_mtime == second.st_mtime &&
-                first.st_ctime == second.st_ctime
     }
 
     private fun cleanupFailedCreation(

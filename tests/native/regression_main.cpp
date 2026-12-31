@@ -1,14 +1,21 @@
 #include "parser_test_support.h"
 
+#include <cerrno>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
+#include <fcntl.h>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <limits>
 #include <string>
 #include <vector>
+#include <sys/stat.h>
+#include <unistd.h>
 
+#include "content_publication_descriptor.h"
+#include "source_file_version.h"
 #include "tpropertymap.h"
 #include "tstring.h"
 
@@ -49,6 +56,162 @@ bool formatForDirectory(const std::string &directory,
     else if (directory == "s3m") *format = ParserFormat::S3m;
     else if (directory == "xm") *format = ParserFormat::Xm;
     else return false;
+    return true;
+}
+
+bool writeAll(int descriptor, const char *bytes, size_t length) {
+    size_t offset = 0;
+    while (offset < length) {
+        const ssize_t count = ::write(descriptor, bytes + offset, length - offset);
+        if (count > 0) {
+            offset += static_cast<size_t>(count);
+            continue;
+        }
+        if (count < 0 && errno == EINTR) {
+            continue;
+        }
+        return false;
+    }
+    return true;
+}
+
+bool runSourceFileVersionRegression() {
+    char path[] = "/tmp/taglib-android-source-version-XXXXXX";
+    const int descriptor = ::mkstemp(path);
+    if (descriptor < 0) {
+        std::cerr << "Unable to create the source-version regression file\n";
+        return false;
+    }
+    (void) ::unlink(path);
+
+    bool success = false;
+    const char original[] = "original";
+    const char replacement[] = "revised!";
+    struct stat initialStatus {};
+    if (!writeAll(descriptor, original, sizeof(original) - 1U)
+            || ::fstat(descriptor, &initialStatus) != 0) {
+        std::cerr << "Unable to initialize the source-version regression file\n";
+        (void) ::close(descriptor);
+        return false;
+    }
+
+    const auto snapshot = taglib_android::internal::sourceFileVersionFromStat(initialStatus);
+    if (!taglib_android::internal::matchesSourceFileVersion(initialStatus, snapshot)) {
+        std::cerr << "A source-version snapshot did not match its original stat\n";
+        (void) ::close(descriptor);
+        return false;
+    }
+
+    auto modificationNanosecondMismatch = snapshot;
+    modificationNanosecondMismatch.modificationNanoseconds =
+            (modificationNanosecondMismatch.modificationNanoseconds + 1) % 1000000000LL;
+    if (taglib_android::internal::matchesSourceFileVersion(
+                initialStatus, modificationNanosecondMismatch)) {
+        std::cerr << "Source-version comparison ignored modification nanoseconds\n";
+        (void) ::close(descriptor);
+        return false;
+    }
+
+    auto changeNanosecondMismatch = snapshot;
+    changeNanosecondMismatch.changeNanoseconds =
+            (changeNanosecondMismatch.changeNanoseconds + 1) % 1000000000LL;
+    if (taglib_android::internal::matchesSourceFileVersion(
+                initialStatus, changeNanosecondMismatch)) {
+        std::cerr << "Source-version comparison ignored change-time nanoseconds\n";
+        (void) ::close(descriptor);
+        return false;
+    }
+
+    if (::pwrite(descriptor, replacement, sizeof(replacement) - 1U, 0) !=
+            static_cast<ssize_t>(sizeof(replacement) - 1U)) {
+        std::cerr << "Unable to mutate the source-version regression file in place\n";
+        (void) ::close(descriptor);
+        return false;
+    }
+
+    struct timespec times[2] {};
+    times[0].tv_nsec = UTIME_OMIT;
+    times[1].tv_sec = initialStatus.st_mtim.tv_sec + 60;
+    times[1].tv_nsec = initialStatus.st_mtim.tv_nsec;
+    if (::futimens(descriptor, times) != 0) {
+        std::cerr << "Unable to set deterministic source-version regression timestamps\n";
+        (void) ::close(descriptor);
+        return false;
+    }
+
+    struct stat changedStatus {};
+    success = ::fstat(descriptor, &changedStatus) == 0
+            && changedStatus.st_size == initialStatus.st_size
+            && !taglib_android::internal::matchesSourceFileVersion(changedStatus, snapshot);
+    (void) ::close(descriptor);
+    if (!success) {
+        std::cerr << "A same-size in-place source mutation was not detected\n";
+    }
+    return success;
+}
+
+int gInjectedTruncateAttempts = 0;
+
+int failContentTruncateForRegression(int, off_t) {
+    ++gInjectedTruncateAttempts;
+    errno = gInjectedTruncateAttempts == 1 ? EINTR : EIO;
+    return -1;
+}
+
+bool runContentTruncateFailureRegression() {
+    gInjectedTruncateAttempts = 0;
+    bool destinationMayBeModified = false;
+    errno = 0;
+    const int result = taglib_android::internal::truncateContentDestination(
+            -1,
+            0,
+            destinationMayBeModified,
+            failContentTruncateForRegression);
+    if (result == 0 || errno != EIO || gInjectedTruncateAttempts != 2
+            || !destinationMayBeModified) {
+        std::cerr << "A failed content-destination truncate was not classified conservatively\n";
+        return false;
+    }
+    return true;
+}
+
+bool runContentAppendDescriptorRegression() {
+    char path[] = "/tmp/taglib-android-content-append-XXXXXX";
+    const int descriptor = ::mkstemp(path);
+    if (descriptor < 0) {
+        std::cerr << "Unable to create the content-descriptor regression file\n";
+        return false;
+    }
+    (void) ::unlink(path);
+
+    const char original[] = "provider-data";
+    if (!writeAll(descriptor, original, sizeof(original) - 1U)) {
+        std::cerr << "Unable to initialize the content-descriptor regression file\n";
+        (void) ::close(descriptor);
+        return false;
+    }
+    const int originalFlags = ::fcntl(descriptor, F_GETFL);
+    if (originalFlags < 0 || ::fcntl(descriptor, F_SETFL, originalFlags | O_APPEND) != 0) {
+        std::cerr << "Unable to enable O_APPEND for the regression descriptor\n";
+        (void) ::close(descriptor);
+        return false;
+    }
+
+    const auto access = taglib_android::internal::inspectContentDestinationDescriptor(descriptor);
+    struct stat status {};
+    char actual[sizeof(original)]{};
+    const bool unchanged = ::fstat(descriptor, &status) == 0
+            && status.st_size == static_cast<off_t>(sizeof(original) - 1U)
+            && ::pread(descriptor, actual, sizeof(original) - 1U, 0)
+                    == static_cast<ssize_t>(sizeof(original) - 1U)
+            && std::memcmp(actual, original, sizeof(original) - 1U) == 0;
+    (void) ::close(descriptor);
+
+    if (access.error != taglib_android::internal::ContentDescriptorAccessError::AppendOnly
+            || !unchanged) {
+        std::cerr << "O_APPEND was not rejected by the non-mutating publication preflight\n";
+        return false;
+    }
     return true;
 }
 
@@ -120,6 +283,21 @@ int main(int argc, char **argv) {
     if (argc != 2) {
         std::cerr << "Usage: taglib_android_regression <corpus-directory>\n";
         return 2;
+    }
+
+    if (!runSourceFileVersionRegression()) {
+        std::cerr << "Working-copy source-version handshake regression failed\n";
+        return 1;
+    }
+
+    if (!runContentAppendDescriptorRegression()) {
+        std::cerr << "Content publication O_APPEND regression failed\n";
+        return 1;
+    }
+
+    if (!runContentTruncateFailureRegression()) {
+        std::cerr << "Content publication truncate-failure regression failed\n";
+        return 1;
     }
 
     if (!runPropertyMapRegression()) {

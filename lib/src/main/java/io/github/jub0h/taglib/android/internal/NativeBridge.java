@@ -47,10 +47,15 @@ final class NativeBridge {
             int fileDescriptor
     );
 
+    static native long[] nativeGetSourceFileVersion(
+            int fileDescriptor
+    ) throws NativeTagLibException;
+
     static native long nativeOpen(
             int sourceFileDescriptor,
             int workingCopyFileDescriptor,
             boolean readOnly,
+            long[] expectedSourceVersion,
             long maxFileSizeBytes,
             int maxSingleReadBytes,
             long maxMetadataBytes,

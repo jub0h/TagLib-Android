@@ -148,6 +148,7 @@ public class TagSession internal constructor(
             openedNativeHandle = NativeSessionAdapter.open(
                 sourceFileDescriptor = parcelFileDescriptor.fd,
                 workingCopyFileDescriptor = workingCopy?.parcelFileDescriptor?.fd ?: -1,
+                expectedSourceVersion = workingCopy?.sourceVersion,
                 options = options
             )
             check(openedNativeHandle != 0L) {

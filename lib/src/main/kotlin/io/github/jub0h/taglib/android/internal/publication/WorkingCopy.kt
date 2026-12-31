@@ -8,6 +8,48 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 
+/** Immutable POSIX identity/version snapshot captured before a working-copy copy begins. */
+internal data class SourceFileVersion(
+    val device: Long,
+    val inode: Long,
+    val size: Long,
+    val modificationSeconds: Long,
+    val modificationNanoseconds: Long,
+    val changeSeconds: Long,
+    val changeNanoseconds: Long
+) {
+    internal fun toNativeArray(): LongArray = longArrayOf(
+        device,
+        inode,
+        size,
+        modificationSeconds,
+        modificationNanoseconds,
+        changeSeconds,
+        changeNanoseconds
+    )
+
+    companion object {
+        private const val FIELD_COUNT = 7
+
+        internal fun fromNativeArray(values: LongArray?): SourceFileVersion {
+            val snapshot = values
+                ?: error("The native source-version snapshot is unavailable.")
+            check(snapshot.size == FIELD_COUNT) {
+                "The native source-version snapshot is invalid."
+            }
+            return SourceFileVersion(
+                device = snapshot[0],
+                inode = snapshot[1],
+                size = snapshot[2],
+                modificationSeconds = snapshot[3],
+                modificationNanoseconds = snapshot[4],
+                changeSeconds = snapshot[5],
+                changeNanoseconds = snapshot[6]
+            )
+        }
+    }
+}
+
 /**
  * Owns one private working-copy file and its exclusive advisory lock.
  *
@@ -18,6 +60,7 @@ import java.io.IOException
 internal class WorkingCopy internal constructor(
     internal val file: File,
     internal val parcelFileDescriptor: ParcelFileDescriptor,
+    internal val sourceVersion: SourceFileVersion,
     private val device: Long,
     private val inode: Long
 ) : Closeable {

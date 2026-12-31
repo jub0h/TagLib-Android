@@ -64,6 +64,7 @@ import io.github.jub0h.taglib.android.mp4.Mp4CoverArtValue
 import io.github.jub0h.taglib.android.mp4.Mp4Item
 import io.github.jub0h.taglib.android.mp4.Mp4ItemHandler
 import io.github.jub0h.taglib.android.mp4.Mp4ItemValue
+import io.github.jub0h.taglib.android.internal.publication.SourceFileVersion
 import io.github.jub0h.taglib.android.mpeg.MpegAudioProperties
 import io.github.jub0h.taglib.android.mpeg.MpegChannelConfiguration
 import io.github.jub0h.taglib.android.mpeg.MpegChannelMode
@@ -125,6 +126,18 @@ internal object NativeSessionAdapter {
         "Band Logo", "Publisher Logo"
     )
 
+    public fun captureSourceFileVersion(fileDescriptor: Int): SourceFileVersion {
+        require(fileDescriptor >= 0) {
+            "The source file descriptor must be valid."
+        }
+        return translate {
+            NativeBridge.ensureLoaded()
+            SourceFileVersion.fromNativeArray(
+                NativeBridge.nativeGetSourceFileVersion(fileDescriptor)
+            )
+        }
+    }
+
     public fun lockFile(fileDescriptor: Int, nonBlocking: Boolean) {
         NativeBridge.ensureLoaded()
         val error = NativeBridge.nativeLockFile(fileDescriptor, nonBlocking)
@@ -144,6 +157,7 @@ internal object NativeSessionAdapter {
     public fun open(
         sourceFileDescriptor: Int,
         workingCopyFileDescriptor: Int,
+        expectedSourceVersion: SourceFileVersion?,
         options: OpenOptions
     ): Long {
         require(sourceFileDescriptor >= 0) {
@@ -151,6 +165,9 @@ internal object NativeSessionAdapter {
         }
         require(workingCopyFileDescriptor >= -1) {
             "The working-copy file descriptor must be valid or absent."
+        }
+        require((workingCopyFileDescriptor < 0) == (expectedSourceVersion == null)) {
+            "A source-version snapshot is required exactly when a working copy is present."
         }
 
         return translate {
@@ -160,6 +177,7 @@ internal object NativeSessionAdapter {
                 sourceFileDescriptor,
                 workingCopyFileDescriptor,
                 workingCopyFileDescriptor < 0,
+                expectedSourceVersion?.toNativeArray(),
                 limits.maxFileSizeBytes ?: 0L,
                 limits.maxSingleReadBytes,
                 limits.maxMetadataBytes,

@@ -1,4 +1,5 @@
 #include "native_bridge_internal.h"
+#include "common/content_publication_descriptor.h"
 
 namespace taglib_android::internal {
 
@@ -229,15 +230,21 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
                 "The content provider did not expose a seekable regular-file destination.");
     }
 
-    const int accessFlags = ::fcntl(destinationDescriptor, F_GETFL);
-    if (accessFlags < 0) {
-        const int error = errno;
-        throw NativeFailure(writeFailureCode(error), "publishContentUri",
-                "Unable to inspect the content destination access mode.", error);
+    const ContentDescriptorAccess destinationAccess =
+            inspectContentDestinationDescriptor(destinationDescriptor);
+    if (destinationAccess.error == ContentDescriptorAccessError::FlagsUnavailable) {
+        throw NativeFailure(writeFailureCode(destinationAccess.nativeError), "publishContentUri",
+                "Unable to inspect the content destination access mode.",
+                destinationAccess.nativeError);
     }
-    if ((accessFlags & O_ACCMODE) == O_RDONLY) {
+    if (destinationAccess.error == ContentDescriptorAccessError::ReadOnly) {
         throw NativeFailure(kReadOnly, "publishContentUri",
                 "The content provider returned a read-only destination descriptor.");
+    }
+    if (destinationAccess.error == ContentDescriptorAccessError::AppendOnly) {
+        throw NativeFailure(kWriteFailed, "publishContentUri",
+                "The content provider returned an O_APPEND descriptor; safe overwrite is not possible.",
+                0, {}, -1, -1, false);
     }
 
     const struct stat &expectedDestinationStatus = contentPublished_
@@ -256,7 +263,7 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
                 "The content destination changed since it was opened or last published.");
     }
 
-    // Probe random access and truncation without changing the file's logical size.
+    // Check random-access positioning without issuing a potentially mutating truncation probe.
     off_t currentOffset;
     do { currentOffset = ::lseek(destinationDescriptor, 0, SEEK_CUR); }
     while (currentOffset < 0 && errno == EINTR);
@@ -265,19 +272,11 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
         throw NativeFailure(writeFailureCode(error), "publishContentUri",
                 "The content provider does not support random-access positioning.", error);
     }
-    int truncateProbe;
-    do { truncateProbe = ::ftruncate(destinationDescriptor, destinationStatus.st_size); }
-    while (truncateProbe != 0 && errno == EINTR);
-    if (truncateProbe != 0) {
-        const int error = errno;
-        throw NativeFailure(writeFailureCode(error), "publishContentUri",
-                "The content provider does not support explicit file truncation.", error);
-    }
     struct stat preWriteStatus {};
     if (::fstat(destinationDescriptor, &preWriteStatus) != 0) {
         const int error = errno;
         throw NativeFailure(writeFailureCode(error), "publishContentUri",
-                "Unable to recheck the content destination after capability validation.", error);
+                "Unable to recheck the content destination before publication.", error);
     }
     if (preWriteStatus.st_size != destinationStatus.st_size
             || preWriteStatus.st_dev != destinationStatus.st_dev
@@ -369,10 +368,11 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
     }
 
     if (workingStatus.st_size < destinationStatus.st_size) {
-        destinationMayBeModified = true;
-        int truncateResult;
-        do { truncateResult = ::ftruncate(destinationDescriptor, workingStatus.st_size); }
-        while (truncateResult != 0 && errno == EINTR);
+        const int truncateResult = truncateContentDestination(
+                destinationDescriptor,
+                workingStatus.st_size,
+                destinationMayBeModified,
+                ::ftruncate);
         if (truncateResult != 0) {
             const int error = errno;
             throw NativeFailure(writeFailureCode(error), "publishContentUri",
