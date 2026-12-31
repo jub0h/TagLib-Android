@@ -7,6 +7,7 @@
 #include <unordered_map>
 
 #include "common/native_failure.h"
+#include "common/utf16_conversion.h"
 
 namespace taglib_android::internal {
 
@@ -155,50 +156,6 @@ bool utf8ToUtf16(const std::string &input, std::vector<jchar> *output) {
         }
 
         index += sequenceLength;
-    }
-
-    return true;
-}
-
-bool utf16ToUtf8(const jchar *input, jsize length, std::string *output) {
-    output->clear();
-    output->reserve(static_cast<size_t>(length));
-
-    for (jsize index = 0; index < length; ++index) {
-        uint32_t codePoint = input[index];
-        if (codePoint == 0U) {
-            return false;
-        }
-        if (codePoint >= 0xD800U && codePoint <= 0xDBFFU) {
-            if (index + 1 >= length) {
-                return false;
-            }
-            const uint32_t low = input[++index];
-            if (low < 0xDC00U || low > 0xDFFFU) {
-                return false;
-            }
-            codePoint = 0x10000U
-                    + ((codePoint - 0xD800U) << 10U)
-                    + (low - 0xDC00U);
-        } else if (codePoint >= 0xDC00U && codePoint <= 0xDFFFU) {
-            return false;
-        }
-
-        if (codePoint <= 0x7FU) {
-            output->push_back(static_cast<char>(codePoint));
-        } else if (codePoint <= 0x7FFU) {
-            output->push_back(static_cast<char>(0xC0U | (codePoint >> 6U)));
-            output->push_back(static_cast<char>(0x80U | (codePoint & 0x3FU)));
-        } else if (codePoint <= 0xFFFFU) {
-            output->push_back(static_cast<char>(0xE0U | (codePoint >> 12U)));
-            output->push_back(static_cast<char>(0x80U | ((codePoint >> 6U) & 0x3FU)));
-            output->push_back(static_cast<char>(0x80U | (codePoint & 0x3FU)));
-        } else {
-            output->push_back(static_cast<char>(0xF0U | (codePoint >> 18U)));
-            output->push_back(static_cast<char>(0x80U | ((codePoint >> 12U) & 0x3FU)));
-            output->push_back(static_cast<char>(0x80U | ((codePoint >> 6U) & 0x3FU)));
-            output->push_back(static_cast<char>(0x80U | (codePoint & 0x3FU)));
-        }
     }
 
     return true;
@@ -370,32 +327,64 @@ std::string readJavaString(
     if (environment->ExceptionCheck()) {
         throw NativeFailure(kNativeException, operation, "Unable to inspect a Java metadata string.");
     }
+
+    // Every UTF-16 code unit contributes at least one UTF-8 byte. Reject this
+    // lower-bound overflow before GetStringChars can copy an oversized value.
     if (static_cast<uint64_t>(length) > maxTextFieldBytes) {
+        const uint64_t minimumExceededBytes = maxTextFieldBytes + 1U;
         throw NativeFailure(
                 kResourceLimit,
                 operation,
-                std::string(fieldName) + " exceeds maxTextFieldBytes.",
+                std::string(fieldName)
+                        + " necessarily exceeds maxTextFieldBytes when encoded as UTF-8.",
                 0,
                 "maxTextFieldBytes",
-                static_cast<jlong>(length),
+                static_cast<jlong>(minimumExceededBytes),
                 static_cast<jlong>(maxTextFieldBytes)
         );
     }
+
     const jchar *characters = environment->GetStringChars(value, nullptr);
     if (characters == nullptr) {
         throw NativeFailure(kNativeException, operation, "Unable to access a Java metadata string.");
     }
 
     std::string result;
-    const bool valid = utf16ToUtf8(characters, length, &result);
+    uint64_t observedUtf8Bytes = 0U;
+    Utf16ToUtf8Status conversionStatus = Utf16ToUtf8Status::InvalidUnicode;
+    try {
+        conversionStatus = utf16ToUtf8Bounded(
+                characters,
+                static_cast<size_t>(length),
+                maxTextFieldBytes,
+                &result,
+                &observedUtf8Bytes
+        );
+    } catch (...) {
+        environment->ReleaseStringChars(value, characters);
+        throw;
+    }
     environment->ReleaseStringChars(value, characters);
-    if (!valid) {
+
+    if (conversionStatus == Utf16ToUtf8Status::ExceedsLimit) {
+        throw NativeFailure(
+                kResourceLimit,
+                operation,
+                std::string(fieldName) + " exceeds maxTextFieldBytes when encoded as UTF-8.",
+                0,
+                "maxTextFieldBytes",
+                static_cast<jlong>(observedUtf8Bytes),
+                static_cast<jlong>(maxTextFieldBytes)
+        );
+    }
+    if (conversionStatus != Utf16ToUtf8Status::Success) {
         throw NativeFailure(
                 kInvalidArgument,
                 operation,
                 std::string(fieldName) + " contains malformed Unicode or a NUL character."
         );
     }
+
     return result;
 }
 

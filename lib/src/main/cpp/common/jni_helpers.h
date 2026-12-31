@@ -9,7 +9,6 @@
 namespace taglib_android::internal {
 
 bool utf8ToUtf16(const std::string &input, std::vector<jchar> *output);
-bool utf16ToUtf8(const jchar *input, jsize length, std::string *output);
 /**
  * Resolves a class once and returns a fresh local reference for the caller.
  * Class, method, and field cache references are released from JNI_OnUnload.

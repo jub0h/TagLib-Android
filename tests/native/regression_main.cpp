@@ -16,6 +16,7 @@
 
 #include "content_publication_descriptor.h"
 #include "source_file_version.h"
+#include "utf16_conversion.h"
 #include "tpropertymap.h"
 #include "tstring.h"
 
@@ -215,6 +216,98 @@ bool runContentAppendDescriptorRegression() {
     return true;
 }
 
+bool runUtf16Utf8BudgetRegression() {
+    using taglib_android::internal::Utf16ToUtf8Status;
+    using taglib_android::internal::utf16ToUtf8Bounded;
+
+    std::string output;
+    uint64_t observedBytes = 0U;
+
+    const char16_t ascii[] = {u'A', u'B'};
+    if (utf16ToUtf8Bounded(ascii, 2U, 2U, &output, &observedBytes)
+                    != Utf16ToUtf8Status::Success
+            || output != "AB" || observedBytes != 2U) {
+        std::cerr << "UTF-16 to UTF-8 conversion rejected an exact ASCII byte budget\n";
+        return false;
+    }
+
+    output = "stale";
+    observedBytes = 0U;
+    if (utf16ToUtf8Bounded(ascii, 2U, 1U, &output, &observedBytes)
+                    != Utf16ToUtf8Status::ExceedsLimit
+            || !output.empty() || observedBytes != 2U) {
+        std::cerr << "UTF-16 to UTF-8 conversion did not enforce the ASCII byte budget\n";
+        return false;
+    }
+
+    const char16_t twoByteCharacter[] = {u'\u00E9'};
+    if (utf16ToUtf8Bounded(twoByteCharacter, 1U, 1U, &output, &observedBytes)
+                    != Utf16ToUtf8Status::ExceedsLimit
+            || !output.empty() || observedBytes != 2U
+            || utf16ToUtf8Bounded(twoByteCharacter, 1U, 2U, &output, &observedBytes)
+                    != Utf16ToUtf8Status::Success
+            || output != std::string("\xC3\xA9", 2U) || observedBytes != 2U) {
+        std::cerr << "UTF-16 to UTF-8 conversion miscounted a two-byte character\n";
+        return false;
+    }
+
+    const char16_t threeByteCharacter[] = {u'\u20AC'};
+    if (utf16ToUtf8Bounded(threeByteCharacter, 1U, 2U, &output, &observedBytes)
+                    != Utf16ToUtf8Status::ExceedsLimit
+            || !output.empty() || observedBytes != 3U
+            || utf16ToUtf8Bounded(threeByteCharacter, 1U, 3U, &output, &observedBytes)
+                    != Utf16ToUtf8Status::Success
+            || output != std::string("\xE2\x82\xAC", 3U) || observedBytes != 3U) {
+        std::cerr << "UTF-16 to UTF-8 conversion miscounted a three-byte character\n";
+        return false;
+    }
+
+    const char16_t supplementaryCharacter[] = {
+            static_cast<char16_t>(0xD83DU), static_cast<char16_t>(0xDE00U)};
+    if (utf16ToUtf8Bounded(supplementaryCharacter, 2U, 3U, &output, &observedBytes)
+                    != Utf16ToUtf8Status::ExceedsLimit
+            || !output.empty() || observedBytes != 4U
+            || utf16ToUtf8Bounded(supplementaryCharacter, 2U, 4U, &output, &observedBytes)
+                    != Utf16ToUtf8Status::Success
+            || output != std::string("\xF0\x9F\x98\x80", 4U) || observedBytes != 4U) {
+        std::cerr << "UTF-16 to UTF-8 conversion miscounted a surrogate pair\n";
+        return false;
+    }
+
+    const char16_t mixedCharacters[] = {u'A', u'\u20AC'};
+    if (utf16ToUtf8Bounded(mixedCharacters, 2U, 3U, &output, &observedBytes)
+                    != Utf16ToUtf8Status::ExceedsLimit
+            || !output.empty() || observedBytes != 4U) {
+        std::cerr << "UTF-16 to UTF-8 conversion did not accumulate encoded bytes\n";
+        return false;
+    }
+
+    const char16_t embeddedNul[] = {u'A', u'\0'};
+    const char16_t unpairedHighSurrogate[] = {static_cast<char16_t>(0xD800U)};
+    const char16_t unpairedLowSurrogate[] = {static_cast<char16_t>(0xDC00U)};
+    if (utf16ToUtf8Bounded(embeddedNul, 2U, 8U, &output, &observedBytes)
+                    != Utf16ToUtf8Status::InvalidUnicode
+            || !output.empty()
+            || utf16ToUtf8Bounded(unpairedHighSurrogate, 1U, 8U, &output, &observedBytes)
+                    != Utf16ToUtf8Status::InvalidUnicode
+            || !output.empty()
+            || utf16ToUtf8Bounded(unpairedLowSurrogate, 1U, 8U, &output, &observedBytes)
+                    != Utf16ToUtf8Status::InvalidUnicode
+            || !output.empty()) {
+        std::cerr << "UTF-16 to UTF-8 conversion accepted NUL or malformed surrogate data\n";
+        return false;
+    }
+
+    if (utf16ToUtf8Bounded(static_cast<const char16_t *>(nullptr), 0U, 0U,
+                    &output, &observedBytes) != Utf16ToUtf8Status::Success
+            || !output.empty() || observedBytes != 0U) {
+        std::cerr << "UTF-16 to UTF-8 conversion mishandled an empty zero-budget string\n";
+        return false;
+    }
+
+    return true;
+}
+
 bool runPropertyMapRegression() {
     TagLib::PropertyMap properties;
     TagLib::StringList initialValues;
@@ -297,6 +390,11 @@ int main(int argc, char **argv) {
 
     if (!runContentTruncateFailureRegression()) {
         std::cerr << "Content publication truncate-failure regression failed\n";
+        return 1;
+    }
+
+    if (!runUtf16Utf8BudgetRegression()) {
+        std::cerr << "JNI UTF-8 text-field budget regression failed\n";
         return 1;
     }
 
