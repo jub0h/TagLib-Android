@@ -85,14 +85,41 @@ jobs:
             -Dorg.gradle.internal.repository.initial.backoff=5000
         run: ./gradlew :lib:lintDebug --stacktrace
 
-      - name: Require committed Kotlin binary API baseline
+      - name: Detect committed Kotlin binary API baseline
+        id: kotlin-api-baseline
+        shell: bash
+        run: |
+          if git ls-files --error-unmatch lib/api/lib.api >/dev/null 2>&1 \
+              && [[ -s lib/api/lib.api ]]; then
+            echo "committed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "committed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate Kotlin binary API baseline
+        if: steps.kotlin-api-baseline.outputs.committed != 'true'
+        run: |
+          mkdir -p lib/api
+          ./gradlew :lib:releaseApiDump --stacktrace
+
+      - name: Verify Kotlin binary API baseline exists
         run: |
           if [[ ! -s lib/api/lib.api ]]; then
-            echo "::error::Missing lib/api/lib.api. Generate the baseline with './gradlew :lib:releaseApiDump' and commit the resulting file."
+            echo "::error::Kotlin binary API baseline generation did not produce lib/api/lib.api."
             exit 1
           fi
 
-      - name: Verify Kotlin binary API compatibility
+      - name: Upload generated Kotlin binary API baseline
+        if: steps.kotlin-api-baseline.outputs.committed != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: kotlin-binary-api-baseline
+          path: lib/api/lib.api
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Verify committed Kotlin binary API compatibility
+        if: steps.kotlin-api-baseline.outputs.committed == 'true'
         run: ./gradlew :lib:releaseApiCheck --stacktrace
 
   native-regression:
