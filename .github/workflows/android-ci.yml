@@ -125,16 +125,6 @@ jobs:
         if: steps.kotlin-api-baseline.outputs.committed == 'true'
         run: ./gradlew :lib:releaseApiCheck --stacktrace
 
-      - name: Run Android JNI and lifecycle instrumentation tests
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          script: ./gradlew :lib:connectedDebugAndroidTest --stacktrace
-
   native-regression:
     name: Native regression tests (ASan and UBSan)
     runs-on: ubuntu-latest

@@ -1,0 +1,107 @@
+name: Android Instrumented Tests
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  instrumentation:
+    name: JNI and lifecycle instrumentation tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    env:
+      NDK_VERSION: '30.0.16248370'
+      CMAKE_VERSION: '4.5.2'
+      CMAKE_SHA256: '0a00a79ae6bf9f829d9b88a9b1a770db7a5d6fc188cc18cdec698916ec9c257a'
+      GRADLE_OPTS: >-
+        -Dorg.gradle.internal.repository.max.tentatives=6
+        -Dorg.gradle.internal.repository.initial.backoff=5000
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Install NDK and CMake
+        run: |
+          set -eo pipefail
+
+          # "yes" exits with SIGPIPE, so ignore its status under pipefail
+          { yes || true; } | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+
+          archive="cmake-$CMAKE_VERSION-linux-x86_64.tar.gz"
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/Kitware/CMake/releases/download/v$CMAKE_VERSION/$archive"
+          echo "$CMAKE_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+
+          cmake_dir="$RUNNER_TEMP/cmake-$CMAKE_VERSION-linux-x86_64"
+          "$cmake_dir/bin/cmake" --version
+          echo "cmake.dir=$cmake_dir" >> local.properties
+
+      - name: Enable KVM hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+          if [[ ! -c /dev/kvm ]]; then
+            echo "::error::KVM is unavailable on this GitHub Actions runner."
+            exit 1
+          fi
+
+          sudo chmod 0666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
+
+      - name: Run Android JNI and lifecycle instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 900
+          script: ./gradlew :lib:connectedDebugAndroidTest --stacktrace
+
+      - name: Upload Android instrumentation test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-instrumented-test-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            lib/build/reports/androidTests/connected/
+            lib/build/outputs/androidTest-results/connected/
+          if-no-files-found: warn
+          retention-days: 14
