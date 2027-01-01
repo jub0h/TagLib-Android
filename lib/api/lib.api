@@ -1,0 +1,3131 @@
+public final class io/github/jub0h/taglib/android/BuildConfig {
+	public static final field BINDING_VERSION Ljava/lang/String;
+	public static final field BUILD_TYPE Ljava/lang/String;
+	public static final field DEBUG Z
+	public static final field LIBRARY_PACKAGE_NAME Ljava/lang/String;
+	public fun <init> ()V
+}
+
+public final class io/github/jub0h/taglib/android/OpenOptions {
+	public static final field Companion Lio/github/jub0h/taglib/android/OpenOptions$Companion;
+	public static final field DEFAULT Lio/github/jub0h/taglib/android/OpenOptions;
+	public fun <init> ()V
+	public fun <init> (Lio/github/jub0h/taglib/android/ResourceProfile;)V
+	public fun <init> (Lio/github/jub0h/taglib/android/ResourceProfile;Lio/github/jub0h/taglib/android/ResourceLimits;)V
+	public fun <init> (Lio/github/jub0h/taglib/android/ResourceProfile;Lio/github/jub0h/taglib/android/ResourceLimits;Lio/github/jub0h/taglib/android/matroska/MatroskaReadStyle;)V
+	public fun <init> (Lio/github/jub0h/taglib/android/ResourceProfile;Lio/github/jub0h/taglib/android/ResourceLimits;Lio/github/jub0h/taglib/android/matroska/MatroskaReadStyle;Lio/github/jub0h/taglib/android/core/AudioPropertiesReadStyle;)V
+	public synthetic fun <init> (Lio/github/jub0h/taglib/android/ResourceProfile;Lio/github/jub0h/taglib/android/ResourceLimits;Lio/github/jub0h/taglib/android/matroska/MatroskaReadStyle;Lio/github/jub0h/taglib/android/core/AudioPropertiesReadStyle;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAudioPropertiesReadStyle ()Lio/github/jub0h/taglib/android/core/AudioPropertiesReadStyle;
+	public final fun getMatroskaReadStyle ()Lio/github/jub0h/taglib/android/matroska/MatroskaReadStyle;
+	public final fun getProfile ()Lio/github/jub0h/taglib/android/ResourceProfile;
+	public final fun getResourceLimits ()Lio/github/jub0h/taglib/android/ResourceLimits;
+}
+
+public final class io/github/jub0h/taglib/android/OpenOptions$Companion {
+}
+
+public final class io/github/jub0h/taglib/android/ResourceLimits {
+	public static final field Companion Lio/github/jub0h/taglib/android/ResourceLimits$Companion;
+	public fun <init> (Ljava/lang/Long;IJII)V
+	public fun <init> (Ljava/lang/Long;IJIIJ)V
+	public fun <init> (Ljava/lang/Long;IJIIJI)V
+	public fun <init> (Ljava/lang/Long;IJIIJIJ)V
+	public fun <init> (Ljava/lang/Long;IJIIJIJLio/github/jub0h/taglib/android/core/ContainerLimits;)V
+	public fun <init> (Ljava/lang/Long;IJIIJIJLio/github/jub0h/taglib/android/core/ContainerLimits;Lio/github/jub0h/taglib/android/core/CompressionLimits;)V
+	public fun <init> (Ljava/lang/Long;IJIIJIJLio/github/jub0h/taglib/android/core/ContainerLimits;Lio/github/jub0h/taglib/android/core/CompressionLimits;Lio/github/jub0h/taglib/android/core/ScanLimits;)V
+	public fun <init> (Ljava/lang/Long;IJIIJIJLio/github/jub0h/taglib/android/core/ContainerLimits;Lio/github/jub0h/taglib/android/core/CompressionLimits;Lio/github/jub0h/taglib/android/core/ScanLimits;I)V
+	public fun <init> (Ljava/lang/Long;IJIIJIJLio/github/jub0h/taglib/android/core/ContainerLimits;Lio/github/jub0h/taglib/android/core/CompressionLimits;Lio/github/jub0h/taglib/android/core/ScanLimits;II)V
+	public fun <init> (Ljava/lang/Long;IJIIJIJLio/github/jub0h/taglib/android/core/ContainerLimits;Lio/github/jub0h/taglib/android/core/CompressionLimits;Lio/github/jub0h/taglib/android/core/ScanLimits;IIJ)V
+	public fun <init> (Ljava/lang/Long;IJIIJIJLio/github/jub0h/taglib/android/core/ContainerLimits;Lio/github/jub0h/taglib/android/core/CompressionLimits;Lio/github/jub0h/taglib/android/core/ScanLimits;IIJI)V
+	public fun <init> (Ljava/lang/Long;IJIIJIJLio/github/jub0h/taglib/android/core/ContainerLimits;Lio/github/jub0h/taglib/android/core/CompressionLimits;Lio/github/jub0h/taglib/android/core/ScanLimits;IIJIJ)V
+	public fun <init> (Ljava/lang/Long;IJIIJIJLio/github/jub0h/taglib/android/core/ContainerLimits;Lio/github/jub0h/taglib/android/core/CompressionLimits;Lio/github/jub0h/taglib/android/core/ScanLimits;IIJIJJ)V
+	public fun <init> (Ljava/lang/Long;IJIIJIJLio/github/jub0h/taglib/android/core/ContainerLimits;Lio/github/jub0h/taglib/android/core/CompressionLimits;Lio/github/jub0h/taglib/android/core/ScanLimits;IIJIJJJ)V
+	public synthetic fun <init> (Ljava/lang/Long;IJIIJIJLio/github/jub0h/taglib/android/core/ContainerLimits;Lio/github/jub0h/taglib/android/core/CompressionLimits;Lio/github/jub0h/taglib/android/core/ScanLimits;IIJIJJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/Long;
+	public final fun component10 ()Lio/github/jub0h/taglib/android/core/CompressionLimits;
+	public final fun component11 ()Lio/github/jub0h/taglib/android/core/ScanLimits;
+	public final fun component12 ()I
+	public final fun component13 ()I
+	public final fun component14 ()J
+	public final fun component15 ()I
+	public final fun component16 ()J
+	public final fun component17 ()J
+	public final fun component18 ()J
+	public final fun component2 ()I
+	public final fun component3 ()J
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()J
+	public final fun component7 ()I
+	public final fun component8 ()J
+	public final fun component9 ()Lio/github/jub0h/taglib/android/core/ContainerLimits;
+	public final fun copy (Ljava/lang/Long;IJIIJIJLio/github/jub0h/taglib/android/core/ContainerLimits;Lio/github/jub0h/taglib/android/core/CompressionLimits;Lio/github/jub0h/taglib/android/core/ScanLimits;IIJIJJJ)Lio/github/jub0h/taglib/android/ResourceLimits;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/ResourceLimits;Ljava/lang/Long;IJIIJIJLio/github/jub0h/taglib/android/core/ContainerLimits;Lio/github/jub0h/taglib/android/core/CompressionLimits;Lio/github/jub0h/taglib/android/core/ScanLimits;IIJIJJJILjava/lang/Object;)Lio/github/jub0h/taglib/android/ResourceLimits;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCompressionLimits ()Lio/github/jub0h/taglib/android/core/CompressionLimits;
+	public final fun getContainerLimits ()Lio/github/jub0h/taglib/android/core/ContainerLimits;
+	public final fun getMaxArtworkBytes ()J
+	public final fun getMaxArtworkCount ()I
+	public final fun getMaxArtworkDescriptionBytes ()I
+	public final fun getMaxArtworkMimeBytes ()I
+	public final fun getMaxAttachmentBytes ()J
+	public final fun getMaxAttachmentCount ()I
+	public final fun getMaxEbmlBinaryElementBytes ()J
+	public final fun getMaxFileSizeBytes ()Ljava/lang/Long;
+	public final fun getMaxMetadataBytes ()J
+	public final fun getMaxSingleReadBytes ()I
+	public final fun getMaxTextFieldBytes ()I
+	public final fun getMaxTextFields ()I
+	public final fun getMaxTotalArtworkBytes ()J
+	public final fun getMaxTotalAttachmentBytes ()J
+	public final fun getMaxTotalEbmlBinaryBytes ()J
+	public final fun getScanLimits ()Lio/github/jub0h/taglib/android/core/ScanLimits;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/ResourceLimits$Companion {
+}
+
+public final class io/github/jub0h/taglib/android/ResourceProfile : java/lang/Enum {
+	public static final field RELAXED Lio/github/jub0h/taglib/android/ResourceProfile;
+	public static final field SAFE_DEFAULTS Lio/github/jub0h/taglib/android/ResourceProfile;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/ResourceProfile;
+	public static fun values ()[Lio/github/jub0h/taglib/android/ResourceProfile;
+}
+
+public final class io/github/jub0h/taglib/android/TagLib {
+	public static final field INSTANCE Lio/github/jub0h/taglib/android/TagLib;
+	public static final fun bindingVersion ()Ljava/lang/String;
+	public static final fun open (Landroid/content/Context;Landroid/net/Uri;)Lio/github/jub0h/taglib/android/TagSession;
+	public static final fun open (Landroid/content/Context;Landroid/net/Uri;Lio/github/jub0h/taglib/android/OpenOptions;)Lio/github/jub0h/taglib/android/TagSession;
+	public static final fun open (Landroid/content/Context;Ljava/io/File;)Lio/github/jub0h/taglib/android/TagSession;
+	public static final fun open (Landroid/content/Context;Ljava/io/File;Lio/github/jub0h/taglib/android/OpenOptions;)Lio/github/jub0h/taglib/android/TagSession;
+	public static final fun open (Landroid/content/Context;Ljava/lang/String;)Lio/github/jub0h/taglib/android/TagSession;
+	public static final fun open (Landroid/content/Context;Ljava/lang/String;Lio/github/jub0h/taglib/android/OpenOptions;)Lio/github/jub0h/taglib/android/TagSession;
+	public static final fun open (Landroid/os/ParcelFileDescriptor;)Lio/github/jub0h/taglib/android/TagSession;
+	public static final fun open (Landroid/os/ParcelFileDescriptor;Lio/github/jub0h/taglib/android/OpenOptions;)Lio/github/jub0h/taglib/android/TagSession;
+	public static final fun open (Ljava/io/File;)Lio/github/jub0h/taglib/android/TagSession;
+	public static final fun open (Ljava/io/File;Lio/github/jub0h/taglib/android/OpenOptions;)Lio/github/jub0h/taglib/android/TagSession;
+	public static final fun open (Ljava/lang/String;)Lio/github/jub0h/taglib/android/TagSession;
+	public static final fun open (Ljava/lang/String;Lio/github/jub0h/taglib/android/OpenOptions;)Lio/github/jub0h/taglib/android/TagSession;
+	public static synthetic fun open$default (Landroid/content/Context;Landroid/net/Uri;Lio/github/jub0h/taglib/android/OpenOptions;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/TagSession;
+	public static synthetic fun open$default (Landroid/content/Context;Ljava/io/File;Lio/github/jub0h/taglib/android/OpenOptions;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/TagSession;
+	public static synthetic fun open$default (Landroid/content/Context;Ljava/lang/String;Lio/github/jub0h/taglib/android/OpenOptions;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/TagSession;
+	public static synthetic fun open$default (Landroid/os/ParcelFileDescriptor;Lio/github/jub0h/taglib/android/OpenOptions;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/TagSession;
+	public static synthetic fun open$default (Ljava/io/File;Lio/github/jub0h/taglib/android/OpenOptions;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/TagSession;
+	public static synthetic fun open$default (Ljava/lang/String;Lio/github/jub0h/taglib/android/OpenOptions;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/TagSession;
+	public static final fun requestWritePermission (Landroid/content/Context;Ljava/util/List;)Landroid/content/IntentSender;
+	public static final fun version ()Lio/github/jub0h/taglib/android/toolkit/VersionNumber;
+}
+
+public final class io/github/jub0h/taglib/android/TagLibCleanupException : io/github/jub0h/taglib/android/TagLibException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public class io/github/jub0h/taglib/android/TagLibException : java/io/IOException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDiagnostic ()Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnostic;
+}
+
+public final class io/github/jub0h/taglib/android/TagLibInvalidAudioFileException : io/github/jub0h/taglib/android/TagLibException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public class io/github/jub0h/taglib/android/TagLibPermissionException : io/github/jub0h/taglib/android/TagLibException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/jub0h/taglib/android/TagLibPublishException : io/github/jub0h/taglib/android/TagLibException {
+	public fun <init> (Ljava/lang/String;Z)V
+	public fun <init> (Ljava/lang/String;ZLjava/lang/Throwable;)V
+	public fun <init> (Ljava/lang/String;ZLjava/lang/Throwable;Lio/github/jub0h/taglib/android/TagLibPublishException$Reason;)V
+	public synthetic fun <init> (Ljava/lang/String;ZLjava/lang/Throwable;Lio/github/jub0h/taglib/android/TagLibPublishException$Reason;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDestinationMayBeModified ()Z
+	public final fun getReason ()Lio/github/jub0h/taglib/android/TagLibPublishException$Reason;
+}
+
+public final class io/github/jub0h/taglib/android/TagLibPublishException$Reason : java/lang/Enum {
+	public static final field CONTENT_VERIFICATION_UNAVAILABLE Lio/github/jub0h/taglib/android/TagLibPublishException$Reason;
+	public static final field CONTENT_VERIFY_FAILED Lio/github/jub0h/taglib/android/TagLibPublishException$Reason;
+	public static final field PARTIAL_WRITE Lio/github/jub0h/taglib/android/TagLibPublishException$Reason;
+	public static final field PROVIDER_REJECTED Lio/github/jub0h/taglib/android/TagLibPublishException$Reason;
+	public static final field SOURCE_CHANGED Lio/github/jub0h/taglib/android/TagLibPublishException$Reason;
+	public static final field UNKNOWN Lio/github/jub0h/taglib/android/TagLibPublishException$Reason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/TagLibPublishException$Reason;
+	public static fun values ()[Lio/github/jub0h/taglib/android/TagLibPublishException$Reason;
+}
+
+public final class io/github/jub0h/taglib/android/TagLibReadException : io/github/jub0h/taglib/android/TagLibException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/jub0h/taglib/android/TagLibResourceLimitException : io/github/jub0h/taglib/android/TagLibException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;Ljava/lang/Long;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;Ljava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getActualValue ()Ljava/lang/Long;
+	public final fun getMaximumValue ()Ljava/lang/Long;
+	public final fun getResource ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/TagLibSourceChangedException : io/github/jub0h/taglib/android/TagLibException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public class io/github/jub0h/taglib/android/TagLibSourceException : io/github/jub0h/taglib/android/TagLibException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/jub0h/taglib/android/TagLibUnsupportedFormatException : io/github/jub0h/taglib/android/TagLibException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/jub0h/taglib/android/TagLibWritePermissionException : io/github/jub0h/taglib/android/TagLibPermissionException {
+	public fun <init> (Ljava/lang/String;Landroid/content/IntentSender;)V
+	public fun <init> (Ljava/lang/String;Landroid/content/IntentSender;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Landroid/content/IntentSender;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getIntentSender ()Landroid/content/IntentSender;
+}
+
+public final class io/github/jub0h/taglib/android/TagSession : io/github/jub0h/taglib/android/capability/AudioFileReader, io/github/jub0h/taglib/android/capability/MetadataEditor, io/github/jub0h/taglib/android/capability/PublicationSession, io/github/jub0h/taglib/android/core/AudioTag, java/io/Closeable {
+	public final fun addArtwork (Lio/github/jub0h/taglib/android/artwork/ArtworkInput;)Z
+	public final fun addAsfAttribute (Lio/github/jub0h/taglib/android/asf/AsfAttribute;)V
+	public final fun addId3v2Frame ([B)V
+	public final fun addId3v2TypedFrame (Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame;)V
+	public final fun addMatroskaAttachment (Lio/github/jub0h/taglib/android/matroska/MatroskaAttachmentInput;)Z
+	public final fun addMatroskaSimpleTag (Lio/github/jub0h/taglib/android/matroska/MatroskaSimpleTag;)Z
+	public final fun addMp4CoverArt (Lio/github/jub0h/taglib/android/mp4/Mp4CoverArt;)Z
+	public final fun apeItem (Ljava/lang/String;)Lio/github/jub0h/taglib/android/ape/ApeItem;
+	public final fun apeItems ()Ljava/util/List;
+	public fun artwork ()Ljava/util/List;
+	public final fun artworkFormatDetails ()Lio/github/jub0h/taglib/android/artwork/ArtworkFormatDetails;
+	public final fun asfAttributes ()Ljava/util/List;
+	public final fun asfAttributes (Ljava/lang/String;)Ljava/util/List;
+	public fun close ()V
+	public final fun complexProperties (Lio/github/jub0h/taglib/android/core/AudioTagType;Ljava/lang/String;)Ljava/util/List;
+	public final fun complexProperties (Ljava/lang/String;)Ljava/util/List;
+	public final fun complexPropertyKeys ()Ljava/util/List;
+	public final fun complexPropertyKeys (Lio/github/jub0h/taglib/android/core/AudioTagType;)Ljava/util/List;
+	public final fun createTag (Lio/github/jub0h/taglib/android/core/AudioTagType;)V
+	public final fun getAiffAudioProperties ()Lio/github/jub0h/taglib/android/riff/AiffAudioProperties;
+	public fun getAlbum ()Ljava/lang/String;
+	public final fun getApeAudioProperties ()Lio/github/jub0h/taglib/android/ape/ApeAudioProperties;
+	public final fun getApeFileInfo ()Lio/github/jub0h/taglib/android/ape/ApeFileInfo;
+	public final fun getApeTagInfo ()Lio/github/jub0h/taglib/android/ape/ApeTagInfo;
+	public fun getArtist ()Ljava/lang/String;
+	public final fun getArtwork (I)Lio/github/jub0h/taglib/android/artwork/EmbeddedPicture;
+	public final fun getAsfAudioProperties ()Lio/github/jub0h/taglib/android/asf/AsfAudioProperties;
+	public fun getAudioProperties ()Lio/github/jub0h/taglib/android/core/AudioProperties;
+	public fun getComment ()Ljava/lang/String;
+	public final fun getDsdiffAudioProperties ()Lio/github/jub0h/taglib/android/simpleformats/DsdiffAudioProperties;
+	public final fun getDsdiffChunkSnapshot ()Lio/github/jub0h/taglib/android/simpleformats/DsdiffChunkSnapshot;
+	public final fun getDsfAudioProperties ()Lio/github/jub0h/taglib/android/simpleformats/DsfAudioProperties;
+	public final fun getFlacAudioProperties ()Lio/github/jub0h/taglib/android/flac/FlacAudioProperties;
+	public final fun getFlacBextData ()[B
+	public final fun getFlacIXMLData ()Ljava/lang/String;
+	public final fun getFlacMetadataInfo ()Lio/github/jub0h/taglib/android/flac/FlacMetadataInfo;
+	public fun getFormatInfo ()Lio/github/jub0h/taglib/android/core/AudioFormatInfo;
+	public fun getGenre ()Ljava/lang/String;
+	public final fun getIoMetrics ()Lio/github/jub0h/taglib/android/diagnostics/TagSessionMetrics;
+	public final fun getItAudioProperties ()Lio/github/jub0h/taglib/android/tracker/ItAudioProperties;
+	public final fun getMatroskaAudioProperties ()Lio/github/jub0h/taglib/android/matroska/MatroskaAudioProperties;
+	public final fun getModAudioProperties ()Lio/github/jub0h/taglib/android/tracker/ModAudioProperties;
+	public final fun getMp4AudioProperties ()Lio/github/jub0h/taglib/android/mp4/Mp4AudioProperties;
+	public final fun getMpcAudioProperties ()Lio/github/jub0h/taglib/android/simpleformats/MpcAudioProperties;
+	public final fun getMpegProperties ()Lio/github/jub0h/taglib/android/mpeg/MpegAudioProperties;
+	public final fun getOggContainerInfo ()Lio/github/jub0h/taglib/android/ogg/OggContainerInfo;
+	public final fun getOggFlacAudioProperties ()Lio/github/jub0h/taglib/android/flac/FlacAudioProperties;
+	public final fun getOpusAudioProperties ()Lio/github/jub0h/taglib/android/simpleformats/OpusAudioProperties;
+	public final fun getRiffChunkSnapshot ()Lio/github/jub0h/taglib/android/riff/RiffChunkSnapshot;
+	public final fun getS3mAudioProperties ()Lio/github/jub0h/taglib/android/tracker/S3mAudioProperties;
+	public final fun getShortenAudioProperties ()Lio/github/jub0h/taglib/android/simpleformats/ShortenAudioProperties;
+	public final fun getSpeexAudioProperties ()Lio/github/jub0h/taglib/android/simpleformats/SpeexAudioProperties;
+	public fun getState ()Lio/github/jub0h/taglib/android/publication/TagSessionState;
+	public fun getTitle ()Ljava/lang/String;
+	public fun getTrack ()Ljava/lang/Integer;
+	public final fun getTtaAudioProperties ()Lio/github/jub0h/taglib/android/simpleformats/TtaAudioProperties;
+	public fun getUnsupportedData ()Ljava/util/List;
+	public final fun getVorbisAudioProperties ()Lio/github/jub0h/taglib/android/simpleformats/VorbisAudioProperties;
+	public final fun getWavAudioProperties ()Lio/github/jub0h/taglib/android/riff/WavAudioProperties;
+	public final fun getWavBextData ()[B
+	public final fun getWavBroadcastInfo ()Lio/github/jub0h/taglib/android/riff/WavBroadcastInfo;
+	public final fun getWavIXMLData ()Ljava/lang/String;
+	public final fun getWavPackAudioProperties ()Lio/github/jub0h/taglib/android/simpleformats/WavPackAudioProperties;
+	public final fun getXiphCommentInfo ()Lio/github/jub0h/taglib/android/simpleformats/XiphCommentInfo;
+	public final fun getXmAudioProperties ()Lio/github/jub0h/taglib/android/tracker/XmAudioProperties;
+	public fun getYear ()Ljava/lang/Integer;
+	public final fun hasAsfAttribute (Ljava/lang/String;)Z
+	public final fun hasMp4Tag ()Z
+	public final fun hasTag (Lio/github/jub0h/taglib/android/core/AudioTagType;)Z
+	public final fun id3v1GenreNumber ()Ljava/lang/Integer;
+	public final fun id3v1TagInfo ()Lio/github/jub0h/taglib/android/id3/v1/Id3v1TagInfo;
+	public final fun id3v2Frame (I)Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameInfo;
+	public final fun id3v2Frames ()Ljava/util/List;
+	public final fun id3v2Frames (Ljava/lang/String;)Ljava/util/List;
+	public final fun id3v2TagInfo ()Lio/github/jub0h/taglib/android/id3/v2/Id3v2TagInfo;
+	public final fun id3v2TypedFrames ()Ljava/util/List;
+	public final fun isClosed ()Z
+	public final fun matroskaAttachments ()Ljava/util/List;
+	public final fun matroskaChapterEditions ()Ljava/util/List;
+	public final fun matroskaCuePoints ()Ljava/util/List;
+	public final fun matroskaEbmlSnapshot ()Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlSnapshot;
+	public final fun matroskaSeekHeadEntries ()Ljava/util/List;
+	public final fun matroskaSimpleTags ()Ljava/util/List;
+	public final fun matroskaTracks ()Ljava/util/List;
+	public final fun mergeProperties (Lio/github/jub0h/taglib/android/core/AudioTagType;Ljava/util/Map;)Lio/github/jub0h/taglib/android/publication/TagWriteResult;
+	public final fun mergeProperties (Ljava/util/Map;)Lio/github/jub0h/taglib/android/publication/TagWriteResult;
+	public fun metadataPreservationReport ()Lio/github/jub0h/taglib/android/preservation/MetadataPreservationReport;
+	public final fun mp4AtomPayload (Lio/github/jub0h/taglib/android/mp4/Mp4Atom;)[B
+	public final fun mp4Atoms ()Ljava/util/List;
+	public final fun mp4Chapters (Lio/github/jub0h/taglib/android/mp4/Mp4ChapterSystem;)Lio/github/jub0h/taglib/android/mp4/Mp4ChapterList;
+	public final fun mp4CoverArt ()Ljava/util/List;
+	public final fun mp4Item (Ljava/lang/String;)Lio/github/jub0h/taglib/android/mp4/Mp4Item;
+	public final fun mp4ItemHandler (Ljava/lang/String;)Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public final fun mp4Items ()Ljava/util/List;
+	public fun prepareSave ()Lio/github/jub0h/taglib/android/publication/SavePlan;
+	public fun properties ()Ljava/util/Map;
+	public final fun properties (Lio/github/jub0h/taglib/android/core/AudioTagType;)Ljava/util/Map;
+	public fun publish ()Lio/github/jub0h/taglib/android/publication/TagPublicationResult;
+	public fun publish (Lio/github/jub0h/taglib/android/publication/PublishMode;)Lio/github/jub0h/taglib/android/publication/TagPublicationResult;
+	public final fun read (Ljava/util/Set;ZZZ)Lio/github/jub0h/taglib/android/core/BatchReadResult;
+	public static synthetic fun read$default (Lio/github/jub0h/taglib/android/TagSession;Ljava/util/Set;ZZZILjava/lang/Object;)Lio/github/jub0h/taglib/android/core/BatchReadResult;
+	public final fun readDsdiffChunkData (I)[B
+	public final fun readMatroskaAttachment (I)[B
+	public final fun readMatroskaEbmlBinaryElement (I)[B
+	public final fun readOggPage (I)Lio/github/jub0h/taglib/android/ogg/OggPageData;
+	public final fun readRiffChunkData (I)[B
+	public final fun removeAllArtwork ()Z
+	public final fun removeAllMatroskaAttachments ()Z
+	public final fun removeAllMatroskaSimpleTags ()Z
+	public final fun removeAllMp4CoverArt ()Z
+	public final fun removeApeItem (Ljava/lang/String;)V
+	public final fun removeArtwork (I)Z
+	public final fun removeAsfAttribute (Ljava/lang/String;)V
+	public final fun removeId3v2Frame (I)V
+	public final fun removeId3v2Frames (Ljava/lang/String;)V
+	public final fun removeMatroskaAttachment (I)Z
+	public final fun removeMatroskaSimpleTag (I)Z
+	public final fun removeMp4Chapters (Lio/github/jub0h/taglib/android/mp4/Mp4ChapterSystem;)Z
+	public final fun removeMp4CoverArt (I)Z
+	public final fun removeMp4Item (Ljava/lang/String;)V
+	public final fun removeProperties (Lio/github/jub0h/taglib/android/core/AudioTagType;Ljava/util/Set;)Lio/github/jub0h/taglib/android/publication/TagWriteResult;
+	public final fun removeProperties (Ljava/util/Set;)Lio/github/jub0h/taglib/android/publication/TagWriteResult;
+	public final fun removeUnsupportedProperties (Lio/github/jub0h/taglib/android/core/AudioTagType;Ljava/util/Set;)V
+	public fun removeUnsupportedProperties (Ljava/util/Set;)V
+	public final fun removeWavInfoField (Ljava/lang/String;)V
+	public final fun replaceArtwork (ILio/github/jub0h/taglib/android/artwork/ArtworkInput;)Z
+	public final fun replaceId3v2Frame (I[B)V
+	public final fun replaceId3v2TypedFrame (ILio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame;)V
+	public final fun replaceMatroskaAttachment (ILio/github/jub0h/taglib/android/matroska/MatroskaAttachmentInput;)Z
+	public final fun replaceMatroskaSimpleTag (ILio/github/jub0h/taglib/android/matroska/MatroskaSimpleTag;)Z
+	public final fun replaceMp4CoverArt (ILio/github/jub0h/taglib/android/mp4/Mp4CoverArt;)Z
+	public fun save ()V
+	public final fun save (Lio/github/jub0h/taglib/android/id3/v2/Id3v2WriteVersion;)V
+	public final fun save (Lio/github/jub0h/taglib/android/matroska/MatroskaWriteStyle;)V
+	public fun setAlbum (Ljava/lang/String;)V
+	public final fun setApeItem (Lio/github/jub0h/taglib/android/ape/ApeItem;)V
+	public fun setArtist (Ljava/lang/String;)V
+	public final fun setAsfAttribute (Lio/github/jub0h/taglib/android/asf/AsfAttribute;)V
+	public final fun setAsfAttributes (Ljava/lang/String;Ljava/util/List;)V
+	public fun setComment (Ljava/lang/String;)V
+	public final fun setComplexProperties (Lio/github/jub0h/taglib/android/core/AudioTagType;Ljava/lang/String;Ljava/util/List;)Z
+	public final fun setComplexProperties (Ljava/lang/String;Ljava/util/List;)Z
+	public final fun setFlacBextData ([B)V
+	public final fun setFlacIXMLData (Ljava/lang/String;)V
+	public fun setGenre (Ljava/lang/String;)V
+	public final fun setId3v1GenreNumber (I)V
+	public final fun setMatroskaChapterEditions (Ljava/util/List;)Z
+	public final fun setMp4Chapters (Lio/github/jub0h/taglib/android/mp4/Mp4ChapterSystem;Ljava/util/List;)Z
+	public final fun setMp4CoverArt (Ljava/util/List;)Z
+	public final fun setMp4Item (Lio/github/jub0h/taglib/android/mp4/Mp4Item;)V
+	public final fun setProperties (Lio/github/jub0h/taglib/android/core/AudioTagType;Ljava/util/Map;)Lio/github/jub0h/taglib/android/publication/TagWriteResult;
+	public fun setProperties (Ljava/util/Map;)Lio/github/jub0h/taglib/android/publication/TagWriteResult;
+	public fun setTitle (Ljava/lang/String;)V
+	public fun setTrack (Ljava/lang/Integer;)V
+	public final fun setWavBextData ([B)V
+	public final fun setWavIXMLData (Ljava/lang/String;)V
+	public final fun setWavInfoField (Ljava/lang/String;Ljava/lang/String;)V
+	public fun setYear (Ljava/lang/Integer;)V
+	public final fun stripTag (Lio/github/jub0h/taglib/android/core/AudioTagType;)V
+	public fun tagSnapshots ()Ljava/util/List;
+	public final fun updateProperties (Lio/github/jub0h/taglib/android/core/AudioTagType;Ljava/util/Map;)Lio/github/jub0h/taglib/android/publication/TagWriteResult;
+	public final fun updateProperties (Ljava/util/Map;)Lio/github/jub0h/taglib/android/publication/TagWriteResult;
+	public final fun wavInfoField (Ljava/lang/String;)Lio/github/jub0h/taglib/android/riff/WavInfoField;
+	public final fun wavInfoFields ()Ljava/util/List;
+	public final fun writeTransaction (Lio/github/jub0h/taglib/android/id3/v2/Id3v2WriteVersion;Lkotlin/jvm/functions/Function1;)Lio/github/jub0h/taglib/android/publication/TagWriteTransactionResult;
+	public final fun writeTransaction (Lio/github/jub0h/taglib/android/matroska/MatroskaWriteStyle;Lkotlin/jvm/functions/Function1;)Lio/github/jub0h/taglib/android/publication/TagWriteTransactionResult;
+	public final fun writeTransaction (Lkotlin/jvm/functions/Function1;)Lio/github/jub0h/taglib/android/publication/TagWriteTransactionResult;
+}
+
+public final class io/github/jub0h/taglib/android/ape/ApeAudioProperties {
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()J
+	public final fun component4 ()J
+	public final fun component5 ()I
+	public final fun component6 ()I
+	public final fun component7 ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitrateKbps ()I
+	public final fun getBitsPerSample ()I
+	public final fun getChannels ()I
+	public final fun getDurationMillis ()J
+	public final fun getSampleFrames ()J
+	public final fun getSampleRateHz ()I
+	public final fun getVersion ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/ape/ApeFileInfo {
+	public final fun component1 ()Z
+	public final fun component2 ()Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHasApeTag ()Z
+	public final fun getHasID3v1Tag ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/ape/ApeItem {
+	public fun <init> (Ljava/lang/String;Lio/github/jub0h/taglib/android/ape/ApeItemValue;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/github/jub0h/taglib/android/ape/ApeItemValue;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lio/github/jub0h/taglib/android/ape/ApeItemValue;
+	public final fun component3 ()Z
+	public final fun copy (Ljava/lang/String;Lio/github/jub0h/taglib/android/ape/ApeItemValue;Z)Lio/github/jub0h/taglib/android/ape/ApeItem;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/ape/ApeItem;Ljava/lang/String;Lio/github/jub0h/taglib/android/ape/ApeItemValue;ZILjava/lang/Object;)Lio/github/jub0h/taglib/android/ape/ApeItem;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getValue ()Lio/github/jub0h/taglib/android/ape/ApeItemValue;
+	public fun hashCode ()I
+	public final fun isReadOnly ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/jub0h/taglib/android/ape/ApeItemValue {
+}
+
+public final class io/github/jub0h/taglib/android/ape/ApeItemValue$Binary : io/github/jub0h/taglib/android/ape/ApeItemValue {
+	public fun <init> ([B)V
+	public final fun getData ()[B
+}
+
+public final class io/github/jub0h/taglib/android/ape/ApeItemValue$Locator : io/github/jub0h/taglib/android/ape/ApeItemValue {
+	public fun <init> ([B)V
+	public final fun getData ()[B
+}
+
+public final class io/github/jub0h/taglib/android/ape/ApeItemValue$Reserved : io/github/jub0h/taglib/android/ape/ApeItemValue {
+	public fun <init> ([B)V
+	public final fun getData ()[B
+}
+
+public final class io/github/jub0h/taglib/android/ape/ApeItemValue$Text : io/github/jub0h/taglib/android/ape/ApeItemValue {
+	public fun <init> (Ljava/util/List;)V
+	public final fun getValues ()Ljava/util/List;
+}
+
+public final class io/github/jub0h/taglib/android/ape/ApeTagInfo {
+	public final fun component1 ()Z
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/Boolean;
+	public final fun component4 ()Ljava/lang/Boolean;
+	public final fun component5 ()Ljava/lang/Integer;
+	public final fun component6 ()I
+	public final fun component7 ()Ljava/lang/Long;
+	public final fun component8 ()Ljava/lang/Long;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCompleteTagSizeBytes ()Ljava/lang/Long;
+	public final fun getDeclaredItemCount ()Ljava/lang/Integer;
+	public final fun getFooterPresent ()Ljava/lang/Boolean;
+	public final fun getFooterVersion ()Ljava/lang/Integer;
+	public final fun getHeaderPresent ()Ljava/lang/Boolean;
+	public final fun getParsedItemCount ()I
+	public final fun getPresentInSource ()Z
+	public final fun getTagSizeBytes ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/artwork/ArtworkFormatDetails {
+	public static final field Companion Lio/github/jub0h/taglib/android/artwork/ArtworkFormatDetails$Companion;
+	public final fun component1 ()Lio/github/jub0h/taglib/android/artwork/ArtworkStorageFormat;
+	public final fun component10 ()Z
+	public final fun component11 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public final fun component6 ()Z
+	public final fun component7 ()Z
+	public final fun component8 ()Z
+	public final fun component9 ()Ljava/lang/Integer;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFormatMutationSupported ()Z
+	public final fun getHasNativeImageFormatEnum ()Z
+	public final fun getLimitation ()Ljava/lang/String;
+	public final fun getMaximumPictureCount ()Ljava/lang/Integer;
+	public final fun getNativeTypeName ()Ljava/lang/String;
+	public final fun getStorageFormat ()Lio/github/jub0h/taglib/android/artwork/ArtworkStorageFormat;
+	public final fun getSupportsDescription ()Z
+	public final fun getSupportsDimensions ()Z
+	public final fun getSupportsMultiplePictures ()Z
+	public final fun getSupportsPictureType ()Z
+	public final fun getSupportsTextEncoding ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/artwork/ArtworkFormatDetails$Companion {
+}
+
+public final class io/github/jub0h/taglib/android/artwork/ArtworkInfo {
+	public fun <init> (IJLjava/lang/String;Ljava/lang/String;Lio/github/jub0h/taglib/android/artwork/PictureType;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;)V
+	public final fun component1 ()I
+	public final fun component10 ()Ljava/lang/Integer;
+	public final fun component2 ()J
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/Integer;
+	public final fun component8 ()Ljava/lang/Integer;
+	public final fun component9 ()Ljava/lang/Integer;
+	public final fun copy (IJLjava/lang/String;Ljava/lang/String;Lio/github/jub0h/taglib/android/artwork/PictureType;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;)Lio/github/jub0h/taglib/android/artwork/ArtworkInfo;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/artwork/ArtworkInfo;IJLjava/lang/String;Ljava/lang/String;Lio/github/jub0h/taglib/android/artwork/PictureType;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/artwork/ArtworkInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColorDepth ()Ljava/lang/Integer;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getHeight ()Ljava/lang/Integer;
+	public final fun getIndex ()I
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getNativeType ()Ljava/lang/String;
+	public final fun getNumberOfColors ()Ljava/lang/Integer;
+	public final fun getSizeBytes ()J
+	public final fun getType ()Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public final fun getWidth ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/artwork/ArtworkInput {
+	public fun <init> ([BLjava/lang/String;)V
+	public fun <init> ([BLjava/lang/String;Ljava/lang/String;)V
+	public fun <init> ([BLjava/lang/String;Ljava/lang/String;Lio/github/jub0h/taglib/android/artwork/PictureType;)V
+	public fun <init> ([BLjava/lang/String;Ljava/lang/String;Lio/github/jub0h/taglib/android/artwork/PictureType;Ljava/lang/String;)V
+	public fun <init> ([BLjava/lang/String;Ljava/lang/String;Lio/github/jub0h/taglib/android/artwork/PictureType;Ljava/lang/String;Ljava/lang/Integer;)V
+	public fun <init> ([BLjava/lang/String;Ljava/lang/String;Lio/github/jub0h/taglib/android/artwork/PictureType;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;)V
+	public fun <init> ([BLjava/lang/String;Ljava/lang/String;Lio/github/jub0h/taglib/android/artwork/PictureType;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;)V
+	public fun <init> ([BLjava/lang/String;Ljava/lang/String;Lio/github/jub0h/taglib/android/artwork/PictureType;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;)V
+	public synthetic fun <init> ([BLjava/lang/String;Ljava/lang/String;Lio/github/jub0h/taglib/android/artwork/PictureType;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColorDepth ()Ljava/lang/Integer;
+	public final fun getData ()[B
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getHeight ()Ljava/lang/Integer;
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getNativeType ()Ljava/lang/String;
+	public final fun getNumberOfColors ()Ljava/lang/Integer;
+	public final fun getSizeBytes ()J
+	public final fun getType ()Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public final fun getWidth ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/artwork/ArtworkStorageFormat : java/lang/Enum {
+	public static final field APE_COVER_ART Lio/github/jub0h/taglib/android/artwork/ArtworkStorageFormat;
+	public static final field ASF_WM_PICTURE Lio/github/jub0h/taglib/android/artwork/ArtworkStorageFormat;
+	public static final field FLAC_PICTURE_BLOCK Lio/github/jub0h/taglib/android/artwork/ArtworkStorageFormat;
+	public static final field ID3V2_APIC Lio/github/jub0h/taglib/android/artwork/ArtworkStorageFormat;
+	public static final field MATROSKA_ATTACHMENTS Lio/github/jub0h/taglib/android/artwork/ArtworkStorageFormat;
+	public static final field MP4_COVR Lio/github/jub0h/taglib/android/artwork/ArtworkStorageFormat;
+	public static final field TAGLIB_COMPLEX_PROPERTY Lio/github/jub0h/taglib/android/artwork/ArtworkStorageFormat;
+	public static final field UNSUPPORTED Lio/github/jub0h/taglib/android/artwork/ArtworkStorageFormat;
+	public static final field XIPH_COMMENT_PICTURE Lio/github/jub0h/taglib/android/artwork/ArtworkStorageFormat;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/artwork/ArtworkStorageFormat;
+	public static fun values ()[Lio/github/jub0h/taglib/android/artwork/ArtworkStorageFormat;
+}
+
+public final class io/github/jub0h/taglib/android/artwork/EmbeddedPicture {
+	public synthetic fun <init> (Lio/github/jub0h/taglib/android/artwork/ArtworkInfo;[BZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getData ()[B
+	public final fun getInfo ()Lio/github/jub0h/taglib/android/artwork/ArtworkInfo;
+	public final fun getSizeBytes ()J
+}
+
+public final class io/github/jub0h/taglib/android/artwork/PictureType : java/lang/Enum {
+	public static final field ARTIST Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field BACK_COVER Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field BAND Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field BAND_LOGO Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field BRIGHT_COLORED_FISH Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field COMPOSER Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field CONDUCTOR Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field Companion Lio/github/jub0h/taglib/android/artwork/PictureType$Companion;
+	public static final field DURING_PERFORMANCE Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field DURING_RECORDING Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field FILE_ICON Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field FRONT_COVER Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field ILLUSTRATION Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field LEAD_ARTIST Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field LEAFLET Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field LYRICIST Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field MEDIA Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field OTHER Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field OTHER_FILE_ICON Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field PUBLISHER_LOGO Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field RECORDING_LOCATION Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field UNKNOWN Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static final field VIDEO_CAPTURE Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/artwork/PictureType;
+	public static fun values ()[Lio/github/jub0h/taglib/android/artwork/PictureType;
+}
+
+public final class io/github/jub0h/taglib/android/artwork/PictureType$Companion {
+}
+
+public final class io/github/jub0h/taglib/android/asf/AsfAttribute {
+	public fun <init> (Ljava/lang/String;Lio/github/jub0h/taglib/android/asf/AsfAttributeValue;II)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/github/jub0h/taglib/android/asf/AsfAttributeValue;IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lio/github/jub0h/taglib/android/asf/AsfAttributeValue;
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun copy (Ljava/lang/String;Lio/github/jub0h/taglib/android/asf/AsfAttributeValue;II)Lio/github/jub0h/taglib/android/asf/AsfAttribute;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/asf/AsfAttribute;Ljava/lang/String;Lio/github/jub0h/taglib/android/asf/AsfAttributeValue;IIILjava/lang/Object;)Lio/github/jub0h/taglib/android/asf/AsfAttribute;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLanguage ()I
+	public final fun getName ()Ljava/lang/String;
+	public final fun getStream ()I
+	public final fun getValue ()Lio/github/jub0h/taglib/android/asf/AsfAttributeValue;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/jub0h/taglib/android/asf/AsfAttributeValue {
+}
+
+public final class io/github/jub0h/taglib/android/asf/AsfAttributeValue$Binary : io/github/jub0h/taglib/android/asf/AsfAttributeValue {
+	public fun <init> ([B)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getData ()[B
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/asf/AsfAttributeValue$BooleanValue : io/github/jub0h/taglib/android/asf/AsfAttributeValue {
+	public fun <init> (Z)V
+	public final fun component1 ()Z
+	public final fun copy (Z)Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$BooleanValue;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$BooleanValue;ZILjava/lang/Object;)Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$BooleanValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/asf/AsfAttributeValue$DWord : io/github/jub0h/taglib/android/asf/AsfAttributeValue {
+	public fun <init> (J)V
+	public final fun component1 ()J
+	public final fun copy (J)Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$DWord;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$DWord;JILjava/lang/Object;)Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$DWord;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/asf/AsfAttributeValue$Guid : io/github/jub0h/taglib/android/asf/AsfAttributeValue {
+	public fun <init> ([B)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getData ()[B
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/asf/AsfAttributeValue$Picture : io/github/jub0h/taglib/android/asf/AsfAttributeValue {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[B)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getData ()[B
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getPictureType ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/asf/AsfAttributeValue$QWord : io/github/jub0h/taglib/android/asf/AsfAttributeValue {
+	public fun <init> (J)V
+	public final fun component1 ()J
+	public final fun copy (J)Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$QWord;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$QWord;JILjava/lang/Object;)Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$QWord;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/asf/AsfAttributeValue$Text : io/github/jub0h/taglib/android/asf/AsfAttributeValue {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$Text;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$Text;Ljava/lang/String;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$Text;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/asf/AsfAttributeValue$Word : io/github/jub0h/taglib/android/asf/AsfAttributeValue {
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$Word;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$Word;IILjava/lang/Object;)Lio/github/jub0h/taglib/android/asf/AsfAttributeValue$Word;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/asf/AsfAudioCodec : java/lang/Enum {
+	public static final field UNKNOWN Lio/github/jub0h/taglib/android/asf/AsfAudioCodec;
+	public static final field WMA1 Lio/github/jub0h/taglib/android/asf/AsfAudioCodec;
+	public static final field WMA2 Lio/github/jub0h/taglib/android/asf/AsfAudioCodec;
+	public static final field WMA9_LOSSLESS Lio/github/jub0h/taglib/android/asf/AsfAudioCodec;
+	public static final field WMA9_PRO Lio/github/jub0h/taglib/android/asf/AsfAudioCodec;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/asf/AsfAudioCodec;
+	public static fun values ()[Lio/github/jub0h/taglib/android/asf/AsfAudioCodec;
+}
+
+public final class io/github/jub0h/taglib/android/asf/AsfAudioProperties {
+	public final fun component1 ()Ljava/lang/Integer;
+	public final fun component2 ()Lio/github/jub0h/taglib/android/asf/AsfAudioCodec;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitsPerSample ()Ljava/lang/Integer;
+	public final fun getCodec ()Lio/github/jub0h/taglib/android/asf/AsfAudioCodec;
+	public final fun getCodecDescription ()Ljava/lang/String;
+	public final fun getCodecName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isEncrypted ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/jub0h/taglib/android/capability/AudioFileReader {
+	public abstract fun artwork ()Ljava/util/List;
+	public abstract fun getAudioProperties ()Lio/github/jub0h/taglib/android/core/AudioProperties;
+	public abstract fun getFormatInfo ()Lio/github/jub0h/taglib/android/core/AudioFormatInfo;
+	public abstract fun metadataPreservationReport ()Lio/github/jub0h/taglib/android/preservation/MetadataPreservationReport;
+	public abstract fun tagSnapshots ()Ljava/util/List;
+}
+
+public abstract interface class io/github/jub0h/taglib/android/capability/MetadataEditor {
+	public abstract fun getState ()Lio/github/jub0h/taglib/android/publication/TagSessionState;
+	public abstract fun prepareSave ()Lio/github/jub0h/taglib/android/publication/SavePlan;
+	public abstract fun save ()V
+}
+
+public abstract interface class io/github/jub0h/taglib/android/capability/PublicationSession {
+	public abstract fun publish ()Lio/github/jub0h/taglib/android/publication/TagPublicationResult;
+	public abstract fun publish (Lio/github/jub0h/taglib/android/publication/PublishMode;)Lio/github/jub0h/taglib/android/publication/TagPublicationResult;
+}
+
+public final class io/github/jub0h/taglib/android/core/AudioCapability : java/lang/Enum {
+	public static final field ADVANCED_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field ADVANCED_PROPERTIES_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field AIFF_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field APE_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field APE_FILE_INFO_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field APE_ITEMS_CREATE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field APE_ITEMS_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field APE_ITEMS_REMOVE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field APE_ITEMS_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field ASF_ATTRIBUTES_CREATE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field ASF_ATTRIBUTES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field ASF_ATTRIBUTES_REMOVE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field ASF_ATTRIBUTES_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field ASF_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field ATTACHMENTS_CREATE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field ATTACHMENTS_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field ATTACHMENTS_REMOVE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field ATTACHMENTS_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field CHAPTERS_CREATE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field CHAPTERS_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field CHAPTERS_REMOVE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field CHAPTERS_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field COMMON_TAG_CREATE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field COMMON_TAG_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field COMMON_TAG_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field CONTAINER_CHUNKS_CREATE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field CONTAINER_CHUNKS_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field CONTAINER_CHUNKS_REMOVE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field CONTAINER_CHUNKS_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field DSDIFF_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field DSF_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field EMBEDDED_PICTURES_CREATE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field EMBEDDED_PICTURES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field EMBEDDED_PICTURES_REMOVE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field EMBEDDED_PICTURES_REPLACE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field EMBEDDED_PICTURES_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field FORMAT_SPECIFIC_METADATA_CREATE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field FORMAT_SPECIFIC_METADATA_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field FORMAT_SPECIFIC_METADATA_REMOVE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field FORMAT_SPECIFIC_METADATA_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field ID3_FRAMES_CREATE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field ID3_FRAMES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field ID3_FRAMES_REMOVE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field ID3_FRAMES_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field IT_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MATROSKA_ATTACHMENTS_CREATE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MATROSKA_ATTACHMENTS_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MATROSKA_ATTACHMENTS_REMOVE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MATROSKA_ATTACHMENTS_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MATROSKA_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MATROSKA_CUES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MATROSKA_EBML_BINARY_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MATROSKA_EBML_ELEMENTS_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MATROSKA_SEEK_HEAD_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MATROSKA_SIMPLE_TAGS_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MATROSKA_SIMPLE_TAGS_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MATROSKA_TRACKS_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MOD_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MP4_ATOMS_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MP4_ITEMS_CREATE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MP4_ITEMS_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MP4_ITEMS_REMOVE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MP4_ITEMS_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MPC_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field MULTI_VALUE_PROPERTIES Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field RAW_METADATA_PRESERVATION Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field RAW_METADATA_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field RAW_METADATA_REMOVE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field RAW_METADATA_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field RIFF_CHUNKS_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field RIFF_INFO_FIELDS_CREATE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field RIFF_INFO_FIELDS_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field RIFF_INFO_FIELDS_REMOVE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field RIFF_INFO_FIELDS_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field S3M_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field SHORTEN_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field TTA_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field UNKNOWN_METADATA_PRESERVATION Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field WAVPACK_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field WAV_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field WAV_BROADCAST_METADATA_CREATE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field WAV_BROADCAST_METADATA_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field WAV_BROADCAST_METADATA_REMOVE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field WAV_BROADCAST_METADATA_WRITE Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static final field XM_AUDIO_PROPERTIES_READ Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/core/AudioCapability;
+	public static fun values ()[Lio/github/jub0h/taglib/android/core/AudioCapability;
+}
+
+public final class io/github/jub0h/taglib/android/core/AudioFileStructure : java/lang/Enum {
+	public static final field FLAC_BEXT Lio/github/jub0h/taglib/android/core/AudioFileStructure;
+	public static final field FLAC_IXML Lio/github/jub0h/taglib/android/core/AudioFileStructure;
+	public static final field MATROSKA_ATTACHMENTS Lio/github/jub0h/taglib/android/core/AudioFileStructure;
+	public static final field MATROSKA_CHAPTERS Lio/github/jub0h/taglib/android/core/AudioFileStructure;
+	public static final field MATROSKA_OTHER_COMPLEX_ELEMENTS Lio/github/jub0h/taglib/android/core/AudioFileStructure;
+	public static final field MATROSKA_TAGS Lio/github/jub0h/taglib/android/core/AudioFileStructure;
+	public static final field WAV_BEXT Lio/github/jub0h/taglib/android/core/AudioFileStructure;
+	public static final field WAV_IXML Lio/github/jub0h/taglib/android/core/AudioFileStructure;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/core/AudioFileStructure;
+	public static fun values ()[Lio/github/jub0h/taglib/android/core/AudioFileStructure;
+}
+
+public final class io/github/jub0h/taglib/android/core/AudioFormat : java/lang/Enum {
+	public static final field AIFF Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field APE Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field ASF Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field DSDIFF Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field DSF Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field FLAC Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field IT Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field MATROSKA Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field MOD Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field MP4 Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field MPC Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field MPEG Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field OGG_FLAC Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field OGG_OPUS Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field OGG_SPEEX Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field OGG_VORBIS Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field S3M Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field SHORTEN Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field TRUEAUDIO Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field WAV Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field WAVPACK Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static final field XM Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public static fun values ()[Lio/github/jub0h/taglib/android/core/AudioFormat;
+}
+
+public final class io/github/jub0h/taglib/android/core/AudioFormatInfo {
+	public static final field Companion Lio/github/jub0h/taglib/android/core/AudioFormatInfo$Companion;
+	public synthetic fun <init> (Lio/github/jub0h/taglib/android/core/AudioFormat;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;ZLjava/util/Set;Ljava/util/Set;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAvailableTagTypes ()Ljava/util/Set;
+	public final fun getCapabilities ()Ljava/util/Set;
+	public final fun getFormat ()Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public final fun getFormatCapabilities ()Ljava/util/Set;
+	public final fun getHasWritableSession ()Z
+	public final fun getLimitations ()Ljava/util/Set;
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getPresentStructures ()Ljava/util/Set;
+	public final fun getPresentTagTypes ()Ljava/util/Set;
+	public final fun getSessionCapabilities ()Ljava/util/Set;
+	public final fun getStrippableTagTypes ()Ljava/util/Set;
+	public final fun getWriterCapabilities ()Ljava/util/Set;
+}
+
+public final class io/github/jub0h/taglib/android/core/AudioFormatInfo$Companion {
+}
+
+public final class io/github/jub0h/taglib/android/core/AudioFormatLimitation : java/lang/Enum {
+	public static final field ARTWORK_WRITER_UNAVAILABLE Lio/github/jub0h/taglib/android/core/AudioFormatLimitation;
+	public static final field COMMON_TAG_UNAVAILABLE Lio/github/jub0h/taglib/android/core/AudioFormatLimitation;
+	public static final field MATROSKA_FAST_SCAN_INCOMPLETE Lio/github/jub0h/taglib/android/core/AudioFormatLimitation;
+	public static final field MATROSKA_SOURCE_HAS_UNSUPPORTED_ELEMENTS Lio/github/jub0h/taglib/android/core/AudioFormatLimitation;
+	public static final field OGG_FLAC_COMMENT_PACKET_REQUIRED Lio/github/jub0h/taglib/android/core/AudioFormatLimitation;
+	public static final field SESSION_READ_ONLY Lio/github/jub0h/taglib/android/core/AudioFormatLimitation;
+	public static final field SHORTEN_READ_ONLY Lio/github/jub0h/taglib/android/core/AudioFormatLimitation;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/core/AudioFormatLimitation;
+	public static fun values ()[Lio/github/jub0h/taglib/android/core/AudioFormatLimitation;
+}
+
+public final class io/github/jub0h/taglib/android/core/AudioProperties {
+	public final fun component1 ()Ljava/lang/Long;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Integer;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitrateKbps ()Ljava/lang/Integer;
+	public final fun getChannels ()Ljava/lang/Integer;
+	public final fun getDurationMillis ()Ljava/lang/Long;
+	public final fun getDurationSeconds ()Ljava/lang/Long;
+	public final fun getLengthInMilliseconds ()Ljava/lang/Long;
+	public final fun getLengthInSeconds ()Ljava/lang/Long;
+	public final fun getSampleRateHz ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/AudioPropertiesReadStyle : java/lang/Enum {
+	public static final field ACCURATE Lio/github/jub0h/taglib/android/core/AudioPropertiesReadStyle;
+	public static final field AVERAGE Lio/github/jub0h/taglib/android/core/AudioPropertiesReadStyle;
+	public static final field FAST Lio/github/jub0h/taglib/android/core/AudioPropertiesReadStyle;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/core/AudioPropertiesReadStyle;
+	public static fun values ()[Lio/github/jub0h/taglib/android/core/AudioPropertiesReadStyle;
+}
+
+public abstract interface class io/github/jub0h/taglib/android/core/AudioTag {
+	public abstract fun getAlbum ()Ljava/lang/String;
+	public abstract fun getArtist ()Ljava/lang/String;
+	public abstract fun getComment ()Ljava/lang/String;
+	public abstract fun getGenre ()Ljava/lang/String;
+	public abstract fun getTitle ()Ljava/lang/String;
+	public abstract fun getTrack ()Ljava/lang/Integer;
+	public abstract fun getUnsupportedData ()Ljava/util/List;
+	public abstract fun getYear ()Ljava/lang/Integer;
+	public abstract fun properties ()Ljava/util/Map;
+	public abstract fun removeUnsupportedProperties (Ljava/util/Set;)V
+	public abstract fun setAlbum (Ljava/lang/String;)V
+	public abstract fun setArtist (Ljava/lang/String;)V
+	public abstract fun setComment (Ljava/lang/String;)V
+	public abstract fun setGenre (Ljava/lang/String;)V
+	public abstract fun setProperties (Ljava/util/Map;)Lio/github/jub0h/taglib/android/publication/TagWriteResult;
+	public abstract fun setTitle (Ljava/lang/String;)V
+	public abstract fun setTrack (Ljava/lang/Integer;)V
+	public abstract fun setYear (Ljava/lang/Integer;)V
+}
+
+public final class io/github/jub0h/taglib/android/core/AudioTagSnapshot {
+	public final fun getComplexPropertyKeys ()Ljava/util/List;
+	public final fun getPresentInSource ()Z
+	public final fun getProperties ()Ljava/util/Map;
+	public final fun getType ()Lio/github/jub0h/taglib/android/core/AudioTagType;
+	public final fun getUnsupportedData ()Ljava/util/List;
+}
+
+public final class io/github/jub0h/taglib/android/core/AudioTagType : java/lang/Enum {
+	public static final field AIFF_TAG Lio/github/jub0h/taglib/android/core/AudioTagType;
+	public static final field APE_V2 Lio/github/jub0h/taglib/android/core/AudioTagType;
+	public static final field ASF_TAG Lio/github/jub0h/taglib/android/core/AudioTagType;
+	public static final field DIIN Lio/github/jub0h/taglib/android/core/AudioTagType;
+	public static final field ID3V1 Lio/github/jub0h/taglib/android/core/AudioTagType;
+	public static final field ID3V2 Lio/github/jub0h/taglib/android/core/AudioTagType;
+	public static final field MP4_ITEM_LIST Lio/github/jub0h/taglib/android/core/AudioTagType;
+	public static final field RIFF_INFO Lio/github/jub0h/taglib/android/core/AudioTagType;
+	public static final field SHORTEN_TAG Lio/github/jub0h/taglib/android/core/AudioTagType;
+	public static final field TRACKER_METADATA Lio/github/jub0h/taglib/android/core/AudioTagType;
+	public static final field UNKNOWN Lio/github/jub0h/taglib/android/core/AudioTagType;
+	public static final field XIPH_COMMENT Lio/github/jub0h/taglib/android/core/AudioTagType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/core/AudioTagType;
+	public static fun values ()[Lio/github/jub0h/taglib/android/core/AudioTagType;
+}
+
+public final class io/github/jub0h/taglib/android/core/BatchReadResult {
+	public final fun getArtworkInfo ()Ljava/util/List;
+	public final fun getAudioProperties ()Lio/github/jub0h/taglib/android/core/AudioProperties;
+	public final fun getFormatInfo ()Lio/github/jub0h/taglib/android/core/AudioFormatInfo;
+	public final fun getProperties ()Ljava/util/Map;
+}
+
+public abstract interface class io/github/jub0h/taglib/android/core/ComplexValue {
+}
+
+public final class io/github/jub0h/taglib/android/core/ComplexValue$BooleanValue : io/github/jub0h/taglib/android/core/ComplexValue {
+	public fun <init> (Z)V
+	public final fun component1 ()Z
+	public final fun copy (Z)Lio/github/jub0h/taglib/android/core/ComplexValue$BooleanValue;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/core/ComplexValue$BooleanValue;ZILjava/lang/Object;)Lio/github/jub0h/taglib/android/core/ComplexValue$BooleanValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/ComplexValue$BytesListValue : io/github/jub0h/taglib/android/core/ComplexValue {
+	public fun <init> (Ljava/util/List;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValues ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/ComplexValue$BytesValue : io/github/jub0h/taglib/android/core/ComplexValue {
+	public static final field Companion Lio/github/jub0h/taglib/android/core/ComplexValue$BytesValue$Companion;
+	public fun <init> ([B)V
+	public synthetic fun <init> ([BLkotlin/Unit;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()[B
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/ComplexValue$BytesValue$Companion {
+}
+
+public final class io/github/jub0h/taglib/android/core/ComplexValue$DoubleValue : io/github/jub0h/taglib/android/core/ComplexValue {
+	public fun <init> (D)V
+	public final fun component1 ()D
+	public final fun copy (D)Lio/github/jub0h/taglib/android/core/ComplexValue$DoubleValue;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/core/ComplexValue$DoubleValue;DILjava/lang/Object;)Lio/github/jub0h/taglib/android/core/ComplexValue$DoubleValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/ComplexValue$IntValue : io/github/jub0h/taglib/android/core/ComplexValue {
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Lio/github/jub0h/taglib/android/core/ComplexValue$IntValue;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/core/ComplexValue$IntValue;IILjava/lang/Object;)Lio/github/jub0h/taglib/android/core/ComplexValue$IntValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/ComplexValue$ListValue : io/github/jub0h/taglib/android/core/ComplexValue {
+	public fun <init> (Ljava/util/List;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValues ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/ComplexValue$LongValue : io/github/jub0h/taglib/android/core/ComplexValue {
+	public fun <init> (J)V
+	public final fun component1 ()J
+	public final fun copy (J)Lio/github/jub0h/taglib/android/core/ComplexValue$LongValue;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/core/ComplexValue$LongValue;JILjava/lang/Object;)Lio/github/jub0h/taglib/android/core/ComplexValue$LongValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/ComplexValue$MapValue : io/github/jub0h/taglib/android/core/ComplexValue {
+	public fun <init> (Ljava/util/Map;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValues ()Ljava/util/Map;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/ComplexValue$StringListValue : io/github/jub0h/taglib/android/core/ComplexValue {
+	public fun <init> (Ljava/util/List;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValues ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/ComplexValue$StringValue : io/github/jub0h/taglib/android/core/ComplexValue {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lio/github/jub0h/taglib/android/core/ComplexValue$StringValue;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/core/ComplexValue$StringValue;Ljava/lang/String;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/core/ComplexValue$StringValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/ComplexValue$UIntValue : io/github/jub0h/taglib/android/core/ComplexValue {
+	public synthetic fun <init> (ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-pVg5ArA ()I
+	public final fun copy-WZ4Q5Ns (I)Lio/github/jub0h/taglib/android/core/ComplexValue$UIntValue;
+	public static synthetic fun copy-WZ4Q5Ns$default (Lio/github/jub0h/taglib/android/core/ComplexValue$UIntValue;IILjava/lang/Object;)Lio/github/jub0h/taglib/android/core/ComplexValue$UIntValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue-pVg5ArA ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/ComplexValue$ULongValue : io/github/jub0h/taglib/android/core/ComplexValue {
+	public synthetic fun <init> (JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-s-VKNKU ()J
+	public final fun copy-VKZWuLQ (J)Lio/github/jub0h/taglib/android/core/ComplexValue$ULongValue;
+	public static synthetic fun copy-VKZWuLQ$default (Lio/github/jub0h/taglib/android/core/ComplexValue$ULongValue;JILjava/lang/Object;)Lio/github/jub0h/taglib/android/core/ComplexValue$ULongValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue-s-VKNKU ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/ComplexValue$VoidValue : io/github/jub0h/taglib/android/core/ComplexValue {
+	public static final field INSTANCE Lio/github/jub0h/taglib/android/core/ComplexValue$VoidValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/CompressionLimits {
+	public static final field Companion Lio/github/jub0h/taglib/android/core/CompressionLimits$Companion;
+	public fun <init> ()V
+	public fun <init> (J)V
+	public fun <init> (JJ)V
+	public fun <init> (JJI)V
+	public fun <init> (JJIJ)V
+	public fun <init> (JJIJJ)V
+	public fun <init> (JJIJJI)V
+	public synthetic fun <init> (JJIJJIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()J
+	public final fun component2 ()J
+	public final fun component3 ()I
+	public final fun component4 ()J
+	public final fun component5 ()J
+	public final fun component6 ()I
+	public final fun copy (JJIJJI)Lio/github/jub0h/taglib/android/core/CompressionLimits;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/core/CompressionLimits;JJIJJIILjava/lang/Object;)Lio/github/jub0h/taglib/android/core/CompressionLimits;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMaxCompressedInputBytesPerFrame ()J
+	public final fun getMaxCompressionRatio ()I
+	public final fun getMaxDecompressionOperations ()I
+	public final fun getMaxExpandedBytesPerFrame ()J
+	public final fun getMaxTotalCompressedInputBytes ()J
+	public final fun getMaxTotalExpandedBytes ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/CompressionLimits$Companion {
+}
+
+public final class io/github/jub0h/taglib/android/core/ContainerLimits {
+	public static final field Companion Lio/github/jub0h/taglib/android/core/ContainerLimits$Companion;
+	public fun <init> ()V
+	public fun <init> (I)V
+	public fun <init> (II)V
+	public fun <init> (III)V
+	public synthetic fun <init> (IIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun copy (III)Lio/github/jub0h/taglib/android/core/ContainerLimits;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/core/ContainerLimits;IIIILjava/lang/Object;)Lio/github/jub0h/taglib/android/core/ContainerLimits;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMaxContainerDepth ()I
+	public final fun getMaxContainerItemsPerLevel ()I
+	public final fun getMaxTotalContainerItems ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/ContainerLimits$Companion {
+}
+
+public final class io/github/jub0h/taglib/android/core/ScanLimits {
+	public static final field Companion Lio/github/jub0h/taglib/android/core/ScanLimits$Companion;
+	public fun <init> ()V
+	public fun <init> (J)V
+	public fun <init> (JJ)V
+	public fun <init> (JJJ)V
+	public synthetic fun <init> (JJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()J
+	public final fun component2 ()J
+	public final fun component3 ()J
+	public final fun copy (JJJ)Lio/github/jub0h/taglib/android/core/ScanLimits;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/core/ScanLimits;JJJILjava/lang/Object;)Lio/github/jub0h/taglib/android/core/ScanLimits;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMaxScanBytes ()J
+	public final fun getMaxScanReadOperations ()J
+	public final fun getMaxScanSeekOperations ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/core/ScanLimits$Companion {
+}
+
+public final class io/github/jub0h/taglib/android/diagnostics/TagLibDiagnostic {
+	public final fun component1 ()Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public final fun component2 ()I
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/Long;
+	public final fun component7 ()Ljava/lang/Long;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getActualValue ()Ljava/lang/Long;
+	public final fun getCode ()Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public final fun getMaximumValue ()Ljava/lang/Long;
+	public final fun getNativeCode ()I
+	public final fun getNativeErrno ()Ljava/lang/Integer;
+	public final fun getOperation ()Ljava/lang/String;
+	public final fun getResourceName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode : java/lang/Enum {
+	public static final field CLEANUP_FAILED Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field INVALID_ARGUMENT Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field INVALID_FILE Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field NATIVE_EXCEPTION Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field NATIVE_UNKNOWN Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field NO_SPACE Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field PARSER_INCOMPLETE Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field READ_FAILED Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field READ_ONLY Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field RESOURCE_LIMIT Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field SAVE_REJECTED Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field SESSION_CLOSED Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field SOURCE_CHANGED Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field SOURCE_OPEN_FAILED Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field SOURCE_PERMISSION_DENIED Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field UNKNOWN Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field UNSUPPORTED_FORMAT Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static final field WRITE_FAILED Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+	public static fun values ()[Lio/github/jub0h/taglib/android/diagnostics/TagLibDiagnosticCode;
+}
+
+public final class io/github/jub0h/taglib/android/diagnostics/TagSessionMetrics {
+	public final fun component1 ()J
+	public final fun component10 ()J
+	public final fun component2 ()J
+	public final fun component3 ()J
+	public final fun component4 ()J
+	public final fun component5 ()J
+	public final fun component6 ()J
+	public final fun component7 ()J
+	public final fun component8 ()J
+	public final fun component9 ()J
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArtworkBytesTransferred ()J
+	public final fun getArtworkCount ()J
+	public final fun getBytesRead ()J
+	public final fun getCompressedInputBytes ()J
+	public final fun getContainerElements ()J
+	public final fun getDecompressionOperations ()J
+	public final fun getExpandedOutputBytes ()J
+	public final fun getMaxContainerDepthReached ()J
+	public final fun getReadCalls ()J
+	public final fun getSeekCalls ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/flac/FlacAudioProperties {
+	public final fun getBitsPerSample ()I
+	public final fun getSampleFrames ()J
+	public final fun getSignature ()[B
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/jub0h/taglib/android/flac/FlacMetadataBlock {
+	public static final field Companion Lio/github/jub0h/taglib/android/flac/FlacMetadataBlock$Companion;
+	public static final field FIRST_UNKNOWN_BLOCK_TYPE I
+	public static final field LAST_UNKNOWN_BLOCK_TYPE I
+	public static final field MAX_METADATA_BLOCK_PAYLOAD_BYTES J
+	public static final field PICTURE_BLOCK_TYPE I
+	public abstract fun getPayloadLength ()J
+	public abstract fun getTypeCode ()I
+}
+
+public final class io/github/jub0h/taglib/android/flac/FlacMetadataBlock$Companion {
+	public static final field FIRST_UNKNOWN_BLOCK_TYPE I
+	public static final field LAST_UNKNOWN_BLOCK_TYPE I
+	public static final field MAX_METADATA_BLOCK_PAYLOAD_BYTES J
+	public static final field PICTURE_BLOCK_TYPE I
+}
+
+public final class io/github/jub0h/taglib/android/flac/FlacMetadataBlock$Picture : io/github/jub0h/taglib/android/flac/FlacMetadataBlock {
+	public final fun getColorDepth ()I
+	public final fun getData ()[B
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getHeight ()I
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getNumberOfColors ()I
+	public fun getPayloadLength ()J
+	public final fun getPictureType ()I
+	public fun getTypeCode ()I
+	public final fun getWidth ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/flac/FlacMetadataBlock$Unknown : io/github/jub0h/taglib/android/flac/FlacMetadataBlock {
+	public final fun getData ()[B
+	public fun getPayloadLength ()J
+	public fun getTypeCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/flac/FlacMetadataBlockCodec {
+	public static final field INSTANCE Lio/github/jub0h/taglib/android/flac/FlacMetadataBlockCodec;
+	public static final fun createPicture (ILjava/lang/String;Ljava/lang/String;IIII[B)Lio/github/jub0h/taglib/android/flac/FlacMetadataBlock$Picture;
+	public static synthetic fun createPicture$default (ILjava/lang/String;Ljava/lang/String;IIII[BILjava/lang/Object;)Lio/github/jub0h/taglib/android/flac/FlacMetadataBlock$Picture;
+	public static final fun createUnknown (I[B)Lio/github/jub0h/taglib/android/flac/FlacMetadataBlock$Unknown;
+	public static final fun decodePicture ([B)Lio/github/jub0h/taglib/android/flac/FlacMetadataBlock$Picture;
+	public static final fun render (Lio/github/jub0h/taglib/android/flac/FlacMetadataBlock;)[B
+}
+
+public final class io/github/jub0h/taglib/android/flac/FlacMetadataInfo {
+	public final fun component1 ()Z
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHasBEXTData ()Z
+	public final fun getHasID3v1Tag ()Z
+	public final fun getHasID3v2Tag ()Z
+	public final fun getHasIXMLData ()Z
+	public final fun getHasXiphComment ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v1/Id3v1Genres {
+	public static final field INSTANCE Lio/github/jub0h/taglib/android/id3/v1/Id3v1Genres;
+	public static final fun getAll ()Ljava/util/List;
+	public static final fun indexOf (Ljava/lang/String;)Ljava/lang/Integer;
+	public static final fun nameOf (I)Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v1/Id3v1TagInfo {
+	public static final field ALBUM_MAX_BYTES I
+	public static final field ARTIST_MAX_BYTES I
+	public static final field Companion Lio/github/jub0h/taglib/android/id3/v1/Id3v1TagInfo$Companion;
+	public static final field GENRE_NUMBER_MAX I
+	public static final field GENRE_NUMBER_MIN I
+	public static final field TITLE_MAX_BYTES I
+	public static final field TRACK_NUMBER_MAX I
+	public static final field TRACK_NUMBER_MIN I
+	public static final field YEAR_MAX_BYTES I
+	public final fun component1 ()Lio/github/jub0h/taglib/android/id3/v1/Id3v1Version;
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getGenreName ()Ljava/lang/String;
+	public final fun getGenreNumber ()I
+	public final fun getSourceCommentMaxBytes ()I
+	public final fun getTextEncoding ()Lio/github/jub0h/taglib/android/id3/v1/Id3v1TextEncoding;
+	public final fun getTrackNumber ()I
+	public final fun getVersion ()Lio/github/jub0h/taglib/android/id3/v1/Id3v1Version;
+	public final fun getWritableCommentMaxBytes ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v1/Id3v1TagInfo$Companion {
+}
+
+public final class io/github/jub0h/taglib/android/id3/v1/Id3v1TextEncoding : java/lang/Enum {
+	public static final field ISO_8859_1 Lio/github/jub0h/taglib/android/id3/v1/Id3v1TextEncoding;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/id3/v1/Id3v1TextEncoding;
+	public static fun values ()[Lio/github/jub0h/taglib/android/id3/v1/Id3v1TextEncoding;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v1/Id3v1Version : java/lang/Enum {
+	public static final field ID3V1_0 Lio/github/jub0h/taglib/android/id3/v1/Id3v1Version;
+	public static final field ID3V1_1 Lio/github/jub0h/taglib/android/id3/v1/Id3v1Version;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/id3/v1/Id3v1Version;
+	public static fun values ()[Lio/github/jub0h/taglib/android/id3/v1/Id3v1Version;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2FrameInfo {
+	public final fun getCompression ()Z
+	public final fun getDataLengthIndicator ()Z
+	public final fun getDataSizeBytes ()I
+	public final fun getEncryption ()Z
+	public final fun getFileAlterPreservation ()Z
+	public final fun getFrameData ()[B
+	public final fun getFrameId ()Ljava/lang/String;
+	public final fun getGroupingIdentity ()Z
+	public final fun getHeaderSizeBytes ()I
+	public final fun getIndex ()I
+	public final fun getReadOnly ()Z
+	public final fun getTagAlterPreservation ()Z
+	public final fun getUnsynchronisation ()Z
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind : java/lang/Enum {
+	public static final field CHAPTER Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field COMMENT Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field ENCAPSULATED_OBJECT Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field EVENT_TIMING Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field LYRICS Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field OWNERSHIP Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field PICTURE Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field PODCAST Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field POPULARIMETER Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field PRIVATE Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field RELATIVE_VOLUME Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field SYNCHRONIZED_LYRICS Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field TABLE_OF_CONTENTS Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field TEXT Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field UNIQUE_IDENTIFIER Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field UNKNOWN Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static final field URL Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+	public static fun values ()[Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TagInfo {
+	public static final field Companion Lio/github/jub0h/taglib/android/id3/v2/Id3v2TagInfo$Companion;
+	public static final field FOOTER_SIZE_BYTES I
+	public static final field HEADER_SIZE_BYTES I
+	public static final field MAX_TAG_BODY_SIZE_BYTES J
+	public final fun getCompleteTagSizeBytes ()J
+	public final fun getExperimentalIndicator ()Z
+	public final fun getExtendedHeaderSizeBytes ()Ljava/lang/Long;
+	public final fun getFooterPresent ()Z
+	public final fun getFrameCount ()I
+	public final fun getFrameIdsInOrder ()Ljava/util/List;
+	public final fun getHasExtendedHeader ()Z
+	public final fun getMajorVersion ()I
+	public final fun getPaddingBytes ()Ljava/lang/Long;
+	public final fun getRevisionNumber ()I
+	public final fun getTagSizeBytes ()J
+	public final fun getUnsynchronisation ()Z
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TagInfo$Companion {
+}
+
+public abstract class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public synthetic fun <init> (Ljava/lang/String;Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getFrameId ()Ljava/lang/String;
+	public fun getKind ()Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Chapter : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;JJJJLjava/util/List;)V
+	public final fun getElementId ()Ljava/lang/String;
+	public final fun getEmbeddedFrames ()Ljava/util/List;
+	public final fun getEndOffset ()J
+	public final fun getEndTimeMs ()J
+	public final fun getStartOffset ()J
+	public final fun getStartTimeMs ()J
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Comment : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()I
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Comment;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Comment;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IILjava/lang/Object;)Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Comment;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getEncoding ()I
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$EncapsulatedObject : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[BI)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[BIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getEncoding ()I
+	public final fun getFileName ()Ljava/lang/String;
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getObjectData ()[B
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$EventTiming : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (ILjava/util/List;)V
+	public final fun getEvents ()Ljava/util/List;
+	public final fun getTimestampFormat ()I
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Identifier : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;[B)V
+	public final fun getIdentifier ()[B
+	public final fun getOwner ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Lyrics : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()I
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Lyrics;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Lyrics;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IILjava/lang/Object;)Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Lyrics;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getEncoding ()I
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Opaque : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;[B)V
+	public final fun getFrameData ()[B
+	public fun getFrameId ()Ljava/lang/String;
+	public fun getKind ()Lio/github/jub0h/taglib/android/id3/v2/Id3v2FrameKind;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Ownership : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()I
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Ownership;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Ownership;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IILjava/lang/Object;)Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Ownership;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEncoding ()I
+	public final fun getPrice ()Ljava/lang/String;
+	public final fun getPurchaseDate ()Ljava/lang/String;
+	public final fun getSeller ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Picture : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;ILjava/lang/String;[BI)V
+	public synthetic fun <init> (Ljava/lang/String;ILjava/lang/String;[BIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getEncoding ()I
+	public final fun getImageData ()[B
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getPictureType ()I
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Podcast : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> ([B)V
+	public final fun getData ()[B
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Popularimeter : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;I[B)V
+	public final fun getCounter ()[B
+	public final fun getEmail ()Ljava/lang/String;
+	public final fun getRating ()I
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Private : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;[B)V
+	public final fun getData ()[B
+	public final fun getOwner ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$RelativeVolume : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public final fun getChannels ()Ljava/util/List;
+	public final fun getIdentification ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$RelativeVolumeChannel {
+	public fun <init> (III[B)V
+	public final fun getAdjustmentIndex ()I
+	public final fun getChannelType ()I
+	public final fun getPeakBits ()I
+	public final fun getPeakData ()[B
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$SynchronizedLyricSegment {
+	public fun <init> (Ljava/lang/String;J)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()J
+	public final fun copy (Ljava/lang/String;J)Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$SynchronizedLyricSegment;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$SynchronizedLyricSegment;Ljava/lang/String;JILjava/lang/Object;)Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$SynchronizedLyricSegment;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getText ()Ljava/lang/String;
+	public final fun getTimestamp ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$SynchronizedLyrics : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;IILjava/lang/String;Ljava/util/List;I)V
+	public synthetic fun <init> (Ljava/lang/String;IILjava/lang/String;Ljava/util/List;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getContentType ()I
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getEncoding ()I
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getSegments ()Ljava/util/List;
+	public final fun getTimestampFormat ()I
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$TableOfContents : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;ZZLjava/util/List;Ljava/util/List;)V
+	public final fun getChildElementIds ()Ljava/util/List;
+	public final fun getElementId ()Ljava/lang/String;
+	public final fun getEmbeddedFrames ()Ljava/util/List;
+	public final fun isOrdered ()Z
+	public final fun isTopLevel ()Z
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Text : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;ILjava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;ILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getEncoding ()I
+	public fun getFrameId ()Ljava/lang/String;
+	public final fun getValues ()Ljava/util/List;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$TimedEvent {
+	public fun <init> (IJ)V
+	public final fun component1 ()I
+	public final fun component2 ()J
+	public final fun copy (IJ)Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$TimedEvent;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$TimedEvent;IJILjava/lang/Object;)Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$TimedEvent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEventType ()I
+	public final fun getTimestamp ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Url : io/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()I
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Url;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Url;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IILjava/lang/Object;)Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame$Url;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getEncoding ()I
+	public fun getFrameId ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/id3/v2/Id3v2WriteVersion : java/lang/Enum {
+	public static final field V2_3 Lio/github/jub0h/taglib/android/id3/v2/Id3v2WriteVersion;
+	public static final field V2_4 Lio/github/jub0h/taglib/android/id3/v2/Id3v2WriteVersion;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/id3/v2/Id3v2WriteVersion;
+	public static fun values ()[Lio/github/jub0h/taglib/android/id3/v2/Id3v2WriteVersion;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaAttachment {
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()J
+	public final fun component6 ()J
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getFileName ()Ljava/lang/String;
+	public final fun getIndex ()I
+	public final fun getMediaType ()Ljava/lang/String;
+	public final fun getSizeBytes ()J
+	public final fun getUid ()J
+	public fun hashCode ()I
+	public final fun isImage ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaAttachmentInput {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;[B)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;[BLjava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;[BLjava/lang/String;J)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;[BLjava/lang/String;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getData ()[B
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getFileName ()Ljava/lang/String;
+	public final fun getMediaType ()Ljava/lang/String;
+	public final fun getUid ()J
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaAudioProperties {
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/Integer;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitsPerSample ()Ljava/lang/Integer;
+	public final fun getCodecName ()Ljava/lang/String;
+	public final fun getDocType ()Ljava/lang/String;
+	public final fun getDocTypeVersion ()Ljava/lang/Integer;
+	public final fun getSegmentTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaChapter {
+	public fun <init> (J)V
+	public fun <init> (JLjava/lang/Long;)V
+	public fun <init> (JLjava/lang/Long;J)V
+	public fun <init> (JLjava/lang/Long;JZ)V
+	public fun <init> (JLjava/lang/Long;JZLjava/util/List;)V
+	public synthetic fun <init> (JLjava/lang/Long;JZLjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDisplays ()Ljava/util/List;
+	public final fun getTimeEndNanoseconds ()Ljava/lang/Long;
+	public final fun getTimeStartNanoseconds ()J
+	public final fun getUid ()J
+	public final fun isHidden ()Z
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaChapterDisplay {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lio/github/jub0h/taglib/android/matroska/MatroskaChapterDisplay;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/matroska/MatroskaChapterDisplay;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/matroska/MatroskaChapterDisplay;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaChapterEdition {
+	public fun <init> (JLjava/util/List;)V
+	public fun <init> (JZLjava/util/List;)V
+	public fun <init> (JZZLjava/util/List;)V
+	public synthetic fun <init> (JZZLjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/util/List;)V
+	public final fun getChapters ()Ljava/util/List;
+	public final fun getUid ()J
+	public final fun isDefault ()Z
+	public final fun isOrdered ()Z
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaCuePoint {
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/util/List;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPositions ()Ljava/util/List;
+	public final fun getTimeTicks ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaCueTrackPosition {
+	public final fun component1 ()J
+	public final fun component2 ()J
+	public final fun component3 ()Ljava/lang/Long;
+	public final fun component4 ()Ljava/lang/Long;
+	public final fun component5 ()Ljava/lang/Long;
+	public final fun component6 ()Ljava/lang/Long;
+	public final fun component7 ()Ljava/util/List;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlockNumber ()Ljava/lang/Long;
+	public final fun getClusterPosition ()J
+	public final fun getCodecStatePosition ()Ljava/lang/Long;
+	public final fun getDurationSegmentTicks ()Ljava/lang/Long;
+	public final fun getReferenceTimes ()Ljava/util/List;
+	public final fun getRelativePosition ()Ljava/lang/Long;
+	public final fun getTrackNumber ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaEbmlElement {
+	public final fun component1 ()I
+	public final fun component10 ()I
+	public final fun component11 ()Z
+	public final fun component12 ()Z
+	public final fun component13 ()Z
+	public final fun component14 ()Z
+	public final fun component15 ()Ljava/lang/Long;
+	public final fun component16 ()Ljava/lang/Double;
+	public final fun component17 ()Ljava/lang/String;
+	public final fun component2 ()J
+	public final fun component3 ()J
+	public final fun component4 ()J
+	public final fun component5 ()J
+	public final fun component6 ()I
+	public final fun component7 ()I
+	public final fun component8 ()Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlElementKind;
+	public final fun component9 ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBinaryPayloadReadable ()Z
+	public final fun getDataSize ()J
+	public final fun getDecodedFloatingValue ()Ljava/lang/Double;
+	public final fun getDecodedStringValue ()Ljava/lang/String;
+	public final fun getDecodedUnsignedValue ()Ljava/lang/Long;
+	public final fun getDepth ()I
+	public final fun getElementId ()I
+	public final fun getHasUnknownSize ()Z
+	public final fun getHeaderSize ()J
+	public final fun getIdLengthBytes ()I
+	public final fun getOffset ()J
+	public final fun getParentElementId ()I
+	public final fun getPayload ()Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload;
+	public final fun getPayloadBytesExposed ()Z
+	public final fun getPayloadKind ()Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlElementKind;
+	public final fun getSizeLengthBytes ()I
+	public final fun getTotalSize ()J
+	public final fun getValueDecoded ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaEbmlElementKind : java/lang/Enum {
+	public static final field BINARY Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlElementKind;
+	public static final field DEFERRED_BINARY Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlElementKind;
+	public static final field FLOAT Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlElementKind;
+	public static final field MASTER Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlElementKind;
+	public static final field OPAQUE Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlElementKind;
+	public static final field STRING Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlElementKind;
+	public static final field UNSIGNED_INTEGER Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlElementKind;
+	public static final field VOID Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlElementKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlElementKind;
+	public static fun values ()[Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlElementKind;
+}
+
+public abstract interface class io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload {
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Binary : io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload {
+	public fun <init> (JZZ)V
+	public final fun component1 ()J
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun copy (JZZ)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Binary;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Binary;JZZILjava/lang/Object;)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Binary;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDeferred ()Z
+	public final fun getReadable ()Z
+	public final fun getSizeBytes ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$FloatingPoint : io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload {
+	public fun <init> (Ljava/lang/Double;)V
+	public final fun component1 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/Double;)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$FloatingPoint;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$FloatingPoint;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$FloatingPoint;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Master : io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload {
+	public fun <init> (Z)V
+	public final fun component1 ()Z
+	public final fun copy (Z)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Master;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Master;ZILjava/lang/Object;)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Master;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChildrenDecoded ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Opaque : io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload {
+	public fun <init> (IJ)V
+	public final fun component1 ()I
+	public final fun component2 ()J
+	public final fun copy (IJ)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Opaque;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Opaque;IJILjava/lang/Object;)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Opaque;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getElementId ()I
+	public final fun getSizeBytes ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Text : io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Text;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Text;Ljava/lang/String;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Text;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$UnsignedInteger : io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload {
+	public fun <init> (J)V
+	public final fun component1 ()J
+	public final fun copy (J)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$UnsignedInteger;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$UnsignedInteger;JILjava/lang/Object;)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$UnsignedInteger;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRawBits ()J
+	public final fun getValue-s-VKNKU ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Void : io/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload {
+	public fun <init> (J)V
+	public final fun component1 ()J
+	public final fun copy (J)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Void;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Void;JILjava/lang/Object;)Lio/github/jub0h/taglib/android/matroska/MatroskaEbmlPayload$Void;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSizeBytes ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaEbmlSnapshot {
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getElements ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun isComplete ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaReadStyle : java/lang/Enum {
+	public static final field ACCURATE Lio/github/jub0h/taglib/android/matroska/MatroskaReadStyle;
+	public static final field AVERAGE Lio/github/jub0h/taglib/android/matroska/MatroskaReadStyle;
+	public static final field FAST Lio/github/jub0h/taglib/android/matroska/MatroskaReadStyle;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/matroska/MatroskaReadStyle;
+	public static fun values ()[Lio/github/jub0h/taglib/android/matroska/MatroskaReadStyle;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaSeekHeadEntry {
+	public final fun component1 ()I
+	public final fun component2 ()J
+	public final fun component3 ()Ljava/lang/Long;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAbsolutePosition ()Ljava/lang/Long;
+	public final fun getElementId ()I
+	public final fun getRelativePosition ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaSimpleTag {
+	public static final field Companion Lio/github/jub0h/taglib/android/matroska/MatroskaSimpleTag$Companion;
+	public static final field TARGET_ALBUM I
+	public static final field TARGET_COLLECTION I
+	public static final field TARGET_EDITION I
+	public static final field TARGET_NONE I
+	public static final field TARGET_PART I
+	public static final field TARGET_SHOT I
+	public static final field TARGET_SUBTRACK I
+	public static final field TARGET_TRACK I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;[BILjava/lang/String;ZJJJJ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;[BILjava/lang/String;ZJJJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAttachmentUid ()J
+	public final fun getBinaryValue ()[B
+	public final fun getChapterUid ()J
+	public final fun getDefaultLanguage ()Z
+	public final fun getEditionUid ()J
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getTargetTypeValue ()I
+	public final fun getTrackUid ()J
+	public final fun getValue ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaSimpleTag$Companion {
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaTrack {
+	public final fun component1 ()Ljava/lang/Long;
+	public final fun component10 ()Ljava/lang/Long;
+	public final fun component11 ()Ljava/lang/Long;
+	public final fun component12 ()Ljava/lang/Long;
+	public final fun component13 ()Ljava/lang/Double;
+	public final fun component14 ()Ljava/lang/Double;
+	public final fun component15 ()Ljava/lang/Long;
+	public final fun component16 ()Ljava/lang/Long;
+	public final fun component17 ()Ljava/lang/Long;
+	public final fun component18 ()Ljava/lang/Long;
+	public final fun component19 ()Ljava/lang/Long;
+	public final fun component2 ()Ljava/lang/Long;
+	public final fun component20 ()Ljava/lang/Long;
+	public final fun component21 ()Ljava/lang/Long;
+	public final fun component3 ()Ljava/lang/Long;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Z
+	public final fun component8 ()Z
+	public final fun component9 ()Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudioBitDepth ()Ljava/lang/Long;
+	public final fun getAudioChannels ()Ljava/lang/Long;
+	public final fun getAudioOutputSamplingFrequencyHz ()Ljava/lang/Double;
+	public final fun getAudioSamplingFrequencyHz ()Ljava/lang/Double;
+	public final fun getCodecDelayNanoseconds ()Ljava/lang/Long;
+	public final fun getCodecId ()Ljava/lang/String;
+	public final fun getDefaultDurationNanoseconds ()Ljava/lang/Long;
+	public final fun getDefaultTrack ()Z
+	public final fun getEnabled ()Z
+	public final fun getForced ()Z
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getSeekPreRollNanoseconds ()Ljava/lang/Long;
+	public final fun getTrackNumber ()Ljava/lang/Long;
+	public final fun getTrackType ()Ljava/lang/Long;
+	public final fun getTrackUid ()Ljava/lang/Long;
+	public final fun getVideoDisplayHeight ()Ljava/lang/Long;
+	public final fun getVideoDisplayUnit ()Ljava/lang/Long;
+	public final fun getVideoDisplayWidth ()Ljava/lang/Long;
+	public final fun getVideoPixelHeight ()Ljava/lang/Long;
+	public final fun getVideoPixelWidth ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/matroska/MatroskaWriteStyle : java/lang/Enum {
+	public static final field AVOID_INSERT Lio/github/jub0h/taglib/android/matroska/MatroskaWriteStyle;
+	public static final field COMPACT Lio/github/jub0h/taglib/android/matroska/MatroskaWriteStyle;
+	public static final field DO_NOT_SHRINK Lio/github/jub0h/taglib/android/matroska/MatroskaWriteStyle;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/matroska/MatroskaWriteStyle;
+	public static fun values ()[Lio/github/jub0h/taglib/android/matroska/MatroskaWriteStyle;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4Atom {
+	public final fun getDepth ()I
+	public final fun getHeaderSizeBytes ()I
+	public final fun getOffsetBytes ()J
+	public final fun getParentPath ()Ljava/util/List;
+	public final fun getPath ()Ljava/util/List;
+	public final fun getPayloadSizeBytes ()J
+	public final fun getSizeBytes ()J
+	public final fun getType ()Ljava/lang/String;
+	public final fun getUserTypeHex ()Ljava/lang/String;
+	public final fun getUsesExtendedSize ()Z
+	public final fun isContainer ()Z
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4AudioCodec : java/lang/Enum {
+	public static final field AAC Lio/github/jub0h/taglib/android/mp4/Mp4AudioCodec;
+	public static final field AC3 Lio/github/jub0h/taglib/android/mp4/Mp4AudioCodec;
+	public static final field ALAC Lio/github/jub0h/taglib/android/mp4/Mp4AudioCodec;
+	public static final field DTS Lio/github/jub0h/taglib/android/mp4/Mp4AudioCodec;
+	public static final field EAC3 Lio/github/jub0h/taglib/android/mp4/Mp4AudioCodec;
+	public static final field FLAC Lio/github/jub0h/taglib/android/mp4/Mp4AudioCodec;
+	public static final field OPUS Lio/github/jub0h/taglib/android/mp4/Mp4AudioCodec;
+	public static final field UNKNOWN Lio/github/jub0h/taglib/android/mp4/Mp4AudioCodec;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/mp4/Mp4AudioCodec;
+	public static fun values ()[Lio/github/jub0h/taglib/android/mp4/Mp4AudioCodec;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4AudioProperties {
+	public final fun component1 ()Ljava/lang/Long;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Ljava/lang/Integer;
+	public final fun component6 ()Z
+	public final fun component7 ()Lio/github/jub0h/taglib/android/mp4/Mp4AudioCodec;
+	public final fun component8 ()Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitrateKbps ()Ljava/lang/Integer;
+	public final fun getBitsPerSample ()Ljava/lang/Integer;
+	public final fun getChannels ()Ljava/lang/Integer;
+	public final fun getCodec ()Lio/github/jub0h/taglib/android/mp4/Mp4AudioCodec;
+	public final fun getCodecId ()Ljava/lang/String;
+	public final fun getDurationMillis ()Ljava/lang/Long;
+	public final fun getSampleRateHz ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public final fun isEncrypted ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4Chapter {
+	public fun <init> (Ljava/lang/String;JLjava/lang/Long;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()J
+	public final fun component3 ()Ljava/lang/Long;
+	public final fun copy (Ljava/lang/String;JLjava/lang/Long;)Lio/github/jub0h/taglib/android/mp4/Mp4Chapter;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/mp4/Mp4Chapter;Ljava/lang/String;JLjava/lang/Long;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/mp4/Mp4Chapter;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDurationMillis ()Ljava/lang/Long;
+	public final fun getStartTimeMillis ()J
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ChapterList {
+	public final fun component1 ()Lio/github/jub0h/taglib/android/mp4/Mp4ChapterSystem;
+	public final fun component2 ()Lio/github/jub0h/taglib/android/mp4/Mp4ChapterListState;
+	public final fun component3 ()Ljava/util/List;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChapters ()Ljava/util/List;
+	public final fun getState ()Lio/github/jub0h/taglib/android/mp4/Mp4ChapterListState;
+	public final fun getSystem ()Lio/github/jub0h/taglib/android/mp4/Mp4ChapterSystem;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ChapterListState : java/lang/Enum {
+	public static final field ABSENT Lio/github/jub0h/taglib/android/mp4/Mp4ChapterListState;
+	public static final field MALFORMED Lio/github/jub0h/taglib/android/mp4/Mp4ChapterListState;
+	public static final field PRESENT Lio/github/jub0h/taglib/android/mp4/Mp4ChapterListState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/mp4/Mp4ChapterListState;
+	public static fun values ()[Lio/github/jub0h/taglib/android/mp4/Mp4ChapterListState;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ChapterSystem : java/lang/Enum {
+	public static final field NERO Lio/github/jub0h/taglib/android/mp4/Mp4ChapterSystem;
+	public static final field QUICKTIME Lio/github/jub0h/taglib/android/mp4/Mp4ChapterSystem;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/mp4/Mp4ChapterSystem;
+	public static fun values ()[Lio/github/jub0h/taglib/android/mp4/Mp4ChapterSystem;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4CoverArt {
+	public fun <init> (Lio/github/jub0h/taglib/android/mp4/Mp4CoverArtFormat;[B)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getData ()[B
+	public final fun getFormat ()Lio/github/jub0h/taglib/android/mp4/Mp4CoverArtFormat;
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getSizeBytes ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4CoverArtFormat : java/lang/Enum {
+	public static final field BMP Lio/github/jub0h/taglib/android/mp4/Mp4CoverArtFormat;
+	public static final field Companion Lio/github/jub0h/taglib/android/mp4/Mp4CoverArtFormat$Companion;
+	public static final field GIF Lio/github/jub0h/taglib/android/mp4/Mp4CoverArtFormat;
+	public static final field JPEG Lio/github/jub0h/taglib/android/mp4/Mp4CoverArtFormat;
+	public static final field PNG Lio/github/jub0h/taglib/android/mp4/Mp4CoverArtFormat;
+	public static final field UNKNOWN Lio/github/jub0h/taglib/android/mp4/Mp4CoverArtFormat;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getNativeValue ()I
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/mp4/Mp4CoverArtFormat;
+	public static fun values ()[Lio/github/jub0h/taglib/android/mp4/Mp4CoverArtFormat;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4CoverArtFormat$Companion {
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4CoverArtValue {
+	public fun <init> (Lio/github/jub0h/taglib/android/mp4/Mp4CoverArtFormat;[B)V
+	public final fun getData ()[B
+	public final fun getFormat ()Lio/github/jub0h/taglib/android/mp4/Mp4CoverArtFormat;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4Item {
+	public fun <init> (Ljava/lang/String;Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue;ILio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue;ILio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue;
+	public final fun component3 ()I
+	public final fun component4 ()Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public final fun copy (Ljava/lang/String;Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue;ILio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;)Lio/github/jub0h/taglib/android/mp4/Mp4Item;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/mp4/Mp4Item;Ljava/lang/String;Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue;ILio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/mp4/Mp4Item;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAtomDataType ()I
+	public final fun getHandler ()Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getType ()Lio/github/jub0h/taglib/android/mp4/Mp4ItemType;
+	public final fun getValue ()Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ItemHandler : java/lang/Enum {
+	public static final field BOOL Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static final field BYTE Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static final field COVER_ART Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static final field FREE_FORM Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static final field GNRE Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static final field INT Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static final field INT_PAIR Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static final field INT_PAIR_NO_TRAILING Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static final field LONG_LONG Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static final field STEM Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static final field TEXT Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static final field TEXT_IMPLICIT Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static final field TEXT_OR_INT Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static final field UINT Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static final field UNKNOWN Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+	public static fun values ()[Lio/github/jub0h/taglib/android/mp4/Mp4ItemHandler;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ItemType : java/lang/Enum {
+	public static final field BOOL Lio/github/jub0h/taglib/android/mp4/Mp4ItemType;
+	public static final field BYTE Lio/github/jub0h/taglib/android/mp4/Mp4ItemType;
+	public static final field BYTE_VECTOR_LIST Lio/github/jub0h/taglib/android/mp4/Mp4ItemType;
+	public static final field COVER_ART_LIST Lio/github/jub0h/taglib/android/mp4/Mp4ItemType;
+	public static final field INT Lio/github/jub0h/taglib/android/mp4/Mp4ItemType;
+	public static final field INT_PAIR Lio/github/jub0h/taglib/android/mp4/Mp4ItemType;
+	public static final field LONG_LONG Lio/github/jub0h/taglib/android/mp4/Mp4ItemType;
+	public static final field OPAQUE Lio/github/jub0h/taglib/android/mp4/Mp4ItemType;
+	public static final field STEM Lio/github/jub0h/taglib/android/mp4/Mp4ItemType;
+	public static final field STRING_LIST Lio/github/jub0h/taglib/android/mp4/Mp4ItemType;
+	public static final field UINT Lio/github/jub0h/taglib/android/mp4/Mp4ItemType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/mp4/Mp4ItemType;
+	public static fun values ()[Lio/github/jub0h/taglib/android/mp4/Mp4ItemType;
+}
+
+public abstract interface class io/github/jub0h/taglib/android/mp4/Mp4ItemValue {
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ItemValue$BooleanValue : io/github/jub0h/taglib/android/mp4/Mp4ItemValue {
+	public fun <init> (Z)V
+	public final fun component1 ()Z
+	public final fun copy (Z)Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$BooleanValue;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$BooleanValue;ZILjava/lang/Object;)Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$BooleanValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ItemValue$ByteValue : io/github/jub0h/taglib/android/mp4/Mp4ItemValue {
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$ByteValue;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$ByteValue;IILjava/lang/Object;)Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$ByteValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ItemValue$ByteVectorListValue : io/github/jub0h/taglib/android/mp4/Mp4ItemValue {
+	public fun <init> (Ljava/util/List;)V
+	public final fun getValues ()Ljava/util/List;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ItemValue$CoverArtListValue : io/github/jub0h/taglib/android/mp4/Mp4ItemValue {
+	public fun <init> (Ljava/util/List;)V
+	public final fun getValues ()Ljava/util/List;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ItemValue$IntPairValue : io/github/jub0h/taglib/android/mp4/Mp4ItemValue {
+	public fun <init> (II)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun copy (II)Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$IntPairValue;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$IntPairValue;IIILjava/lang/Object;)Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$IntPairValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFirst ()I
+	public final fun getSecond ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ItemValue$IntValue : io/github/jub0h/taglib/android/mp4/Mp4ItemValue {
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$IntValue;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$IntValue;IILjava/lang/Object;)Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$IntValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ItemValue$LongValue : io/github/jub0h/taglib/android/mp4/Mp4ItemValue {
+	public fun <init> (J)V
+	public final fun component1 ()J
+	public final fun copy (J)Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$LongValue;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$LongValue;JILjava/lang/Object;)Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$LongValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ItemValue$OpaqueValue : io/github/jub0h/taglib/android/mp4/Mp4ItemValue {
+	public fun <init> ([B)V
+	public final fun getData ()[B
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ItemValue$StemValue : io/github/jub0h/taglib/android/mp4/Mp4ItemValue {
+	public fun <init> ([B)V
+	public final fun getData ()[B
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ItemValue$StringListValue : io/github/jub0h/taglib/android/mp4/Mp4ItemValue {
+	public fun <init> (Ljava/util/List;)V
+	public final fun getValues ()Ljava/util/List;
+}
+
+public final class io/github/jub0h/taglib/android/mp4/Mp4ItemValue$UIntValue : io/github/jub0h/taglib/android/mp4/Mp4ItemValue {
+	public fun <init> (J)V
+	public final fun component1 ()J
+	public final fun copy (J)Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$UIntValue;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$UIntValue;JILjava/lang/Object;)Lio/github/jub0h/taglib/android/mp4/Mp4ItemValue$UIntValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/mpeg/MpegAudioProperties {
+	public final fun component1 ()Ljava/lang/Long;
+	public final fun component10 ()Ljava/lang/Boolean;
+	public final fun component11 ()Ljava/lang/Boolean;
+	public final fun component12 ()Ljava/lang/Boolean;
+	public final fun component13 ()Ljava/lang/Integer;
+	public final fun component14 ()Ljava/lang/Integer;
+	public final fun component15 ()Ljava/lang/Boolean;
+	public final fun component16 ()Ljava/lang/Integer;
+	public final fun component17 ()Ljava/lang/Integer;
+	public final fun component18 ()Lio/github/jub0h/taglib/android/mpeg/MpegVbrHeader;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Lio/github/jub0h/taglib/android/mpeg/MpegVersion;
+	public final fun component6 ()Ljava/lang/Integer;
+	public final fun component7 ()Ljava/lang/Boolean;
+	public final fun component8 ()Lio/github/jub0h/taglib/android/mpeg/MpegChannelMode;
+	public final fun component9 ()Lio/github/jub0h/taglib/android/mpeg/MpegChannelConfiguration;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitrateKbps ()Ljava/lang/Integer;
+	public final fun getChannelConfiguration ()Lio/github/jub0h/taglib/android/mpeg/MpegChannelConfiguration;
+	public final fun getChannelMode ()Lio/github/jub0h/taglib/android/mpeg/MpegChannelMode;
+	public final fun getChannels ()Ljava/lang/Integer;
+	public final fun getDurationMillis ()Ljava/lang/Long;
+	public final fun getFrameBitrateKbps ()Ljava/lang/Integer;
+	public final fun getFrameLengthBytes ()Ljava/lang/Integer;
+	public final fun getFrameSampleRateHz ()Ljava/lang/Integer;
+	public final fun getLayer ()Ljava/lang/Integer;
+	public final fun getProtectionEnabled ()Ljava/lang/Boolean;
+	public final fun getSampleRateHz ()Ljava/lang/Integer;
+	public final fun getSamplesPerFrame ()Ljava/lang/Integer;
+	public final fun getVbrHeader ()Lio/github/jub0h/taglib/android/mpeg/MpegVbrHeader;
+	public final fun getVersion ()Lio/github/jub0h/taglib/android/mpeg/MpegVersion;
+	public fun hashCode ()I
+	public final fun isADTS ()Ljava/lang/Boolean;
+	public final fun isCopyrighted ()Ljava/lang/Boolean;
+	public final fun isOriginal ()Ljava/lang/Boolean;
+	public final fun isPadded ()Ljava/lang/Boolean;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/mpeg/MpegChannelConfiguration : java/lang/Enum {
+	public static final field CUSTOM Lio/github/jub0h/taglib/android/mpeg/MpegChannelConfiguration;
+	public static final field FRONT_CENTER Lio/github/jub0h/taglib/android/mpeg/MpegChannelConfiguration;
+	public static final field FRONT_CENTER_LEFT_RIGHT Lio/github/jub0h/taglib/android/mpeg/MpegChannelConfiguration;
+	public static final field FRONT_CENTER_LEFT_RIGHT_BACK_CENTER Lio/github/jub0h/taglib/android/mpeg/MpegChannelConfiguration;
+	public static final field FRONT_CENTER_LEFT_RIGHT_BACK_LEFT_RIGHT Lio/github/jub0h/taglib/android/mpeg/MpegChannelConfiguration;
+	public static final field FRONT_CENTER_LEFT_RIGHT_BACK_LEFT_RIGHT_LFE Lio/github/jub0h/taglib/android/mpeg/MpegChannelConfiguration;
+	public static final field FRONT_CENTER_LEFT_RIGHT_SIDE_LEFT_RIGHT_BACK_LEFT_RIGHT_LFE Lio/github/jub0h/taglib/android/mpeg/MpegChannelConfiguration;
+	public static final field FRONT_LEFT_RIGHT Lio/github/jub0h/taglib/android/mpeg/MpegChannelConfiguration;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/mpeg/MpegChannelConfiguration;
+	public static fun values ()[Lio/github/jub0h/taglib/android/mpeg/MpegChannelConfiguration;
+}
+
+public final class io/github/jub0h/taglib/android/mpeg/MpegChannelMode : java/lang/Enum {
+	public static final field DUAL_CHANNEL Lio/github/jub0h/taglib/android/mpeg/MpegChannelMode;
+	public static final field JOINT_STEREO Lio/github/jub0h/taglib/android/mpeg/MpegChannelMode;
+	public static final field SINGLE_CHANNEL Lio/github/jub0h/taglib/android/mpeg/MpegChannelMode;
+	public static final field STEREO Lio/github/jub0h/taglib/android/mpeg/MpegChannelMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/mpeg/MpegChannelMode;
+	public static fun values ()[Lio/github/jub0h/taglib/android/mpeg/MpegChannelMode;
+}
+
+public final class io/github/jub0h/taglib/android/mpeg/MpegVbrHeader {
+	public final fun component1 ()Lio/github/jub0h/taglib/android/mpeg/MpegVbrHeader$Type;
+	public final fun component2 ()J
+	public final fun component3 ()J
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getTotalFrames ()J
+	public final fun getTotalSizeBytes ()J
+	public final fun getType ()Lio/github/jub0h/taglib/android/mpeg/MpegVbrHeader$Type;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/mpeg/MpegVbrHeader$Type : java/lang/Enum {
+	public static final field VBRI Lio/github/jub0h/taglib/android/mpeg/MpegVbrHeader$Type;
+	public static final field XING Lio/github/jub0h/taglib/android/mpeg/MpegVbrHeader$Type;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/mpeg/MpegVbrHeader$Type;
+	public static fun values ()[Lio/github/jub0h/taglib/android/mpeg/MpegVbrHeader$Type;
+}
+
+public final class io/github/jub0h/taglib/android/mpeg/MpegVersion : java/lang/Enum {
+	public static final field MPEG_1 Lio/github/jub0h/taglib/android/mpeg/MpegVersion;
+	public static final field MPEG_2 Lio/github/jub0h/taglib/android/mpeg/MpegVersion;
+	public static final field MPEG_2_5 Lio/github/jub0h/taglib/android/mpeg/MpegVersion;
+	public static final field MPEG_4 Lio/github/jub0h/taglib/android/mpeg/MpegVersion;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/mpeg/MpegVersion;
+	public static fun values ()[Lio/github/jub0h/taglib/android/mpeg/MpegVersion;
+}
+
+public final class io/github/jub0h/taglib/android/ogg/OggContainerInfo {
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/util/List;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLogicalStreams ()Ljava/util/List;
+	public final fun getPages ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/ogg/OggLogicalStreamInfo {
+	public final fun component1 ()J
+	public final fun component2 ()I
+	public final fun component3 ()J
+	public final fun component4 ()J
+	public final fun component5 ()J
+	public final fun component6 ()J
+	public final fun component7 ()Z
+	public final fun component8 ()Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFirstGranulePosition ()J
+	public final fun getFirstPageSequenceNumber ()J
+	public final fun getHasBeginningOfStream ()Z
+	public final fun getHasEndOfStream ()Z
+	public final fun getLastGranulePosition ()J
+	public final fun getLastPageSequenceNumber ()J
+	public final fun getPageCount ()I
+	public final fun getSerialNumber ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/ogg/OggPageData {
+	public final fun getData ()[B
+	public final fun getInfo ()Lio/github/jub0h/taglib/android/ogg/OggPageInfo;
+}
+
+public final class io/github/jub0h/taglib/android/ogg/OggPageInfo {
+	public final fun component1 ()J
+	public final fun component10 ()Z
+	public final fun component11 ()Z
+	public final fun component12 ()Ljava/util/List;
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()J
+	public final fun component6 ()J
+	public final fun component7 ()J
+	public final fun component8 ()Z
+	public final fun component9 ()Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAbsoluteGranularPosition ()J
+	public final fun getDataSizeBytes ()I
+	public final fun getFileOffset ()J
+	public final fun getFirstPacketContinued ()Z
+	public final fun getFirstPageOfStream ()Z
+	public final fun getHeaderSizeBytes ()I
+	public final fun getLastPacketCompleted ()Z
+	public final fun getLastPageOfStream ()Z
+	public final fun getPacketFragmentSizes ()Ljava/util/List;
+	public final fun getPageSequenceNumber ()J
+	public final fun getPageSizeBytes ()I
+	public final fun getStreamSerialNumber ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/preservation/MetadataPreservationEntry {
+	public final fun component1 ()Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Long;
+	public final fun component5 ()Ljava/lang/Long;
+	public final fun component6 ()Z
+	public final fun component7 ()Lio/github/jub0h/taglib/android/preservation/MetadataPreservationState;
+	public final fun component8 ()Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/lang/String;
+	public final fun getIdentifier ()Ljava/lang/String;
+	public final fun getIndex ()Ljava/lang/Integer;
+	public final fun getKind ()Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public final fun getOffsetBytes ()Ljava/lang/Long;
+	public final fun getPayloadReadable ()Z
+	public final fun getSizeBytes ()Ljava/lang/Long;
+	public final fun getState ()Lio/github/jub0h/taglib/android/preservation/MetadataPreservationState;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/preservation/MetadataPreservationKind : java/lang/Enum {
+	public static final field AIFF_CHUNK Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public static final field APE_ITEM Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public static final field ASF_ATTRIBUTE Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public static final field DSDIFF_CHUNK Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public static final field FLAC_UNKNOWN_BLOCKS Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public static final field ID3V2_FRAME Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public static final field ID3V2_HEADER Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public static final field MATROSKA_EBML_ELEMENT Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public static final field MP4_ATOM Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public static final field MP4_ITEM Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public static final field RIFF_CHUNK Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public static final field UNSUPPORTED_TAG_PROPERTY Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public static fun values ()[Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+}
+
+public final class io/github/jub0h/taglib/android/preservation/MetadataPreservationLimitation {
+	public final fun component1 ()Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public final fun component2 ()Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/lang/String;
+	public final fun getKind ()Lio/github/jub0h/taglib/android/preservation/MetadataPreservationKind;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/preservation/MetadataPreservationReport {
+	public final fun getEntries ()Ljava/util/List;
+	public final fun getFormat ()Lio/github/jub0h/taglib/android/core/AudioFormat;
+	public final fun getHasNonEnumerableData ()Z
+	public final fun getHasSaveProtection ()Z
+	public final fun getHasUnverifiedPreservation ()Z
+	public final fun getLimitations ()Ljava/util/List;
+}
+
+public final class io/github/jub0h/taglib/android/preservation/MetadataPreservationState : java/lang/Enum {
+	public static final field NOT_ENUMERABLE Lio/github/jub0h/taglib/android/preservation/MetadataPreservationState;
+	public static final field PRESERVATION_NOT_VERIFIED Lio/github/jub0h/taglib/android/preservation/MetadataPreservationState;
+	public static final field PRESERVED_BY_TAGLIB Lio/github/jub0h/taglib/android/preservation/MetadataPreservationState;
+	public static final field SAVE_REJECTED_TO_PREVENT_DATA_LOSS Lio/github/jub0h/taglib/android/preservation/MetadataPreservationState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/preservation/MetadataPreservationState;
+	public static fun values ()[Lio/github/jub0h/taglib/android/preservation/MetadataPreservationState;
+}
+
+public final class io/github/jub0h/taglib/android/publication/PublishMode : java/lang/Enum {
+	public static final field FAST Lio/github/jub0h/taglib/android/publication/PublishMode;
+	public static final field VERIFIED Lio/github/jub0h/taglib/android/publication/PublishMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/publication/PublishMode;
+	public static fun values ()[Lio/github/jub0h/taglib/android/publication/PublishMode;
+}
+
+public final class io/github/jub0h/taglib/android/publication/SavePlan {
+	public final fun component1 ()Lio/github/jub0h/taglib/android/publication/TagSessionState;
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public final fun component6 ()Z
+	public final fun component7 ()Ljava/util/List;
+	public final fun copy (Lio/github/jub0h/taglib/android/publication/TagSessionState;ZZZZZLjava/util/List;)Lio/github/jub0h/taglib/android/publication/SavePlan;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/publication/SavePlan;Lio/github/jub0h/taglib/android/publication/TagSessionState;ZZZZZLjava/util/List;ILjava/lang/Object;)Lio/github/jub0h/taglib/android/publication/SavePlan;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlockers ()Ljava/util/List;
+	public final fun getCanSave ()Z
+	public final fun getMayRewriteContainer ()Z
+	public final fun getPublicationAvailable ()Z
+	public final fun getPublicationIsAtomic ()Z
+	public final fun getRequiresSave ()Z
+	public final fun getState ()Lio/github/jub0h/taglib/android/publication/TagSessionState;
+	public fun hashCode ()I
+	public final fun isActionable ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/publication/TagPublicationResult {
+	public final fun component1 ()Lio/github/jub0h/taglib/android/publication/TagPublicationResult$Status;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getStatus ()Lio/github/jub0h/taglib/android/publication/TagPublicationResult$Status;
+	public fun hashCode ()I
+	public final fun isAtomic ()Z
+	public final fun isDurabilityConfirmed ()Z
+	public final fun isPublished ()Z
+	public final fun isVerificationRequested ()Z
+	public final fun isVerified ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/publication/TagPublicationResult$Status : java/lang/Enum {
+	public static final field PUBLISHED_CONTENT_URI_DURABILITY_UNCONFIRMED Lio/github/jub0h/taglib/android/publication/TagPublicationResult$Status;
+	public static final field PUBLISHED_CONTENT_URI_DURABLE Lio/github/jub0h/taglib/android/publication/TagPublicationResult$Status;
+	public static final field PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABILITY_UNCONFIRMED Lio/github/jub0h/taglib/android/publication/TagPublicationResult$Status;
+	public static final field PUBLISHED_CONTENT_URI_VERIFICATION_UNAVAILABLE_DURABLE Lio/github/jub0h/taglib/android/publication/TagPublicationResult$Status;
+	public static final field PUBLISHED_CONTENT_URI_VERIFIED_DURABILITY_UNCONFIRMED Lio/github/jub0h/taglib/android/publication/TagPublicationResult$Status;
+	public static final field PUBLISHED_CONTENT_URI_VERIFIED_DURABLE Lio/github/jub0h/taglib/android/publication/TagPublicationResult$Status;
+	public static final field PUBLISHED_DURABILITY_UNCONFIRMED Lio/github/jub0h/taglib/android/publication/TagPublicationResult$Status;
+	public static final field PUBLISHED_DURABLE Lio/github/jub0h/taglib/android/publication/TagPublicationResult$Status;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/publication/TagPublicationResult$Status;
+	public static fun values ()[Lio/github/jub0h/taglib/android/publication/TagPublicationResult$Status;
+}
+
+public final class io/github/jub0h/taglib/android/publication/TagSessionState : java/lang/Enum {
+	public static final field CLOSED Lio/github/jub0h/taglib/android/publication/TagSessionState;
+	public static final field DIRTY Lio/github/jub0h/taglib/android/publication/TagSessionState;
+	public static final field OPEN Lio/github/jub0h/taglib/android/publication/TagSessionState;
+	public static final field PUBLISH_FAILED_RETRYABLE Lio/github/jub0h/taglib/android/publication/TagSessionState;
+	public static final field SAVED Lio/github/jub0h/taglib/android/publication/TagSessionState;
+	public static final field WRITE_FAILED_REQUIRES_REOPEN Lio/github/jub0h/taglib/android/publication/TagSessionState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/publication/TagSessionState;
+	public static fun values ()[Lio/github/jub0h/taglib/android/publication/TagSessionState;
+}
+
+public final class io/github/jub0h/taglib/android/publication/TagWriteOperationResult {
+	public final fun getDetail ()Ljava/lang/String;
+	public final fun getIndex ()I
+	public final fun getOperation ()Ljava/lang/String;
+	public final fun getStatus ()Lio/github/jub0h/taglib/android/publication/TagWriteOperationStatus;
+}
+
+public final class io/github/jub0h/taglib/android/publication/TagWriteOperationStatus : java/lang/Enum {
+	public static final field APPLIED Lio/github/jub0h/taglib/android/publication/TagWriteOperationStatus;
+	public static final field FAILED_UNTRUSTED Lio/github/jub0h/taglib/android/publication/TagWriteOperationStatus;
+	public static final field NOT_APPLIED Lio/github/jub0h/taglib/android/publication/TagWriteOperationStatus;
+	public static final field NOT_ATTEMPTED Lio/github/jub0h/taglib/android/publication/TagWriteOperationStatus;
+	public static final field PARTIALLY_APPLIED Lio/github/jub0h/taglib/android/publication/TagWriteOperationStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/publication/TagWriteOperationStatus;
+	public static fun values ()[Lio/github/jub0h/taglib/android/publication/TagWriteOperationStatus;
+}
+
+public final class io/github/jub0h/taglib/android/publication/TagWriteResult {
+	public fun <init> (Ljava/util/Map;Ljava/util/List;)V
+	public final fun getRemovedUnsupportedProperties ()Ljava/util/List;
+	public final fun getUnhandledProperties ()Ljava/util/Map;
+	public final fun isComplete ()Z
+}
+
+public final class io/github/jub0h/taglib/android/publication/TagWriteSaveStatus : java/lang/Enum {
+	public static final field FAILED Lio/github/jub0h/taglib/android/publication/TagWriteSaveStatus;
+	public static final field NOT_ATTEMPTED Lio/github/jub0h/taglib/android/publication/TagWriteSaveStatus;
+	public static final field SAVED_AND_REOPENED Lio/github/jub0h/taglib/android/publication/TagWriteSaveStatus;
+	public static final field SAVED_WITHOUT_REOPEN Lio/github/jub0h/taglib/android/publication/TagWriteSaveStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/jub0h/taglib/android/publication/TagWriteSaveStatus;
+	public static fun values ()[Lio/github/jub0h/taglib/android/publication/TagWriteSaveStatus;
+}
+
+public final class io/github/jub0h/taglib/android/publication/TagWriteTransaction {
+	public final fun addArtwork (Lio/github/jub0h/taglib/android/artwork/ArtworkInput;)V
+	public final fun addAsfAttribute (Lio/github/jub0h/taglib/android/asf/AsfAttribute;)V
+	public final fun addId3v2Frame ([B)V
+	public final fun addId3v2TypedFrame (Lio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame;)V
+	public final fun addMatroskaAttachment (Lio/github/jub0h/taglib/android/matroska/MatroskaAttachmentInput;)V
+	public final fun addMatroskaSimpleTag (Lio/github/jub0h/taglib/android/matroska/MatroskaSimpleTag;)V
+	public final fun addMp4CoverArt (Lio/github/jub0h/taglib/android/mp4/Mp4CoverArt;)V
+	public final fun createTag (Lio/github/jub0h/taglib/android/core/AudioTagType;)V
+	public final fun mergeProperties (Ljava/util/Map;)V
+	public final fun mergeTagProperties (Lio/github/jub0h/taglib/android/core/AudioTagType;Ljava/util/Map;)V
+	public final fun removeAllArtwork ()V
+	public final fun removeAllMatroskaAttachments ()V
+	public final fun removeAllMatroskaSimpleTags ()V
+	public final fun removeAllMp4CoverArt ()V
+	public final fun removeApeItem (Ljava/lang/String;)V
+	public final fun removeArtwork (I)V
+	public final fun removeAsfAttribute (Ljava/lang/String;)V
+	public final fun removeId3v2Frame (I)V
+	public final fun removeId3v2Frames (Ljava/lang/String;)V
+	public final fun removeMatroskaAttachment (I)V
+	public final fun removeMatroskaSimpleTag (I)V
+	public final fun removeMp4Chapters (Lio/github/jub0h/taglib/android/mp4/Mp4ChapterSystem;)V
+	public final fun removeMp4CoverArt (I)V
+	public final fun removeMp4Item (Ljava/lang/String;)V
+	public final fun removeProperties (Ljava/util/Set;)V
+	public final fun removeTagProperties (Lio/github/jub0h/taglib/android/core/AudioTagType;Ljava/util/Set;)V
+	public final fun removeTagUnsupportedProperties (Lio/github/jub0h/taglib/android/core/AudioTagType;Ljava/util/Set;)V
+	public final fun removeUnsupportedProperties (Ljava/util/Set;)V
+	public final fun removeWavInfoField (Ljava/lang/String;)V
+	public final fun replaceArtwork (ILio/github/jub0h/taglib/android/artwork/ArtworkInput;)V
+	public final fun replaceId3v2Frame (I[B)V
+	public final fun replaceId3v2TypedFrame (ILio/github/jub0h/taglib/android/id3/v2/Id3v2TypedFrame;)V
+	public final fun replaceMatroskaAttachment (ILio/github/jub0h/taglib/android/matroska/MatroskaAttachmentInput;)V
+	public final fun replaceMatroskaSimpleTag (ILio/github/jub0h/taglib/android/matroska/MatroskaSimpleTag;)V
+	public final fun replaceMp4CoverArt (ILio/github/jub0h/taglib/android/mp4/Mp4CoverArt;)V
+	public final fun setApeItem (Lio/github/jub0h/taglib/android/ape/ApeItem;)V
+	public final fun setAsfAttribute (Lio/github/jub0h/taglib/android/asf/AsfAttribute;)V
+	public final fun setAsfAttributes (Ljava/lang/String;Ljava/util/List;)V
+	public final fun setComplexProperties (Ljava/lang/String;Ljava/util/List;)V
+	public final fun setFlacBextData ([B)V
+	public final fun setFlacIXMLData (Ljava/lang/String;)V
+	public final fun setId3v1GenreNumber (I)V
+	public final fun setMatroskaChapterEditions (Ljava/util/List;)V
+	public final fun setMp4Chapters (Lio/github/jub0h/taglib/android/mp4/Mp4ChapterSystem;Ljava/util/List;)V
+	public final fun setMp4CoverArt (Ljava/util/List;)V
+	public final fun setMp4Item (Lio/github/jub0h/taglib/android/mp4/Mp4Item;)V
+	public final fun setProperties (Ljava/util/Map;)V
+	public final fun setTagComplexProperties (Lio/github/jub0h/taglib/android/core/AudioTagType;Ljava/lang/String;Ljava/util/List;)V
+	public final fun setTagProperties (Lio/github/jub0h/taglib/android/core/AudioTagType;Ljava/util/Map;)V
+	public final fun setWavBextData ([B)V
+	public final fun setWavIXMLData (Ljava/lang/String;)V
+	public final fun setWavInfoField (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun stripTag (Lio/github/jub0h/taglib/android/core/AudioTagType;)V
+	public final fun updateProperties (Ljava/util/Map;)V
+	public final fun updateTagProperties (Lio/github/jub0h/taglib/android/core/AudioTagType;Ljava/util/Map;)V
+}
+
+public final class io/github/jub0h/taglib/android/publication/TagWriteTransactionResult {
+	public final fun getAppliedCount ()I
+	public final fun getFailedCount ()I
+	public final fun getNotAppliedCount ()I
+	public final fun getNotAttemptedCount ()I
+	public final fun getOperations ()Ljava/util/List;
+	public final fun getPartiallyAppliedCount ()I
+	public final fun getSaveFailure ()Ljava/lang/String;
+	public final fun getSaveStatus ()Lio/github/jub0h/taglib/android/publication/TagWriteSaveStatus;
+	public final fun getSaved ()Z
+	public final fun getSessionInvalidated ()Z
+	public final fun getWorkingCopyReopenedAndValidated ()Z
+	public final fun isComplete ()Z
+	public final fun isSessionUsable ()Z
+}
+
+public final class io/github/jub0h/taglib/android/riff/AiffAudioProperties {
+	public final fun getBitsPerSample ()Ljava/lang/Integer;
+	public final fun getCompressionName ()Ljava/lang/String;
+	public final fun getCompressionType ()[B
+	public final fun getSampleFrames ()Ljava/lang/Long;
+	public final fun isAiffC ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/riff/RiffChunkInfo {
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()J
+	public final fun component4 ()J
+	public final fun component5 ()I
+	public final fun component6 ()Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDataSize ()J
+	public final fun getId ()Ljava/lang/String;
+	public final fun getIndex ()I
+	public final fun getOffset ()J
+	public final fun getPaddingSize ()I
+	public fun hashCode ()I
+	public final fun isKnown ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/riff/RiffChunkSnapshot {
+	public final fun getChunks ()Ljava/util/List;
+	public final fun getTotalChunkCount ()I
+}
+
+public final class io/github/jub0h/taglib/android/riff/WavAudioProperties {
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()J
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitsPerSample ()Ljava/lang/Integer;
+	public final fun getFormatId ()I
+	public final fun getSampleFrames ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/riff/WavBroadcastInfo {
+	public final fun component1 ()Z
+	public final fun component2 ()Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHasBextData ()Z
+	public final fun getHasIXMLData ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/riff/WavInfoField {
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/simpleformats/DsdiffAudioProperties {
+	public final fun component1 ()Ljava/lang/Integer;
+	public final fun component2 ()Ljava/lang/Long;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitsPerSample ()Ljava/lang/Integer;
+	public final fun getSampleCount ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/simpleformats/DsdiffChunkInfo {
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()J
+	public final fun component5 ()J
+	public final fun component6 ()I
+	public final fun component7 ()Z
+	public final fun component8 ()Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDataSize ()J
+	public final fun getId ()Ljava/lang/String;
+	public final fun getIndex ()I
+	public final fun getOffset ()J
+	public final fun getPaddingSize ()I
+	public final fun getParentIndex ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public final fun isContainer ()Z
+	public final fun isKnown ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/simpleformats/DsdiffChunkSnapshot {
+	public final fun getChunks ()Ljava/util/List;
+	public final fun getRootChunks ()Ljava/util/List;
+	public final fun getTotalChunkCount ()I
+}
+
+public final class io/github/jub0h/taglib/android/simpleformats/DsfAudioProperties {
+	public final fun component1 ()Ljava/lang/Integer;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Ljava/lang/Long;
+	public final fun component6 ()Ljava/lang/Integer;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitsPerSample ()Ljava/lang/Integer;
+	public final fun getBlockSizePerChannel ()Ljava/lang/Integer;
+	public final fun getChannelType ()Ljava/lang/Integer;
+	public final fun getFormatId ()Ljava/lang/Integer;
+	public final fun getFormatVersion ()Ljava/lang/Integer;
+	public final fun getSampleCount ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/simpleformats/MpcAudioProperties {
+	public final fun component1 ()Ljava/lang/Integer;
+	public final fun component2 ()J
+	public final fun component3 ()Ljava/lang/Long;
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()I
+	public final fun component7 ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAlbumGainQ8_8 ()I
+	public final fun getAlbumPeakQ8_8 ()I
+	public final fun getMpcVersion ()Ljava/lang/Integer;
+	public final fun getSampleFrames ()Ljava/lang/Long;
+	public final fun getTotalFrames ()J
+	public final fun getTrackGainQ8_8 ()I
+	public final fun getTrackPeakQ8_8 ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/simpleformats/OpusAudioProperties {
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInputSampleRate ()I
+	public final fun getOpusVersion ()I
+	public final fun getOutputGain ()I
+	public final fun getOutputGainDb ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/simpleformats/ShortenAudioProperties {
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()Ljava/lang/Long;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitsPerSample ()I
+	public final fun getFileType ()I
+	public final fun getSampleFrames ()Ljava/lang/Long;
+	public final fun getShortenVersion ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/simpleformats/SpeexAudioProperties {
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitrateNominal ()I
+	public final fun getSpeexVersion ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/simpleformats/TtaAudioProperties {
+	public final fun component1 ()Ljava/lang/Integer;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/Long;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitsPerSample ()Ljava/lang/Integer;
+	public final fun getSampleFrames ()Ljava/lang/Long;
+	public final fun getTtaVersion ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/simpleformats/VorbisAudioProperties {
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitrateMaximum ()I
+	public final fun getBitrateMinimum ()I
+	public final fun getBitrateNominal ()I
+	public final fun getVorbisVersion ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/simpleformats/WavPackAudioProperties {
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()J
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitsPerSample ()Ljava/lang/Integer;
+	public final fun getSampleFrames ()J
+	public final fun getVersion ()I
+	public fun hashCode ()I
+	public final fun isDsd ()Z
+	public final fun isLossless ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/simpleformats/XiphCommentInfo {
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()J
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFieldCount ()J
+	public final fun getVendorId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/toolkit/VersionNumber : java/lang/Comparable {
+	public fun <init> (III)V
+	public synthetic fun <init> (IIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun compareTo (Lio/github/jub0h/taglib/android/toolkit/VersionNumber;)I
+	public synthetic fun compareTo (Ljava/lang/Object;)I
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun copy (III)Lio/github/jub0h/taglib/android/toolkit/VersionNumber;
+	public static synthetic fun copy$default (Lio/github/jub0h/taglib/android/toolkit/VersionNumber;IIIILjava/lang/Object;)Lio/github/jub0h/taglib/android/toolkit/VersionNumber;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCombinedVersion ()I
+	public final fun getMajor ()I
+	public final fun getMinor ()I
+	public final fun getPatch ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/tracker/ItAudioProperties {
+	public static final field Companion Lio/github/jub0h/taglib/android/tracker/ItAudioProperties$Companion;
+	public static final field FLAG_LINEAR_SLIDES I
+	public static final field FLAG_LINK_EFFECTS I
+	public static final field FLAG_OLD_EFFECTS I
+	public static final field FLAG_REQUEST_EMBEDDED_MIDI_CONFIG I
+	public static final field FLAG_STEREO I
+	public static final field FLAG_USE_INSTRUMENTS I
+	public static final field FLAG_USE_MIDI_PITCH_CONTROLLER I
+	public static final field FLAG_VOL0_MIX_OPTIMIZATIONS I
+	public static final field SPECIAL_MESSAGE_ATTACHED I
+	public static final field SPECIAL_MIDI_CONFIG_EMBEDDED I
+	public final fun component1 ()I
+	public final fun component10 ()I
+	public final fun component11 ()I
+	public final fun component12 ()I
+	public final fun component13 ()I
+	public final fun component14 ()I
+	public final fun component15 ()I
+	public final fun component2 ()Z
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()I
+	public final fun component7 ()I
+	public final fun component8 ()I
+	public final fun component9 ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBpmSpeed ()I
+	public final fun getCompatibleVersion ()I
+	public final fun getFlags ()I
+	public final fun getGlobalVolume ()I
+	public final fun getInstrumentCount ()I
+	public final fun getLengthInPatterns ()I
+	public final fun getMixVolume ()I
+	public final fun getPanningSeparation ()I
+	public final fun getPatternCount ()I
+	public final fun getPitchWheelDepth ()I
+	public final fun getSampleCount ()I
+	public final fun getSpecial ()I
+	public final fun getStereo ()Z
+	public final fun getTempo ()I
+	public final fun getVersion ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/tracker/ItAudioProperties$Companion {
+}
+
+public final class io/github/jub0h/taglib/android/tracker/ModAudioProperties {
+	public final fun component1 ()J
+	public final fun component2 ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInstrumentCount ()J
+	public final fun getLengthInPatterns ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/tracker/S3mAudioProperties {
+	public static final field Companion Lio/github/jub0h/taglib/android/tracker/S3mAudioProperties$Companion;
+	public static final field FLAG_AMIGA_LIMITS I
+	public static final field FLAG_AMIGA_SLIDES I
+	public static final field FLAG_CUSTOM_DATA I
+	public static final field FLAG_ENABLE_FILTER I
+	public static final field FLAG_ST2_TEMPO I
+	public static final field FLAG_ST2_VIBRATO I
+	public static final field FLAG_VOL0_MIX_OPTIMIZATIONS I
+	public final fun component1 ()I
+	public final fun component10 ()I
+	public final fun component11 ()I
+	public final fun component2 ()Z
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()I
+	public final fun component7 ()I
+	public final fun component8 ()I
+	public final fun component9 ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBpmSpeed ()I
+	public final fun getFileFormatVersion ()I
+	public final fun getFlags ()I
+	public final fun getGlobalVolume ()I
+	public final fun getLengthInPatterns ()I
+	public final fun getMasterVolume ()I
+	public final fun getPatternCount ()I
+	public final fun getSampleCount ()I
+	public final fun getStereo ()Z
+	public final fun getTempo ()I
+	public final fun getTrackerVersion ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/tracker/S3mAudioProperties$Companion {
+}
+
+public final class io/github/jub0h/taglib/android/tracker/XmAudioProperties {
+	public static final field Companion Lio/github/jub0h/taglib/android/tracker/XmAudioProperties$Companion;
+	public static final field FLAG_LINEAR_FREQUENCY_TABLE I
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()J
+	public final fun component7 ()I
+	public final fun component8 ()I
+	public final fun component9 ()I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBpmSpeed ()I
+	public final fun getFlags ()I
+	public final fun getInstrumentCount ()I
+	public final fun getLengthInPatterns ()I
+	public final fun getPatternCount ()I
+	public final fun getRestartPosition ()I
+	public final fun getSampleCount ()J
+	public final fun getTempo ()I
+	public final fun getVersion ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/jub0h/taglib/android/tracker/XmAudioProperties$Companion {
+}
+
