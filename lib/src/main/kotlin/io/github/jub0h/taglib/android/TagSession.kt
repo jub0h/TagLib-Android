@@ -2147,6 +2147,8 @@ public class TagSession internal constructor(
     @Throws(TagLibException::class)
     override public fun publish(mode: PublishMode): TagPublicationResult {
         return withNativeSession { handle ->
+            // Retryability describes only the most recent publication attempt.
+            publishFailureRetryable = false
             try {
                 check(workingCopy != null) {
                     "Publication requires a Context-backed Working Copy."
@@ -2250,6 +2252,11 @@ public class TagSession internal constructor(
                 }
                 publishFailureRetryable = false
                 result
+            } catch (failure: TagLibPermissionException) {
+                // A permission failure reported before destination bytes are written leaves
+                // the saved Working Copy available for a later publication attempt.
+                publishFailureRetryable = true
+                throw failure
             } catch (failure: TagLibPublishException) {
                 publishFailureRetryable = !failure.destinationMayBeModified &&
                     failure.reason != TagLibPublishException.Reason.CONTENT_VERIFY_FAILED &&
