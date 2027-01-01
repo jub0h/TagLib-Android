@@ -1,6 +1,5 @@
 #include "native_bridge_internal.h"
 
-#include <algorithm>
 #include <limits>
 #include <string>
 #include <utility>
@@ -109,11 +108,14 @@ void readChapterInputs(
     const jsize titleCount = environment->GetArrayLength(titleArray);
     const jsize startCount = environment->GetArrayLength(startArray);
     if (pending(environment)) return;
-    if (titleCount < 0 || titleCount != startCount
-            || static_cast<uint64_t>(titleCount) > session.maxTextFields()) {
+    if (titleCount < 0 || startCount < 0 || titleCount != startCount) {
+        throw NativeFailure(kInvalidArgument, "setMp4Chapters",
+                "MP4 chapter title and start-time arrays must have matching lengths.");
+    }
+    if (static_cast<uint64_t>(titleCount) > session.maxTextFields()) {
         throw NativeFailure(kResourceLimit, "setMp4Chapters",
-                "The MP4 chapter arrays exceed maxTextFields or have mismatched lengths.", 0,
-                "maxTextFields", static_cast<jlong>(std::max(titleCount, startCount)),
+                "The MP4 chapter count exceeds maxTextFields.", 0,
+                "maxTextFields", static_cast<jlong>(titleCount),
                 static_cast<jlong>(session.maxTextFields()));
     }
 

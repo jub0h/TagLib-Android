@@ -28,6 +28,7 @@ android {
     defaultConfig {
         buildConfigField("String", "BINDING_VERSION", "\"$taglibAndroidVersion\"")
         minSdk = 24
+        testInstrumentationRunner = "android.test.InstrumentationTestRunner"
 
         ndk {
             abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
