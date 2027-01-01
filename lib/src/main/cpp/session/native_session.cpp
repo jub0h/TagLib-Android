@@ -130,14 +130,16 @@ void NativeSession::ensureOpen(const char *operation) const {
         throw NativeFailure(
                 kSessionClosed,
                 operation,
-                "The native audio session is closed."
+                "The native audio session is closed.",
+                0, {}, -1, -1, false, NativeFailureStage::Prevalidation
         );
     }
     if (writeFailed_) {
         throw NativeFailure(
                 kWriteFailed,
                 operation,
-                "The Working Copy is no longer trusted after a previous write failure; close this session."
+                "The Working Copy is no longer trusted after a previous write failure; close this session.",
+                0, {}, -1, -1, false, NativeFailureStage::Prevalidation
         );
     }
 }

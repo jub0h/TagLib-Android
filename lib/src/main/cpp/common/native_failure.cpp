@@ -35,12 +35,14 @@ jint writeFailureCode(int error) {
     }
 
     const int error = stream.errorNumber();
+    const NativeFailureStage ioStage = std::string(operation) == "validateSavedCopy"
+            ? NativeFailureStage::Reopen : NativeFailureStage::StreamIo;
     if (std::string(operation) == "save") {
         throw NativeFailure(
                 writeFailureCode(error),
                 operation,
                 "The saved Working Copy could not be written completely.",
-                error
+                error, {}, -1, -1, false, ioStage
         );
     }
     if (error == EACCES || error == EPERM) {
@@ -48,7 +50,7 @@ jint writeFailureCode(int error) {
                 kSourcePermissionDenied,
                 operation,
                 "Access to the audio source was denied.",
-                error
+                error, {}, -1, -1, false, ioStage
         );
     }
     if (error == ENOMEM) {
@@ -65,7 +67,7 @@ jint writeFailureCode(int error) {
                 kParserIncomplete,
                 operation,
                 "The parser requested an invalid or out-of-range source position.",
-                error
+                error, {}, -1, -1, false, ioStage
         );
     }
 
@@ -73,7 +75,7 @@ jint writeFailureCode(int error) {
             kReadFailed,
             operation,
             "The audio source could not be read.",
-            error
+            error, {}, -1, -1, false, ioStage
     );
 }
 void throwNativeException(
@@ -85,11 +87,17 @@ void throwNativeException(
         const std::string &resourceName,
         jlong actualValue,
         jlong maximumValue,
-        bool destinationMayBeModified
+        bool destinationMayBeModified,
+        jint failureStage,
+        jlong bytesWritten
 ) {
     if (environment == nullptr || environment->ExceptionCheck()) {
         return;
     }
+    const jint effectiveFailureStage = code == kResourceLimit
+            ? static_cast<jint>(NativeFailureStage::ResourceLimit)
+            : failureStage;
+    const jlong effectiveBytesWritten = bytesWritten;
 
     jclass exceptionClass = findClassCached(environment,
             "io/github/jub0h/taglib/android/internal/NativeTagLibException"
@@ -101,7 +109,7 @@ void throwNativeException(
     jmethodID constructor = getMethodIdCached(environment,
             exceptionClass,
             "<init>",
-            "(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;JJZ)V"
+            "(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;JJZIJ)V"
     );
     if (constructor == nullptr || environment->ExceptionCheck()) {
         environment->DeleteLocalRef(exceptionClass);
@@ -166,7 +174,9 @@ void throwNativeException(
             resourceString,
             actualValue,
             maximumValue,
-            static_cast<jboolean>(destinationMayBeModified)
+            static_cast<jboolean>(destinationMayBeModified),
+            effectiveFailureStage,
+            effectiveBytesWritten
     );
 
     if (!environment->ExceptionCheck() && exception != nullptr) {
@@ -194,7 +204,9 @@ void throwFailure(JNIEnv *environment, const NativeFailure &failure) {
             failure.resourceName,
             failure.actualValue,
             failure.maximumValue,
-            failure.destinationMayBeModified
+            failure.destinationMayBeModified,
+            static_cast<jint>(failure.failureStage),
+            failure.bytesWritten
     );
 }
 

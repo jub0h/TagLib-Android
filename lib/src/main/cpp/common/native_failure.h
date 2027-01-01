@@ -12,6 +12,38 @@ namespace taglib_android { class CheckedFdIOStream; }
 
 namespace taglib_android::internal {
 
+enum class NativeFailureStage : jint {
+    Unknown = 0,
+    Prevalidation = 1,
+    Writer = 2,
+    StreamIo = 3,
+    Reopen = 4,
+    ResourceLimit = 5
+};
+
+inline bool isPublicationOperation(const std::string &operation) noexcept {
+    return operation == "publish" || operation == "publishContentUri";
+}
+
+inline NativeFailureStage inferNativeFailureStage(
+        jint errorCode,
+        const std::string &operation
+) noexcept {
+    if (errorCode == kResourceLimit) return NativeFailureStage::ResourceLimit;
+    if (isPublicationOperation(operation)) return NativeFailureStage::Prevalidation;
+    if (operation == "save") {
+        if (errorCode == kInvalidArgument || errorCode == kReadOnly
+                || errorCode == kSaveRejected || errorCode == kInvalidFile
+                || errorCode == kSourceChanged || errorCode == kSessionClosed) {
+            return NativeFailureStage::Prevalidation;
+        }
+        if (errorCode == kWriteFailed) return NativeFailureStage::Writer;
+        return NativeFailureStage::Unknown;
+    }
+    if (operation == "validateSavedCopy") return NativeFailureStage::Reopen;
+    return NativeFailureStage::Unknown;
+}
+
 struct NativeFailure final : std::runtime_error {
     NativeFailure(
             jint errorCode,
@@ -21,7 +53,9 @@ struct NativeFailure final : std::runtime_error {
             std::string budget = {},
             jlong actual = -1,
             jlong maximum = -1,
-            bool mayModifyDestination = false
+            bool mayModifyDestination = false,
+            NativeFailureStage stage = NativeFailureStage::Unknown,
+            jlong writtenBytes = -1
     )
             : std::runtime_error(std::move(detail)),
               code(errorCode),
@@ -30,7 +64,13 @@ struct NativeFailure final : std::runtime_error {
               resourceName(std::move(budget)),
               actualValue(actual),
               maximumValue(maximum),
-              destinationMayBeModified(mayModifyDestination) {}
+              destinationMayBeModified(mayModifyDestination),
+              failureStage(errorCode == kResourceLimit
+                      ? NativeFailureStage::ResourceLimit
+                      : (stage == NativeFailureStage::Unknown
+                              ? inferNativeFailureStage(errorCode, operation) : stage)),
+              bytesWritten(writtenBytes >= 0
+                      ? writtenBytes : (isPublicationOperation(operation) ? 0 : -1)) {}
 
     jint code;
     std::string operation;
@@ -39,6 +79,8 @@ struct NativeFailure final : std::runtime_error {
     jlong actualValue;
     jlong maximumValue;
     bool destinationMayBeModified;
+    NativeFailureStage failureStage;
+    jlong bytesWritten;
 };
 
 [[noreturn]] void throwStreamFailure(
@@ -55,7 +97,9 @@ void throwNativeException(
         const std::string &resourceName = {},
         jlong actualValue = -1,
         jlong maximumValue = -1,
-        bool destinationMayBeModified = false
+        bool destinationMayBeModified = false,
+        jint failureStage = 0,
+        jlong bytesWritten = -1
 );
 
 void throwFailure(JNIEnv *environment, const NativeFailure &failure);

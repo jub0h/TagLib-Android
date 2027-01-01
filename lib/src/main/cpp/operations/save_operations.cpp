@@ -315,7 +315,8 @@ bool NativeSession::saveAndVerify(
         }
         if (!saveAccepted) {
             throw NativeFailure(kSaveRejected, "save",
-                    "TagLib rejected saving this format or metadata state.");
+                    "TagLib rejected saving this format or metadata state.",
+                    0, {}, -1, -1, false, NativeFailureStage::Writer);
         }
         if (format_ == Format::MP4 && mp4TagStripPending_) {
             auto *mp4File = dynamic_cast<TagLib::MP4::File *>(file_.get());
@@ -335,7 +336,8 @@ bool NativeSession::saveAndVerify(
                         "The rendered ID3v2 body exceeds the 28-bit synchsafe size limit; the Working Copy will not be published.",
                         0, "maxId3v2TagBodyBytes",
                         static_cast<jlong>(renderedBodySize),
-                        static_cast<jlong>(kId3v2MaximumBodySize));
+                        static_cast<jlong>(kId3v2MaximumBodySize),
+                        false, NativeFailureStage::Writer);
             }
         }
         int syncResult;
@@ -345,7 +347,8 @@ bool NativeSession::saveAndVerify(
         if (syncResult != 0) {
             const int error = errno;
             throw NativeFailure(writeFailureCode(error),
-                    "save", "Unable to synchronize the saved working copy.", error);
+                    "save", "Unable to synchronize the saved working copy.", error,
+                    {}, -1, -1, false, NativeFailureStage::StreamIo);
         }
 
         const uint64_t consumedScanBytes = saturatedMetricSum(streamBytesReadBase_, stream_->bytesRead());
@@ -377,7 +380,8 @@ bool NativeSession::saveAndVerify(
         if (duplicate < 0) {
             const int error = errno;
             throw NativeFailure(kWriteFailed, "save",
-                    "Unable to reopen the saved working copy for validation.", error);
+                    "Unable to reopen the saved working copy for validation.", error,
+                    {}, -1, -1, false, NativeFailureStage::Reopen);
         }
         ScopedFd duplicateGuard(duplicate);
         auto validationStream = std::make_unique<taglib_android::CheckedFdIOStream>(
@@ -386,7 +390,8 @@ bool NativeSession::saveAndVerify(
         if (!validationStream->isOpen() || validationStream->hasError()) {
             const int error = validationStream->errorNumber();
             throw NativeFailure(kWriteFailed, "save",
-                    "Unable to initialize the saved working-copy validation stream.", error);
+                    "Unable to initialize the saved working-copy validation stream.", error,
+                    {}, -1, -1, false, NativeFailureStage::Reopen);
         }
 
         taglib_android::ContainerBudgetState validationContainer = containerBudget_;
@@ -427,7 +432,8 @@ bool NativeSession::saveAndVerify(
                     compressionBudget_.maximumValue);
         }
         if (compressionBudget_.failure == taglib_android::CompressionFailure::InvalidData) {
-            throw NativeFailure(kParserIncomplete, "save", compressionBudget_.detail);
+            throw NativeFailure(kParserIncomplete, "save", compressionBudget_.detail,
+                    0, {}, -1, -1, false, NativeFailureStage::Reopen);
         }
         if (validationStream->hasError()) {
             throwStreamFailure("validateSavedCopy", *validationStream);
@@ -436,7 +442,8 @@ bool NativeSession::saveAndVerify(
                 || !validationFile->isValid() || validatedFormat != format_
                 || validatedAudioProperties == nullptr) {
             throw NativeFailure(kInvalidFile, "save",
-                    "The saved working copy failed TagLib parser validation.");
+                    "The saved working copy failed TagLib parser validation.",
+                    0, {}, -1, -1, false, NativeFailureStage::Reopen);
         }
 
         file_.reset();
@@ -448,7 +455,8 @@ bool NativeSession::saveAndVerify(
             stream_.reset();
             if (closeError != 0) {
                 throw NativeFailure(kWriteFailed, "save",
-                        "Unable to release the previous working-copy stream.", closeError);
+                        "Unable to release the previous working-copy stream.", closeError,
+                        {}, -1, -1, false, NativeFailureStage::Reopen);
             }
         }
         stream_ = std::move(validationStream);

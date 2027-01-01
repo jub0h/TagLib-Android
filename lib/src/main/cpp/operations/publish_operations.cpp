@@ -57,7 +57,8 @@ jint NativeSession::publishLocal(
     if (::fstat(stream_->descriptor(), &workingStatus) != 0 || !S_ISREG(workingStatus.st_mode)) {
         const int error = errno;
         throw NativeFailure(kWriteFailed, "publish",
-                "Unable to inspect the saved working copy.", error);
+                "Unable to inspect the saved working copy.", error,
+                {}, -1, -1, false, NativeFailureStage::StreamIo);
     }
     int syncResult;
     do { syncResult = ::fsync(stream_->descriptor()); }
@@ -65,7 +66,8 @@ jint NativeSession::publishLocal(
     if (syncResult != 0) {
         const int error = errno;
         throw NativeFailure(writeFailureCode(error), "publish",
-                "Unable to synchronize the saved working copy before publication.", error);
+                "Unable to synchronize the saved working copy before publication.", error,
+                {}, -1, -1, false, NativeFailureStage::StreamIo);
     }
 
     const int temporaryDescriptor = ::openat(
@@ -74,7 +76,8 @@ jint NativeSession::publishLocal(
     if (temporaryDescriptor < 0) {
         const int error = errno;
         throw NativeFailure(writeFailureCode(error), "publish",
-                "Unable to create an exclusive publication temporary file.", error);
+                "Unable to create an exclusive publication temporary file.", error,
+                {}, -1, -1, false, NativeFailureStage::StreamIo);
     }
     ScopedFd temporaryGuard(temporaryDescriptor);
     bool temporaryExists = true;
@@ -97,7 +100,8 @@ jint NativeSession::publishLocal(
             const int error = count == 0 ? EIO : errno;
             cleanupTemporary();
             throw NativeFailure(writeFailureCode(error), "publish",
-                    "Unable to read the complete saved working copy.", error);
+                    "Unable to read the complete saved working copy.", error,
+                    {}, -1, -1, false, NativeFailureStage::StreamIo);
         }
         ssize_t written = 0;
         while (written < count) {
@@ -110,7 +114,8 @@ jint NativeSession::publishLocal(
                 const int error = result == 0 ? EIO : errno;
                 cleanupTemporary();
                 throw NativeFailure(writeFailureCode(error), "publish",
-                        "Unable to write the complete publication temporary file.", error);
+                        "Unable to write the complete publication temporary file.", error,
+                        {}, -1, -1, false, NativeFailureStage::StreamIo);
             }
             written += result;
         }
@@ -134,7 +139,8 @@ jint NativeSession::publishLocal(
         const int error = errno;
         cleanupTemporary();
         throw NativeFailure(writeFailureCode(error), "publish",
-                "Unable to preserve the original file permission bits.", error);
+                "Unable to preserve the original file permission bits.", error,
+                {}, -1, -1, false, NativeFailureStage::StreamIo);
     }
     do { syncResult = ::fsync(temporaryDescriptor); }
     while (syncResult != 0 && errno == EINTR);
@@ -142,7 +148,8 @@ jint NativeSession::publishLocal(
         const int error = errno;
         cleanupTemporary();
         throw NativeFailure(writeFailureCode(error), "publish",
-                "Unable to synchronize the publication temporary file.", error);
+                "Unable to synchronize the publication temporary file.", error,
+                {}, -1, -1, false, NativeFailureStage::StreamIo);
     }
 
     struct stat finalTargetStatus {};
@@ -167,7 +174,8 @@ jint NativeSession::publishLocal(
         const int error = errno;
         cleanupTemporary();
         throw NativeFailure(kWriteFailed, "publish",
-                "Unable to retain a read-only descriptor for the publication file.", error);
+                "Unable to retain a read-only descriptor for the publication file.", error,
+                {}, -1, -1, false, NativeFailureStage::Reopen);
     }
     ScopedFd publishedGuard(publishedDescriptor);
     struct stat publishedStatus {};
@@ -178,7 +186,8 @@ jint NativeSession::publishLocal(
         const int error = errno;
         cleanupTemporary();
         throw NativeFailure(kWriteFailed, "publish",
-                "The publication temporary file could not be verified.", error);
+                "The publication temporary file could not be verified.", error,
+                {}, -1, -1, false, NativeFailureStage::Reopen);
     }
 
     // Register the new inode before rename exposes it to newly opened sessions.
@@ -189,7 +198,8 @@ jint NativeSession::publishLocal(
         const int error = errno;
         cleanupTemporary();
         throw NativeFailure(writeFailureCode(error), "publish",
-                "Atomic replacement of the original destination failed.", error);
+                "Atomic replacement of the original destination failed.", error,
+                {}, -1, -1, false, NativeFailureStage::StreamIo);
     }
     temporaryExists = false;
     sourceDescriptor_ = std::move(publishedGuard);
@@ -272,7 +282,8 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
             || !S_ISREG(workingStatus.st_mode) || workingStatus.st_size < 0) {
         const int error = errno;
         throw NativeFailure(kWriteFailed, "publishContentUri",
-                "Unable to inspect the saved working copy.", error);
+                "Unable to inspect the saved working copy.", error,
+                {}, -1, -1, false, NativeFailureStage::StreamIo);
     }
     int syncResult;
     do { syncResult = ::fsync(stream_->descriptor()); }
@@ -280,14 +291,16 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
     if (syncResult != 0) {
         const int error = errno;
         throw NativeFailure(writeFailureCode(error), "publishContentUri",
-                "Unable to synchronize the saved working copy before publication.", error);
+                "Unable to synchronize the saved working copy before publication.", error,
+                {}, -1, -1, false, NativeFailureStage::StreamIo);
     }
 
     struct stat destinationBeforeWrite {};
     if (::fstat(destinationDescriptor, &destinationBeforeWrite) != 0) {
         const int error = errno;
         throw NativeFailure(writeFailureCode(error), "publishContentUri",
-                "Unable to verify the content destination immediately before writing.", error);
+                "Unable to verify the content destination immediately before writing.", error,
+                {}, -1, -1, false, NativeFailureStage::StreamIo);
     }
     if (destinationBeforeWrite.st_dev == workingStatus.st_dev
             && destinationBeforeWrite.st_ino == workingStatus.st_ino) {
@@ -313,6 +326,7 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
     std::array<char, 64U * 1024U> buffer{};
     off_t offset = 0;
     bool destinationMayBeModified = false;
+    jlong destinationBytesWritten = 0;
     while (offset < workingStatus.st_size) {
         const size_t requested = static_cast<size_t>(std::min<off_t>(
                 static_cast<off_t>(buffer.size()), workingStatus.st_size - offset));
@@ -323,7 +337,8 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
             const int error = count == 0 ? EIO : errno;
             throw NativeFailure(writeFailureCode(error), "publishContentUri",
                     "Unable to read the complete saved working copy.", error,
-                    {}, -1, -1, destinationMayBeModified);
+                    {}, -1, -1, destinationMayBeModified,
+                    NativeFailureStage::StreamIo, destinationBytesWritten);
         }
 
         ssize_t written = 0;
@@ -338,9 +353,11 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
                 const int error = result == 0 ? EIO : errno;
                 throw NativeFailure(writeFailureCode(error), "publishContentUri",
                         "The content provider failed while writing the saved audio file.", error,
-                        {}, -1, -1, destinationMayBeModified);
+                        {}, -1, -1, destinationMayBeModified,
+                        NativeFailureStage::StreamIo, destinationBytesWritten);
             }
             written += result;
+            destinationBytesWritten += static_cast<jlong>(result);
         }
         offset += count;
     }
@@ -355,7 +372,8 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
             const int error = errno;
             throw NativeFailure(writeFailureCode(error), "publishContentUri",
                     "The content provider failed to truncate the previous trailing bytes.", error,
-                    {}, -1, -1, destinationMayBeModified);
+                    {}, -1, -1, destinationMayBeModified,
+                    NativeFailureStage::StreamIo, destinationBytesWritten);
         }
     }
 
@@ -367,7 +385,8 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
     if (syncResult != 0 && !durabilityUnsupported) {
         throw NativeFailure(writeFailureCode(syncError), "publishContentUri",
                 "The content provider could not synchronize the published destination.",
-                syncError, {}, -1, -1, destinationMayBeModified);
+                syncError, {}, -1, -1, destinationMayBeModified,
+                NativeFailureStage::StreamIo, destinationBytesWritten);
     }
 
     struct stat finalDestinationStatus {};
@@ -375,12 +394,14 @@ jint NativeSession::publishContentUri(int destinationDescriptor) {
         const int error = errno;
         throw NativeFailure(writeFailureCode(error), "publishContentUri",
                 "Unable to verify the content provider's published destination.",
-                error, {}, -1, -1, destinationMayBeModified);
+                error, {}, -1, -1, destinationMayBeModified,
+                NativeFailureStage::StreamIo, destinationBytesWritten);
     }
     if (finalDestinationStatus.st_size != workingStatus.st_size) {
         throw NativeFailure(kWriteFailed, "publishContentUri",
                 "The content provider did not expose the complete published file size.",
-                EIO, {}, -1, -1, destinationMayBeModified);
+                EIO, {}, -1, -1, destinationMayBeModified,
+                NativeFailureStage::StreamIo, destinationBytesWritten);
     }
 
     contentPublicationStatus_ = finalDestinationStatus;

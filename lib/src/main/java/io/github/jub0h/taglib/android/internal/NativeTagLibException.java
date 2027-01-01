@@ -15,6 +15,10 @@ final class NativeTagLibException extends Exception {
     final long actualValue;
     final long maximumValue;
     final boolean destinationMayBeModified;
+    // Numeric values mirror NativeFailureStage in native_failure.h.
+    final int failureStage;
+    // -1 means that the native layer did not measure publication progress.
+    final long bytesWritten;
 
     NativeTagLibException(
             int code,
@@ -24,7 +28,9 @@ final class NativeTagLibException extends Exception {
             String resourceName,
             long actualValue,
             long maximumValue,
-            boolean destinationMayBeModified
+            boolean destinationMayBeModified,
+            int failureStage,
+            long bytesWritten
     ) {
         super(Objects.requireNonNull(message, "message"));
         this.code = code;
@@ -34,5 +40,7 @@ final class NativeTagLibException extends Exception {
         this.actualValue = actualValue;
         this.maximumValue = maximumValue;
         this.destinationMayBeModified = destinationMayBeModified;
+        this.failureStage = failureStage;
+        this.bytesWritten = bytesWritten;
     }
 }
