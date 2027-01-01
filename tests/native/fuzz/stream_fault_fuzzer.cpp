@@ -13,11 +13,20 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     const ParserFormat formats[] = {
             ParserFormat::Id3,
             ParserFormat::Flac,
-            ParserFormat::Ogg,
+            ParserFormat::OggVorbis,
+            ParserFormat::OggFlac,
+            ParserFormat::OggOpus,
+            ParserFormat::OggSpeex,
             ParserFormat::Mp4,
-            ParserFormat::Ape
+            ParserFormat::Ape,
+            ParserFormat::Asf,
+            ParserFormat::Wav,
+            ParserFormat::Aiff,
+            ParserFormat::Dsdiff,
+            ParserFormat::Matroska
     };
-    const ParserFormat format = formats[data[0] % 5U];
+    constexpr size_t formatCount = sizeof(formats) / sizeof(formats[0]);
+    const ParserFormat format = formats[data[0] % formatCount];
     const size_t maxReadChunk = 1U + (data[1] % 64U);
     const size_t failAfterBytes = (data[0] & 0x80U) != 0U
             ? 0U : std::numeric_limits<size_t>::max();

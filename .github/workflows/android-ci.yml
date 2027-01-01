@@ -144,3 +144,42 @@ jobs:
 
       - name: Run deterministic native regressions
         run: bash ./scripts/run-native-tests.sh
+
+  native-fuzz:
+    name: Native fuzz campaigns (libFuzzer, ASan and UBSan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Ensure host fuzzing tools
+        run: |
+          if ! command -v cmake >/dev/null 2>&1 \
+              || ! command -v ninja >/dev/null 2>&1 \
+              || ! command -v python3 >/dev/null 2>&1 \
+              || ! command -v clang >/dev/null 2>&1 \
+              || ! command -v clang++ >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y cmake ninja-build python3 clang
+          fi
+
+      - name: Run bounded native fuzz campaigns
+        env:
+          TAGLIB_ANDROID_FUZZ_RUNS: '1000'
+          TAGLIB_ANDROID_FUZZ_MAX_TOTAL_TIME: '60'
+          TAGLIB_ANDROID_FUZZ_MAX_LEN: '1048576'
+          TAGLIB_ANDROID_FUZZ_TIMEOUT: '5'
+          TAGLIB_ANDROID_FUZZ_RSS_LIMIT_MB: '2048'
+          TAGLIB_ANDROID_FUZZ_SEED: '419505'
+        run: bash ./scripts/run-native-fuzzers.sh
+
+      - name: Upload native fuzz campaign reports and crash artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-fuzz-campaigns-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/taglib-android-native-fuzz/campaign-report/
+          if-no-files-found: warn
+          retention-days: 30

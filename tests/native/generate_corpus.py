@@ -6,6 +6,7 @@ import shutil
 import struct
 import zlib
 import sys
+from typing import Optional
 
 
 def be32(value: int) -> bytes:
@@ -90,7 +91,57 @@ def write(root: Path, fmt: str, name: str, data: bytes) -> None:
     (directory / name).write_bytes(data)
 
 
-def main(destination: str) -> None:
+def copy_reference_fuzz_seeds(fuzz_root: Path, fixture_root: Path) -> None:
+    """Add small upstream fixtures so mutation campaigns reach valid structures."""
+    if not fixture_root.is_dir():
+        raise SystemExit(f"TagLib test fixture directory does not exist: {fixture_root}")
+
+    extension_families = {
+        ".id3": "id3",
+        ".mp3": "id3",
+        ".flac": "flac",
+        ".ogg": "ogg",
+        ".oga": "ogg",
+        ".opus": "ogg-opus",
+        ".spx": "ogg-speex",
+        ".mp4": "mp4",
+        ".m4a": "mp4",
+        ".m4r": "mp4",
+        ".m4b": "mp4",
+        ".m4p": "mp4",
+        ".m4v": "mp4",
+        ".3g2": "mp4",
+        ".ape": "ape",
+        ".asf": "asf",
+        ".wma": "asf",
+        ".wav": "wav",
+        ".aif": "aiff",
+        ".aiff": "aiff",
+        ".aifc": "aiff",
+        ".afc": "aiff",
+        ".dff": "dsdiff",
+        ".dsdiff": "dsdiff",
+        ".mkv": "matroska",
+        ".mka": "matroska",
+        ".webm": "matroska",
+    }
+    max_seed_bytes = 128 * 1024
+    copied = 0
+    for fixture in sorted(fixture_root.iterdir()):
+        if not fixture.is_file() or fixture.stat().st_size > max_seed_bytes:
+            continue
+        family = extension_families.get(fixture.suffix.lower())
+        if family is None:
+            continue
+        destination = fuzz_root / family / f"taglib-{fixture.name}"
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(fixture, destination)
+        copied += 1
+
+    print(f"Added {copied} compact upstream TagLib fixtures to fuzz seeds")
+
+
+def main(destination: str, fixture_directory: Optional[str] = None) -> None:
     root = Path(destination)
     if root.exists():
         for path in sorted(root.rglob("*"), reverse=True):
@@ -323,6 +374,9 @@ def main(destination: str) -> None:
     for family, (stem, seed) in representative_seeds.items():
         truncation_prefixes(root, family, stem, seed)
 
+    if fixture_directory is not None:
+        copy_reference_fuzz_seeds(fuzz_root, Path(fixture_directory))
+
     count = sum(1 for path in root.rglob("*") if path.is_file())
     if count < 30:
         raise SystemExit(f"Generated corpus unexpectedly small: {count}")
@@ -350,6 +404,8 @@ def main(destination: str) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("Usage: generate_corpus.py <output-directory>")
-    main(sys.argv[1])
+    if len(sys.argv) not in (2, 3):
+        raise SystemExit(
+            "Usage: generate_corpus.py <output-directory> [taglib-tests-data-directory]"
+        )
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)

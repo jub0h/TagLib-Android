@@ -59,8 +59,9 @@ The deterministic regression suite covers:
   ratio limits.
 
 `generate_corpus.py` creates the malformed and boundary fixtures deterministically
-in the build directory. It also creates compact per-format fuzz seeds while
-excluding the large stress fixtures.
+in the build directory. It also creates compact per-format fuzz seeds, adds
+upstream TagLib fixtures up to 128 KiB to exercise valid structures, and keeps
+large stress fixtures out of the mutation corpora.
 
 ## 4.19.2 functional format matrix
 
@@ -167,8 +168,8 @@ large declared FLAC picture fixture out of fuzz seeds while retaining them in
 the deterministic regression run.
 
 This is deterministic hostile-input coverage, not a claim that every possible
-byte sequence or every allocation failure has been exhaustively tested. The
-separate fuzzing campaigns remain in phase 4.19.5.
+byte sequence or every allocation failure has been exhaustively tested. Phase
+4.19.5 adds bounded, reproducible libFuzzer campaigns on top of this corpus.
 
 ## Current coverage limitations
 
@@ -179,21 +180,47 @@ This is an incremental validation suite, not complete release coverage. It does
   4.19.3 deterministic complex-structure suite, especially exhaustive unknown
   data preservation during every mutation sequence.
 - Exhaustive malformed-input combinations beyond the deterministic parser
-  families and boundary fixtures introduced in phase 4.19.4; broader input
-  exploration remains part of the phase 4.19.5 fuzzing campaigns.
+  families and boundary fixtures introduced in phase 4.19.4; bounded fuzzing in
+  phase 4.19.5 supplements but does not exhaust the input space.
 - The Android JNI shared library, Java/Kotlin DTO transport, R8, or Android
   runtime behavior.
 - Android `ParcelFileDescriptor`, `ContentResolver`, MediaStore, SAF, or
-  `content://` publication.
+  `content://` publication and its provider-specific fuzzing. The host harness
+  cannot model provider permissions, revocation, partial writes, or read-back
+  behavior reliably; publication sequences remain in the later I/O phase.
 - Full transaction semantics, save failure recovery, Working Copy behavior,
   or destination publication.
 - Runtime `formatCapabilities`, `sessionCapabilities`, and `writerCapabilities` snapshots, including their agreement with Kotlin operation gates; these require JNI session-level coverage in phase 4.19.6.
 - Instrumented tests on an Android device or emulator.
-- Long-running fuzzing campaigns or sanitizer-backed fuzz targets in CI.
+- Exhaustive or multi-hour fuzzing. CI campaigns are intentionally bounded and
+  supplement, rather than replace, longer maintainer-driven campaigns.
 
-The optional libFuzzer targets remain available in CMake, but their campaign
-configuration and CI integration belong to the later fuzzing phase. Their
-presence must not be interpreted as evidence that CI already executes fuzzing.
+## 4.19.5 bounded fuzzing campaigns
+
+The optional libFuzzer targets are now built and executed by a dedicated CI job
+with Clang, AddressSanitizer, and UndefinedBehaviorSanitizer. Parser campaigns
+use separate deterministic seed corpora for ID3, FLAC, Ogg Vorbis, Ogg FLAC,
+Ogg Opus, Ogg Speex, MP4, APE, ASF, WAV, AIFF, DSDIFF, and Matroska. The stream
+fault target selects among those same parser families and injects bounded read
+chunking and failures.
+
+`taglib_api_sequence_fuzzer` uses TagLib's generic `FileRef` API on an isolated
+temporary copy. For recognized inputs it performs open, property and complex
+property reads, a bounded metadata mutation, save, close, and reopen/read. This
+exercises format-level mutation without modifying corpus files. It does not
+claim to fuzz the Android JNI/session API, which is covered by later phases.
+
+The campaign runner generates the compact corpus deterministically, records
+the exact command, libFuzzer seed, corpus SHA-256 manifest, configured run/time,
+input-size, timeout, and RSS limits, and stores logs plus crash artifacts as a
+CI artifact. Each target receives 1,000 runs by default, with a 60-second
+per-target ceiling, a 1 MiB maximum generated input, a five-second per-input
+timeout, and a 2 GiB RSS limit. A non-zero fuzzer exit fails CI; a reproducible
+crash must be classified and converted into a permanent regression.
+
+Publication sequences are intentionally omitted from the host fuzzer: a local
+file does not faithfully model provider permissions, revocation, partial
+writes, or read-back semantics of Android `content://` destinations.
 
 ## Local and CI regression command
 
@@ -218,3 +245,18 @@ source checkout, so no duplicate audio files or additional test dependencies
 are required. Host sanitizer results do not establish equivalent behavior on
 Android ABIs. Android instrumented tests will be introduced separately when the
 library module has relevant instrumented test cases.
+
+Run the bounded fuzz campaigns locally with:
+
+```sh
+bash ./scripts/run-native-fuzzers.sh
+```
+
+The fuzz runner uses the same pinned TagLib configuration, enables ASan/UBSan
+and libFuzzer, and builds only the fuzz executables. Its build directory can be
+overridden with `TAGLIB_ANDROID_FUZZ_BUILD_DIR`; `TAGLIB_ANDROID_FUZZ_RUNS`,
+`TAGLIB_ANDROID_FUZZ_MAX_TOTAL_TIME`, `TAGLIB_ANDROID_FUZZ_MAX_LEN`,
+`TAGLIB_ANDROID_FUZZ_TIMEOUT`, `TAGLIB_ANDROID_FUZZ_RSS_LIMIT_MB`,
+`TAGLIB_ANDROID_FUZZ_SEED`, and `TAGLIB_ANDROID_FUZZ_BUILD_JOBS` control the
+bounded campaign. Campaign logs and crash artifacts are written under the
+build directory's `campaign-report` folder.
