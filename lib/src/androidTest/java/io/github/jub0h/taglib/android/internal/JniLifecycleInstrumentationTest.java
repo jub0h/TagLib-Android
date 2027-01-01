@@ -26,6 +26,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -205,10 +206,11 @@ public final class JniLifecycleInstrumentationTest {
             payload[index] = (byte) (index * 31);
         }
         byte[] rendered = NativeBridge.nativeRenderFlacUnknown(7, payload);
-        assertEquals(payload.length + 4, rendered.length);
-        for (int index = 0; index < payload.length; index++) {
-            assertEquals(payload[index], rendered[index + 4]);
-        }
+        assertArrayEquals(
+                "Unknown FLAC metadata block rendering must return only the payload.",
+                payload,
+                rendered
+        );
 
         byte[] oversized = new byte[0x01000000];
         NativeTagLibException resourceLimit = expectNativeFailure(
