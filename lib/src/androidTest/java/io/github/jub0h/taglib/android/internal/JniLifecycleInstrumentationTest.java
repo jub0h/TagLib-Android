@@ -2,13 +2,16 @@ package io.github.jub0h.taglib.android.internal;
 
 import android.content.Context;
 import android.os.ParcelFileDescriptor;
-import android.test.InstrumentationTestCase;
-
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
 import io.github.jub0h.taglib.android.OpenOptions;
 import io.github.jub0h.taglib.android.TagLib;
 import io.github.jub0h.taglib.android.TagLibException;
 import io.github.jub0h.taglib.android.TagSession;
-
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -23,31 +26,37 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * Exercises the Android JNI boundary and session lifecycle on a real runtime.
  * These tests live in the library module so no consumer application is needed.
  */
-public final class JniLifecycleInstrumentationTest extends InstrumentationTestCase {
+@RunWith(AndroidJUnit4.class)
+public final class JniLifecycleInstrumentationTest {
 
     private Context context;
     private File validWaveFile;
 
-    @Override
-    protected void setUp() throws Exception {
-        super.setUp();
-        context = getInstrumentation().getTargetContext();
+    @Before
+    public void setUp() throws Exception {
+        context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         validWaveFile = createWaveFile(context.getCacheDir());
     }
 
-    @Override
-    protected void tearDown() throws Exception {
+    @After
+    public void tearDown() throws Exception {
         if (validWaveFile != null && validWaveFile.exists() && !validWaveFile.delete()) {
             fail("Unable to remove the temporary WAV fixture.");
         }
-        super.tearDown();
     }
 
+    @Test
     public void testNativeBridgeAndRepeatedDetachedSnapshots() throws Exception {
         NativeBridge.ensureLoaded();
         assertNotNull(NativeBridge.backendVersion());
@@ -79,6 +88,7 @@ public final class JniLifecycleInstrumentationTest extends InstrumentationTestCa
         }
     }
 
+    @Test
     public void testInvalidAndExpiredHandlesAreTranslatedAndCloseIsIdempotent()
             throws Exception {
         NativeTagLibException invalid = expectNativeFailure(
@@ -105,6 +115,7 @@ public final class JniLifecycleInstrumentationTest extends InstrumentationTestCa
         assertEquals(NativeErrorCode.SESSION_CLOSED, closed.code);
     }
 
+    @Test
     public void testTransportDtosRejectNullAndMismatchedShapes() throws Exception {
         expectFailure(IllegalArgumentException.class, () -> new NativeTagSnapshot(
                 new String[] {"TITLE"},
@@ -159,6 +170,7 @@ public final class JniLifecycleInstrumentationTest extends InstrumentationTestCa
         ));
     }
 
+    @Test
     public void testNativeStringValidationAndBinaryPayloadBudgets() throws Exception {
         NativeTagLibException malformedUnicode = expectNativeFailure(
                 () -> NativeBridge.nativeRenderFlacPicture(
@@ -205,6 +217,7 @@ public final class JniLifecycleInstrumentationTest extends InstrumentationTestCa
         assertEquals(NativeErrorCode.RESOURCE_LIMIT, resourceLimit.code);
     }
 
+    @Test
     public void testNativeBatchReadRejectsNullAndDuplicateKeyArrays() throws Exception {
         long handle = openNative(validWaveFile);
         try {
@@ -244,6 +257,7 @@ public final class JniLifecycleInstrumentationTest extends InstrumentationTestCa
         }
     }
 
+    @Test
     public void testMismatchedMp4ChapterArraysAreInvalidArguments() throws Exception {
         long handle = openNative(validWaveFile);
         try {
@@ -261,6 +275,7 @@ public final class JniLifecycleInstrumentationTest extends InstrumentationTestCa
         }
     }
 
+    @Test
     public void testNativeOperationsCanRaceWithHandleCloseWithoutUseAfterFree()
             throws Exception {
         final long handle = openNative(validWaveFile);
@@ -316,6 +331,7 @@ public final class JniLifecycleInstrumentationTest extends InstrumentationTestCa
         }
     }
 
+    @Test
     public void testPublicSessionCloseIsIdempotentAndSerializesConcurrentReaders()
             throws Exception {
         final TagSession session = TagLib.open(validWaveFile);
@@ -367,6 +383,7 @@ public final class JniLifecycleInstrumentationTest extends InstrumentationTestCa
         }
     }
 
+    @Test
     public void testAbandonedWorkingCopyIsEventuallyCleaned() throws Exception {
         File abandonedCopy = openAndAbandonWorkingCopy();
         assertTrue("The test must observe the private Working Copy before GC.",
@@ -382,6 +399,7 @@ public final class JniLifecycleInstrumentationTest extends InstrumentationTestCa
                 abandonedCopy.exists());
     }
 
+    @Test
     public void testPublicErrorTranslationPreservesNativeDiagnostic() throws Exception {
         File malformed = File.createTempFile("taglib-invalid-", ".bin", context.getCacheDir());
         try (FileOutputStream output = new FileOutputStream(malformed)) {

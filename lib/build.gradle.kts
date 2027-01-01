@@ -28,7 +28,7 @@ android {
     defaultConfig {
         buildConfigField("String", "BINDING_VERSION", "\"$taglibAndroidVersion\"")
         minSdk = 24
-        testInstrumentationRunner = "android.test.InstrumentationTestRunner"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
             abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
@@ -60,4 +60,10 @@ android {
 androidBcvBridge {
     variant.set("release")
     apiFile.set(layout.projectDirectory.file("api/lib.api"))
+}
+
+dependencies {
+    androidTestImplementation("androidx.test:core:1.7.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }
