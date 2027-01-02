@@ -7,5 +7,15 @@
             android:name="io.github.jub0h.taglib.android.publication.TestPublicationProvider"
             android:authorities="io.github.jub0h.taglib.android.testpublication"
             android:exported="true" />
+        <provider
+            android:name="io.github.jub0h.taglib.android.publication.TestDocumentsProvider"
+            android:authorities="io.github.jub0h.taglib.android.testdocuments"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
     </application>
 </manifest>

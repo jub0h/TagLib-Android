@@ -73,13 +73,25 @@ jobs:
           GRADLE_OPTS: >-
             -Dorg.gradle.internal.repository.max.tentatives=6
             -Dorg.gradle.internal.repository.initial.backoff=5000
-        run: ./gradlew :lib:assembleDebug --stacktrace
+        run: ./gradlew :lib:assembleDebug :lib:assembleRelease --stacktrace
 
-      - name: Verify native ABI outputs and ELF page alignment
+      - name: Verify debug native ABI outputs and ELF page alignment
         run: |
           aar="$(find lib/build/outputs/aar -maxdepth 1 -type f -name '*debug.aar' -print -quit)"
           test -n "$aar"
           bash ./scripts/verify-native-abi-alignment.sh "$aar" "$ANDROID_HOME/ndk/$NDK_VERSION"
+
+      - name: Verify release native ABI outputs and ELF page alignment
+        run: |
+          aar="$(find lib/build/outputs/aar -maxdepth 1 -type f -name '*release.aar' -print -quit)"
+          test -n "$aar"
+          bash ./scripts/verify-native-abi-alignment.sh "$aar" "$ANDROID_HOME/ndk/$NDK_VERSION"
+
+      - name: Verify release AAR packaging, JNI exports and consumer R8 rules
+        run: |
+          aar="$(find lib/build/outputs/aar -maxdepth 1 -type f -name '*release.aar' -print -quit)"
+          test -n "$aar"
+          python3 ./scripts/verify-android-aar.py "$aar" "$ANDROID_HOME/ndk/$NDK_VERSION"
 
       - name: Run Android Lint
         env:

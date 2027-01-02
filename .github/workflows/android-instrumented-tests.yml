@@ -20,9 +20,19 @@ concurrency:
 
 jobs:
   instrumentation:
-    name: JNI and lifecycle instrumentation tests
+    name: Instrumentation tests (API ${{ matrix.api-level }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api-level: 24
+            target: default
+            arch: x86
+          - api-level: 35
+            target: google_apis
+            arch: x86_64
 
     env:
       NDK_VERSION: '30.0.16248370'
@@ -86,20 +96,21 @@ jobs:
       - name: Run Android JNI and lifecycle instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
+          api-level: ${{ matrix.api-level }}
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
           disable-animations: true
           disable-linux-hw-accel: false
           emulator-boot-timeout: 900
-          script: ./gradlew :lib:connectedDebugAndroidTest --stacktrace
+          script: |
+            ./gradlew :lib:connectedDebugAndroidTest --stacktrace
+            python3 ./scripts/verify-android-instrumented-results.py lib/build/outputs/androidTest-results/connected
 
       - name: Upload Android instrumentation test reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: android-instrumented-test-results-${{ github.run_id }}-${{ github.run_attempt }}
+          name: android-instrumented-test-results-api-${{ matrix.api-level }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             lib/build/reports/androidTests/connected/
             lib/build/outputs/androidTest-results/connected/
