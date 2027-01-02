@@ -1,6 +1,11 @@
 #include "native_bridge_internal.h"
 #include "tversionnumber.h"
 
+static_assert(
+        TAGLIB_MAJOR_VERSION == 2 && TAGLIB_MINOR_VERSION == 3 && TAGLIB_PATCH_VERSION == 2,
+        "TagLib-Android requires the pinned TagLib 2.3.2 backend."
+);
+
 using namespace taglib_android::internal;
 
 extern "C" JNIEXPORT jstring JNICALL

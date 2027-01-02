@@ -171,29 +171,60 @@ This is deterministic hostile-input coverage, not a claim that every possible
 byte sequence or every allocation failure has been exhaustively tested. Phase
 4.19.5 adds bounded, reproducible libFuzzer campaigns on top of this corpus.
 
+## Android instrumentation and release-validation coverage (4.19.6–4.19.9)
+
+Android instrumented coverage is implemented in the library module and is run
+by `.github/workflows/android-instrumented-tests.yml`. The workflow currently
+runs four test suites (38 `@Test` methods in this revision) on API 24 / x86 and
+API 35 / x86_64. The suites cover JNI DTO and handle lifecycle behavior, source
+access through file descriptors and Android URI forms, SAF/MediaStore provider
+interactions, concurrent and recoverable publication, and write/preservation
+scenarios. The workflow verifies that all four suite reports are present.
+
+The separate Android build workflow packages all four production ABIs
+(`arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86`) and verifies their ELF page
+alignment and required JNI exports in the debug/release AARs. This is packaging
+and static-binary verification for all four ABIs; it is not runtime execution
+on all four ABIs. Instrumented runtime execution is currently limited to the
+two emulator combinations listed above.
+
 ## Current coverage limitations
 
-This is an incremental validation suite, not complete release coverage. It does
-**not** yet validate:
+This is a broad, layered validation suite, not proof of every possible input,
+provider, device, or metadata combination. Known limits are:
 
-- All per-format metadata structures beyond the cases enumerated in the
-  4.19.3 deterministic complex-structure suite, especially exhaustive unknown
-  data preservation during every mutation sequence.
-- Exhaustive malformed-input combinations beyond the deterministic parser
-  families and boundary fixtures introduced in phase 4.19.4; bounded fuzzing in
-  phase 4.19.5 supplements but does not exhaust the input space.
-- The Android JNI shared library, Java/Kotlin DTO transport, R8, or Android
-  runtime behavior.
-- Android `ParcelFileDescriptor`, `ContentResolver`, MediaStore, SAF, or
-  `content://` publication and its provider-specific fuzzing. The host harness
-  cannot model provider permissions, revocation, partial writes, or read-back
-  behavior reliably; publication sequences remain in the later I/O phase.
-- Full transaction semantics, save failure recovery, Working Copy behavior,
-  or destination publication.
-- Runtime `formatCapabilities`, `sessionCapabilities`, and `writerCapabilities` snapshots, including their agreement with Kotlin operation gates; these require JNI session-level coverage in phase 4.19.6.
-- Instrumented tests on an Android device or emulator.
-- Exhaustive or multi-hour fuzzing. CI campaigns are intentionally bounded and
-  supplement, rather than replace, longer maintainer-driven campaigns.
+- The deterministic format matrix contains 27 upstream fixtures across the 22
+  admitted format families. The complex-structure suite covers the nine
+  structures/groups enumerated in section 4.19.3; it is not exhaustive for all
+  metadata structures or every mutation ordering.
+- The hostile-input corpus contains 300 deterministic fixtures. Fuzzing adds 13
+  format-specific parser targets plus stream-fault and API-sequence targets,
+  with bounded CI campaigns. These campaigns do not exhaust all byte sequences
+  or allocation-failure interleavings.
+- The Android emulator matrix is API 24 / x86 and API 35 / x86_64. The other two
+  production ABIs are built and inspected in AARs but are not currently run in
+  Android instrumentation. OEM-specific DocumentsProvider, MediaStore, and
+  vendor filesystem behavior cannot be fully represented by these emulator
+  tests. A `content://` provider controls its own persistence semantics; the
+  library cannot make a provider implementation atomic when the provider does
+  not offer that guarantee.
+- The release AAR verifier checks that consumer R8 keep rules are packaged,
+  but this repository does not currently run a separately minified consuming
+  application as a runtime smoke test. The JNI instrumentation suite exercises
+  the library runtime, not a minified consumer app.
+- Android workflows and source code cannot verify GitHub repository settings
+  such as required branch-protection checks; those settings must be reviewed
+  separately by repository maintainers.
+- The current build produces and verifies Android AARs, but it does not define
+  a Maven Publishing / Central Portal publication workflow. Signing, artifact
+  coordinates, POM metadata, and Portal publication remain release-engineering
+  work rather than claims established by these tests.
+- TagLib limitations are intentionally surfaced rather than hidden: Shorten is
+  read-only; MOD/IT/S3M/XM recognition uses bounded format-specific probes
+  because upstream TagLib does not provide content-based detection for those
+  classes; Matroska mutation is restricted to safe source shapes; and several
+  typed format-specific structures remain read-only or outside the binding.
+  Consult the format capability matrix for the exact per-format contract.
 
 ## 4.19.5 bounded fuzzing campaigns
 
@@ -243,8 +274,8 @@ overridden with `TAGLIB_ANDROID_NATIVE_BUILD_JOBS`.
 The native format matrix consumes fixtures directly from the pinned TagLib
 source checkout, so no duplicate audio files or additional test dependencies
 are required. Host sanitizer results do not establish equivalent behavior on
-Android ABIs. Android instrumented tests will be introduced separately when the
-library module has relevant instrumented test cases.
+Android ABIs. The Android instrumentation matrix and its current limits are
+documented in the section above.
 
 Run the bounded fuzz campaigns locally with:
 

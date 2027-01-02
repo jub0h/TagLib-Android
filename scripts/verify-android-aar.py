@@ -109,9 +109,32 @@ def verify_aar(
 
     with aar:
         entries = set(aar.namelist())
-        for required_entry in ("AndroidManifest.xml", "classes.jar", "proguard.txt"):
+        required_entries = (
+            "AndroidManifest.xml",
+            "classes.jar",
+            "proguard.txt",
+            "assets/third_party/taglib-notice.txt",
+            "assets/third_party/COPYING.MPL",
+        )
+        for required_entry in required_entries:
             if required_entry not in entries:
                 fail(f"Release AAR is missing required entry: {required_entry}")
+
+        notice = aar.read("assets/third_party/taglib-notice.txt").decode("utf-8", errors="replace")
+        for marker in (
+            "TagLib 2.3.2",
+            "MPL-1.1",
+            "deadc2990767dfbda0701e0ab35fdeea653db08f",
+            "https://github.com/taglib/taglib/tree/v2.3.2",
+            "eight fail-closed source patches",
+            "COPYING.MPL",
+        ):
+            if marker not in notice:
+                fail(f"The bundled TagLib notice is missing required attribution: {marker}")
+
+        mpl_text = aar.read("assets/third_party/COPYING.MPL").decode("utf-8", errors="replace")
+        if not mpl_text.lstrip().startswith("MOZILLA PUBLIC LICENSE") or "Version 1.1" not in mpl_text[:256]:
+            fail("The AAR does not contain the expected Mozilla Public License 1.1 text.")
 
         try:
             classes_archive = zipfile.ZipFile(io.BytesIO(aar.read("classes.jar")))

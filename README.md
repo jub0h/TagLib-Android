@@ -263,15 +263,16 @@ metrics do not represent total TagLib heap usage or un-instrumented native work.
 ## Licenses
 
 * **Library code (Kotlin API + JNI/C++ bridge):** [Apache License 2.0](LICENSE).
-* **TagLib 2.3.2:** Used under the **MPL 1.1** option of its dual license (MPL 1.1 / LGPL 2.1). TagLib sources are not vendored in the repo; the build fetches tag `v2.3.2` from the upstream repository and applies three narrow, fail-closed source patches whose complete before/after blocks are published in `THIRD_PARTY.md` and `lib/src/main/cpp/apply_taglib_*_patch.cmake`.
+* **TagLib 2.3.2:** Used under the **MPL 1.1** option of its dual license (MPL 1.1 / LGPL 2.1). The build fetches the pinned upstream revision and applies eight narrow, fail-closed source patches. Their scopes and affected upstream files are documented in [`THIRD_PARTY.md`](THIRD_PARTY.md). The Android AAR bundles the TagLib notice and complete MPL-1.1 license text.
 
-> Apache 2.0 applies to TagLib-Android's own JNI and API code, not to TagLib itself. See `NOTICE` / `THIRD-PARTY-LICENSES` for attribution details.
+> Apache 2.0 applies to TagLib-Android's own JNI and API code, not to TagLib itself. See [`THIRD_PARTY.md`](THIRD_PARTY.md) and `lib/src/main/assets/third_party/` for attribution and license details.
 
-## Native Adversarial Validation (Phase 4.4.6)
+## Native Adversarial Validation
 
-The repository includes a host-native regression corpus, five format-specific
-Clang libFuzzer targets for MPEG/ID3v2, FLAC, Ogg Vorbis, MP4/M4A, and APE, and
-one additional fault-injection target for short reads and early I/O failures.
+The repository includes a host-native regression corpus, 13 format-specific
+Clang libFuzzer targets, a checked-stream fault-injection target, and an API-sequence
+fuzzer. The parser targets cover ID3, FLAC, Ogg Vorbis/FLAC/Opus/Speex, MP4,
+APE, ASF, WAV, AIFF, DSDIFF, and Matroska.
 The workflow runs deterministic fixtures under AddressSanitizer and
 UndefinedBehaviorSanitizer, then performs bounded fuzzing through the
 production `CheckedFdIOStream → parser` path and a test-only in-memory stream. See

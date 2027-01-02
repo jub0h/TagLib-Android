@@ -12,6 +12,7 @@ import io.github.jub0h.taglib.android.OpenOptions;
 import io.github.jub0h.taglib.android.TagLib;
 import io.github.jub0h.taglib.android.TagLibException;
 import io.github.jub0h.taglib.android.TagSession;
+import io.github.jub0h.taglib.android.toolkit.VersionNumber;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -60,8 +61,9 @@ public final class JniLifecycleInstrumentationTest {
     @Test
     public void testNativeBridgeAndRepeatedDetachedSnapshots() throws Exception {
         NativeBridge.ensureLoaded();
-        assertNotNull(NativeBridge.backendVersion());
-        assertTrue(NativeBridge.nativeGetTagLibVersion() > 0);
+        assertEquals("2.3.2", NativeBridge.backendVersion());
+        assertEquals(0x020302, NativeBridge.nativeGetTagLibVersion());
+        assertEquals(new VersionNumber(2, 3, 2), TagLib.version());
 
         long handle = openNative(validWaveFile);
         try {

@@ -2,9 +2,9 @@ This product includes TagLib 2.3.2.
 
 TagLib is Copyright the respective TagLib contributors and is distributed under the Mozilla Public License, version 1.1 (MPL-1.1), as selected by TagLib-Android from TagLib's dual-licensing options.
 
-TagLib source code is available at:
+The upstream source revision is pinned to commit deadc2990767dfbda0701e0ab35fdeea653db08f (TagLib v2.3.2):
 https://github.com/taglib/taglib/tree/v2.3.2
 
-The upstream source distribution contains the MPL-1.1 license text in `COPYING.MPL`. TagLib is built without project modifications and linked into the TagLib-Android native library.
+TagLib-Android applies eight fail-closed source patches to the pinned TagLib source at build time. The patch definitions and affected upstream files are documented in the TagLib-Android repository's THIRD_PARTY.md. The resulting native library therefore contains a modified TagLib 2.3.2 build, not an unmodified upstream build.
 
-The Apache-2.0 license of TagLib-Android applies only to the project's own code and does not replace or restrict the rights granted for TagLib under MPL-1.1.
+The complete MPL-1.1 license text is included in this distribution as assets/third_party/COPYING.MPL. The Apache-2.0 license of TagLib-Android applies only to the project's own code and does not replace or restrict the rights granted for TagLib under MPL-1.1.
