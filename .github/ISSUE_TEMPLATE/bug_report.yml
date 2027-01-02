@@ -1,0 +1,95 @@
+name: Bug report
+description: Report a reproducible defect in TagLib-Android.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug.
+
+        **Do not use this form to report security vulnerabilities.** Please report them privately using the instructions in [SECURITY.md](https://github.com/jub0h/TagLib-Android/blob/main/SECURITY.md).
+
+        Before submitting, search the existing issues to check whether the problem has already been reported. Remove secrets and personal information from logs or attachments.
+
+  - type: checkboxes
+    id: existing-issues
+    attributes:
+      label: Existing reports
+      options:
+        - label: I have searched the existing issues and did not find the same problem.
+          required: true
+
+  - type: input
+    id: library-version
+    attributes:
+      label: TagLib-Android version or Git commit
+      description: Provide the artifact version, if applicable, or the exact commit/build you are using.
+      placeholder: e.g. 1.0.0 or 357d5a4
+    validations:
+      required: true
+
+  - type: input
+    id: android-version
+    attributes:
+      label: Android version and API level
+      description: Include the Android version and API level where the issue occurs.
+      placeholder: e.g. Android 15 (API 35)
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device or emulator
+      description: Include the device model or emulator configuration, if relevant.
+      placeholder: e.g. Pixel 8 or Android Emulator x86_64
+    validations:
+      required: false
+
+  - type: input
+    id: audio-format
+    attributes:
+      label: Audio format
+      description: Which file format is affected? Include the extension or container when known.
+      placeholder: e.g. FLAC, MP3, M4A/MP4, WAV, Matroska
+    validations:
+      required: false
+
+  - type: textarea
+    id: actual-behavior
+    attributes:
+      label: Actual behavior
+      description: Describe what happened. Include the relevant API call or operation.
+      placeholder: Describe the observed behavior.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected behavior
+      description: Describe what you expected TagLib-Android to do instead.
+      placeholder: Describe the expected behavior.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction-steps
+    attributes:
+      label: Steps to reproduce
+      description: Provide the smallest set of steps or code needed to reproduce the issue.
+      placeholder: |
+        1. Open the following file or source...
+        2. Call the following API...
+        3. Observe the result...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or additional evidence
+      description: Add relevant Logcat output, stack traces, or a link to a sanitized sample. Remove secrets and personal data. Do not attach files you do not have permission to share.
+      render: shell
+    validations:
+      required: false

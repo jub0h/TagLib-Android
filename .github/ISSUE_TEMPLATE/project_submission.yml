@@ -1,0 +1,47 @@
+name: Project using TagLib-Android
+description: Submit a project that currently uses TagLib-Android for consideration in the README.
+title: "[Project]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to tell the maintainer about a project that already uses TagLib-Android.
+
+        **Submissions are reviewed manually.** Creating this issue does not automatically update the README and does not guarantee that the project will be listed.
+
+  - type: input
+    id: project-name
+    attributes:
+      label: Project name
+      description: What is the name of the project?
+      placeholder: Project name
+    validations:
+      required: true
+
+  - type: textarea
+    id: project-description
+    attributes:
+      label: Project description
+      description: Briefly describe what the project does and, if useful, how it uses TagLib-Android.
+      placeholder: A short description of the project.
+    validations:
+      required: true
+
+  - type: input
+    id: project-url
+    attributes:
+      label: Project URL
+      description: Provide the project's repository URL or public website/project page.
+      placeholder: https://github.com/owner/project
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: adoption-confirmation
+    attributes:
+      label: Adoption confirmation
+      options:
+        - label: This project currently uses TagLib-Android; it is not only planning to adopt it.
+          required: true
+        - label: I authorize the maintainer to display the submitted project name, description, and URL in the README if the submission is accepted.
+          required: true
