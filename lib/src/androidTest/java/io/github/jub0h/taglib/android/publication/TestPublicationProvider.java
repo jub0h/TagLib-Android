@@ -168,7 +168,7 @@ public final class TestPublicationProvider extends ContentProvider {
                 success &= deleteFile(markerFile(context, backingKey, behavior));
             }
             return success ? 1 : 0;
-        } catch (IOException | IllegalArgumentException failure) {
+        } catch (IllegalArgumentException failure) {
             return 0;
         }
     }
