@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <activity
-            android:name="io.github.jub0h.taglib.android.publication.TestPublicationPermissionActivity"
+        <receiver
+            android:name="io.github.jub0h.taglib.android.publication.TestPublicationPermissionReceiver"
             android:exported="false" />
         <provider
             android:name="io.github.jub0h.taglib.android.publication.TestPublicationProvider"

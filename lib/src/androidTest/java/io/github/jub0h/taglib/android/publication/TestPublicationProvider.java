@@ -290,10 +290,9 @@ public final class TestPublicationProvider extends ContentProvider {
     private static final class Api29 {
         @TargetApi(Build.VERSION_CODES.Q)
         private static void throwRecoverableWritePermission(Context context, String backingKey) {
-            Intent approvalIntent = new Intent(context, TestPublicationPermissionActivity.class)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            Intent approvalIntent = new Intent(context, TestPublicationPermissionReceiver.class)
                     .putExtra("backing", backingKey);
-            PendingIntent actionIntent = PendingIntent.getActivity(
+            PendingIntent actionIntent = PendingIntent.getBroadcast(
                     context,
                     backingKey.hashCode() & 0x7fffffff,
                     approvalIntent,
