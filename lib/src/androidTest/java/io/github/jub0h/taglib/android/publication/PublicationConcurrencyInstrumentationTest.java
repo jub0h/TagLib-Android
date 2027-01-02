@@ -3,6 +3,8 @@ package io.github.jub0h.taglib.android.publication;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.system.Os;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -25,6 +27,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -162,7 +166,20 @@ public final class PublicationConcurrencyInstrumentationTest {
             editAndSave(session, "must not overwrite external edit");
             externalBytes = readFile(source);
             externalBytes[externalBytes.length - 1] ^= 0x5A;
+            long originalLastModified = source.lastModified();
             writeBytes(source, externalBytes);
+            // Supported filesystems may expose coarse timestamp resolution. Force a distinct
+            // mtime so this test exercises version detection rather than filesystem timing.
+            long deterministicLastModified = Math.max(
+                    originalLastModified + 60_000L,
+                    System.currentTimeMillis() + 60_000L
+            );
+            assertTrue("The test must force a distinct source modification timestamp.",
+                    source.setLastModified(deterministicLastModified));
+            assertTrue("The external edit must change the observable modification timestamp.",
+                    source.lastModified() != originalLastModified);
+            assertEquals("The external edit must retain the original file size.",
+                    (long) externalBytes.length, source.length());
 
             try {
                 session.publish();
@@ -342,8 +359,19 @@ public final class PublicationConcurrencyInstrumentationTest {
             assertNotNull(permissionFailure.getIntentSender());
             assertEquals(TagSessionState.PUBLISH_FAILED_RETRYABLE, session.getState());
 
-            permissionFailure.getIntentSender().sendIntent(testContext, 0, null, null, null);
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            CountDownLatch approvalCompleted = new CountDownLatch(1);
+            permissionFailure.getIntentSender().sendIntent(
+                    testContext,
+                    0,
+                    null,
+                    (sender, intent, resultCode, resultData, resultExtras) ->
+                            approvalCompleted.countDown(),
+                    new Handler(Looper.getMainLooper())
+            );
+            assertTrue(
+                    "The recoverable permission action must finish before publication is retried.",
+                    approvalCompleted.await(10, TimeUnit.SECONDS)
+            );
 
             TagPublicationResult retried = session.publish(PublishMode.VERIFIED);
             assertTrue(retried.isPublished());

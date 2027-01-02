@@ -12,7 +12,6 @@ import android.database.Cursor;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -28,6 +27,7 @@ public final class TestPublicationProvider extends ContentProvider {
     private static final String ROOT_DIRECTORY = "taglib-publication-provider";
     private static final String SET_BEHAVIOR = "setBehavior";
     private static final String CLEAR_BACKING = "clearBacking";
+    private static final String CONTROL_PATH = "control";
 
     public static Uri uri(String alias, String backingKey) {
         return new Uri.Builder()
@@ -77,22 +77,24 @@ public final class TestPublicationProvider extends ContentProvider {
             String behavior,
             boolean enabled
     ) throws IOException {
-        Bundle extras = new Bundle();
-        extras.putString("behavior", safeKey(behavior));
-        extras.putBoolean("enabled", enabled);
-        Bundle result = context.getContentResolver().call(
-                AUTHORITY, SET_BEHAVIOR, backingKey, extras
+        // ContentResolver.call(String, ...) is unavailable on the API 24 test device.
+        // Use the long-standing ContentProvider CRUD contract for test controls.
+        ContentValues values = new ContentValues();
+        values.put("behavior", safeKey(behavior));
+        values.put("enabled", enabled);
+        int updated = context.getContentResolver().update(
+                uri(CONTROL_PATH, backingKey), values, SET_BEHAVIOR, null
         );
-        if (result == null || !result.getBoolean("success", false)) {
+        if (updated != 1) {
             throw new IOException("The test provider could not update its behavior marker.");
         }
     }
 
     public static void clearBacking(Context context, String backingKey) throws IOException {
-        Bundle result = context.getContentResolver().call(
-                AUTHORITY, CLEAR_BACKING, backingKey, null
+        int deleted = context.getContentResolver().delete(
+                uri(CONTROL_PATH, backingKey), CLEAR_BACKING, null
         );
-        if (result == null || !result.getBoolean("success", false)) {
+        if (deleted != 1) {
             throw new IOException("The test provider could not clear its backing files.");
         }
     }
@@ -151,7 +153,24 @@ public final class TestPublicationProvider extends ContentProvider {
 
     @Override
     public int delete(Uri uri, String selection, String[] selectionArgs) {
-        return 0;
+        Context context = getContext();
+        if (context == null || !isControlUri(uri) || !CLEAR_BACKING.equals(selection)) {
+            return 0;
+        }
+        try {
+            String backingKey = safeKey(uri.getQueryParameter("backing"));
+            boolean success = deleteFile(backingFile(context, backingKey))
+                    && deleteFile(mismatchFile(context, backingKey));
+            for (String behavior : new String[] {
+                    "deny-write", "recoverable-write", "read-only-destination",
+                    "readback-unavailable", "readback-mismatch", "write-opened"
+            }) {
+                success &= deleteFile(markerFile(context, backingKey, behavior));
+            }
+            return success ? 1 : 0;
+        } catch (IOException | IllegalArgumentException failure) {
+            return 0;
+        }
     }
 
     @Override
@@ -161,55 +180,40 @@ public final class TestPublicationProvider extends ContentProvider {
             String selection,
             String[] selectionArgs
     ) {
-        return 0;
-    }
-
-    @Override
-    public Bundle call(String method, String arg, Bundle extras) {
-        final Context context = getContext();
-        if (context == null) {
-            return result(false);
+        Context context = getContext();
+        if (context == null || !isControlUri(uri) || !SET_BEHAVIOR.equals(selection)
+                || values == null) {
+            return 0;
         }
         try {
-            String backingKey = safeKey(arg);
-            if (SET_BEHAVIOR.equals(method)) {
-                String behavior = safeKey(extras == null ? null : extras.getString("behavior"));
-                File marker = markerFile(context, backingKey, behavior);
-                boolean enabled = extras.getBoolean("enabled", false);
-                if (enabled) {
-                    File parent = marker.getParentFile();
-                    if (parent == null || (!parent.isDirectory() && !parent.mkdirs())) {
-                        return result(false);
-                    }
-                    if (!marker.exists() && !marker.createNewFile()) {
-                        return result(false);
-                    }
-                } else if (marker.exists() && !marker.delete()) {
-                    return result(false);
-                }
-                return result(true);
+            String backingKey = safeKey(uri.getQueryParameter("backing"));
+            String behavior = safeKey(values.getAsString("behavior"));
+            Boolean enabled = values.getAsBoolean("enabled");
+            if (enabled == null) {
+                return 0;
             }
-            if (CLEAR_BACKING.equals(method)) {
-                boolean success = deleteFile(backingFile(context, backingKey))
-                        && deleteFile(mismatchFile(context, backingKey));
-                for (String behavior : new String[] {
-                        "deny-write", "recoverable-write", "read-only-destination",
-                        "readback-unavailable", "readback-mismatch", "write-opened"
-                }) {
-                    success &= deleteFile(markerFile(context, backingKey, behavior));
+            File marker = markerFile(context, backingKey, behavior);
+            if (enabled) {
+                File parent = marker.getParentFile();
+                if (parent == null || (!parent.isDirectory() && !parent.mkdirs())) {
+                    return 0;
                 }
-                return result(success);
+                if (!marker.exists() && !marker.createNewFile()) {
+                    return 0;
+                }
+            } else if (marker.exists() && !marker.delete()) {
+                return 0;
             }
-            return result(false);
+            return 1;
         } catch (IOException | IllegalArgumentException failure) {
-            return result(false);
+            return 0;
         }
     }
 
-    private static Bundle result(boolean success) {
-        Bundle result = new Bundle();
-        result.putBoolean("success", success);
-        return result;
+    private static boolean isControlUri(Uri uri) {
+        return uri != null
+                && uri.getPathSegments().size() == 1
+                && CONTROL_PATH.equals(uri.getLastPathSegment());
     }
 
     private static boolean deleteFile(File file) {
