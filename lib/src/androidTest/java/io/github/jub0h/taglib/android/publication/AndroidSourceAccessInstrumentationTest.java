@@ -15,6 +15,7 @@ import android.provider.MediaStore;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import io.github.jub0h.taglib.android.TagLib;
+import io.github.jub0h.taglib.android.TagLibException;
 import io.github.jub0h.taglib.android.TagSession;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -187,7 +188,7 @@ public final class AndroidSourceAccessInstrumentationTest {
         }
     }
 
-    private static void assertReadable(TagSession session) {
+    private static void assertReadable(TagSession session) throws TagLibException {
         assertNotNull(session.getFormatInfo());
         assertNotNull(session.getAudioProperties());
     }
