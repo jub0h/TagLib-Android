@@ -5,6 +5,7 @@ import android.util.Base64;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import io.github.jub0h.taglib.android.TagLib;
+import io.github.jub0h.taglib.android.TagLibException;
 import io.github.jub0h.taglib.android.TagSession;
 import io.github.jub0h.taglib.android.core.AudioTagType;
 import io.github.jub0h.taglib.android.mp4.Mp4Chapter;
@@ -23,6 +24,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -34,11 +37,13 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import kotlin.Unit;
+import kotlin.jvm.functions.Function1;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -266,6 +271,46 @@ public final class WritePreservationInstrumentationTest {
     }
 
     @Test
+    public void testFatalTransactionFailureInvalidatesAndRethrowsOriginalError()
+            throws Exception {
+        File source = createWaveFile("taglib-fatal-transaction-failure", false, false);
+        byte[] original = readFile(source);
+        OutOfMemoryError injectedFailure = new OutOfMemoryError(
+                "Injected transaction allocation failure."
+        );
+
+        try (TagSession session = TagLib.open(targetContext, source)) {
+            try {
+                session.writeTransaction(transaction -> {
+                    transaction.setWavInfoField("IART", "mutation before fatal failure");
+                    appendFatalFailureOperation(transaction, injectedFailure);
+                    return Unit.INSTANCE;
+                });
+                fail("The injected fatal transaction failure should be rethrown.");
+            } catch (OutOfMemoryError actualFailure) {
+                assertSame(injectedFailure, actualFailure);
+            }
+
+            assertEquals(
+                    TagSessionState.WRITE_FAILED_REQUIRES_REOPEN,
+                    session.getState()
+            );
+            assertFalse(session.isClosed());
+            try {
+                session.setWavInfoField("INAM", "must not be applied after fatal failure");
+                fail("A session invalidated by a fatal transaction failure must reject writes.");
+            } catch (TagLibException expected) {
+                // The native session must reject every later mutation until reopened.
+            }
+            assertArrayEquals(
+                    "A failed transaction must never publish its private Working Copy.",
+                    original,
+                    readFile(source)
+            );
+        }
+    }
+
+    @Test
     public void testSaveFailureInvalidatesSessionWithoutPublishingDamagedWorkingCopy()
             throws Exception {
         File source = createWaveFile("taglib-empty-bext-save-failure", true, false);
@@ -383,6 +428,40 @@ public final class WritePreservationInstrumentationTest {
             );
             assertMp4CoverArt(reopened.mp4CoverArt());
             assertEquals(freeformSignature, mp4ItemSignature(reopened.mp4Item(freeformKey)));
+        }
+    }
+
+    private static void appendFatalFailureOperation(
+            Object transaction,
+            OutOfMemoryError failure
+    ) {
+        try {
+            Field operationsField = transaction.getClass().getDeclaredField("operations");
+            operationsField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            List<Object> operations = (List<Object>) operationsField.get(transaction);
+
+            Class<?> operationClass = Class.forName(
+                    "io.github.jub0h.taglib.android.internal.publication.TagWriteTransactionOperation"
+            );
+            Constructor<?> constructor = operationClass.getDeclaredConstructor(
+                    String.class,
+                    Function1.class,
+                    Function1.class
+            );
+            constructor.setAccessible(true);
+
+            Function1<Object, Object> preflight = ignored -> Unit.INSTANCE;
+            Function1<Object, Object> execute = ignored -> {
+                throw failure;
+            };
+            operations.add(constructor.newInstance(
+                    "injectedFatalFailure",
+                    preflight,
+                    execute
+            ));
+        } catch (ReflectiveOperationException failureToInject) {
+            throw new AssertionError("Unable to inject the fatal transaction failure.", failureToInject);
         }
     }
 

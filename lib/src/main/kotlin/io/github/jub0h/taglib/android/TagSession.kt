@@ -1948,7 +1948,8 @@ public class TagSession internal constructor(
      * A declined operation is reported and later operations continue. An
      * exception stops the transaction. TagLib does not provide rollback; if
      * earlier mutations may have started, the native session is invalidated.
-     * A failed save also invalidates the session. Close it and open a fresh
+     * Fatal throwables are invalidated and rethrown unchanged. A failed save
+     * also invalidates the session. Close it and open a fresh
      * session from the original source rather than retrying the damaged copy.
      * A successful save reparses and validates the Working Copy, except for
      * the unchanged Matroska fast path reported by [TagWriteTransactionResult.saveStatus].
@@ -2006,45 +2007,54 @@ public class TagSession internal constructor(
                         status = outcome.status,
                         detail = outcome.detail
                     )
-                } catch (failure: Exception) {
-                    var invalidated = false
-                    var writeStateKnown = false
+                } catch (failure: Throwable) {
+                    if (failure !is Exception) {
+                        invalidateWriteStateAfterFatalFailure(failure)
+                        throw failure
+                    }
                     try {
-                        invalidated = NativeSessionAdapter.isWriteFailed(nativeHandle)
-                        writeStateKnown = true
-                    } catch (inspectionFailure: Exception) {
-                        failure.addSuppressed(inspectionFailure)
-                    }
-                    if (!invalidated && (index > 0 || !writeStateKnown)) {
+                        var invalidated = false
+                        var writeStateKnown = false
                         try {
-                            NativeSessionAdapter.invalidateWriteState(nativeHandle)
-                            invalidated = true
-                        } catch (invalidationFailure: Exception) {
-                            failure.addSuppressed(invalidationFailure)
-                            invalidated = true
+                            invalidated = NativeSessionAdapter.isWriteFailed(nativeHandle)
+                            writeStateKnown = true
+                        } catch (inspectionFailure: Exception) {
+                            failure.addSuppressed(inspectionFailure)
                         }
-                    }
-                    results += TagWriteOperationResult(
-                        index = index,
-                        operation = operation.name,
-                        status = TagWriteOperationStatus.FAILED_UNTRUSTED,
-                        detail = failure.message ?: failure.javaClass.simpleName
-                    )
-                    for (remaining in index + 1 until transaction.operations.size) {
+                        if (!invalidated && (index > 0 || !writeStateKnown)) {
+                            try {
+                                NativeSessionAdapter.invalidateWriteState(nativeHandle)
+                                invalidated = true
+                            } catch (invalidationFailure: Exception) {
+                                failure.addSuppressed(invalidationFailure)
+                                invalidated = true
+                            }
+                        }
                         results += TagWriteOperationResult(
-                            index = remaining,
-                            operation = transaction.operations[remaining].name,
-                            status = TagWriteOperationStatus.NOT_ATTEMPTED,
-                            detail = "A previous operation failed."
+                            index = index,
+                            operation = operation.name,
+                            status = TagWriteOperationStatus.FAILED_UNTRUSTED,
+                            detail = failure.message ?: failure.javaClass.simpleName
                         )
+                        for (remaining in index + 1 until transaction.operations.size) {
+                            results += TagWriteOperationResult(
+                                index = remaining,
+                                operation = transaction.operations[remaining].name,
+                                status = TagWriteOperationStatus.NOT_ATTEMPTED,
+                                detail = "A previous operation failed."
+                            )
+                        }
+                        return@synchronized TagWriteTransactionResult(
+                            operations = results,
+                            saved = false,
+                            saveFailure = null,
+                            sessionInvalidated = invalidated,
+                            workingCopyReopenedAndValidated = false
+                        )
+                    } catch (handlingFailure: Throwable) {
+                        invalidateWriteStateAfterFatalFailure(handlingFailure)
+                        throw handlingFailure
                     }
-                    return@synchronized TagWriteTransactionResult(
-                        operations = results,
-                        saved = false,
-                        saveFailure = null,
-                        sessionInvalidated = invalidated,
-                        workingCopyReopenedAndValidated = false
-                    )
                 }
             }
 
@@ -2058,30 +2068,72 @@ public class TagSession internal constructor(
                     sessionInvalidated = false,
                     workingCopyReopenedAndValidated = reopenedAndValidated
                 )
-            } catch (failure: Exception) {
-                var invalidated = false
+            } catch (failure: Throwable) {
+                if (failure !is Exception) {
+                    invalidateWriteStateAfterFatalFailure(failure)
+                    throw failure
+                }
                 try {
-                    invalidated = NativeSessionAdapter.isWriteFailed(nativeHandle)
-                } catch (inspectionFailure: Exception) {
-                    failure.addSuppressed(inspectionFailure)
-                }
-                if (!invalidated) {
+                    var invalidated = false
                     try {
-                        NativeSessionAdapter.invalidateWriteState(nativeHandle)
-                        invalidated = true
-                    } catch (invalidationFailure: Exception) {
-                        failure.addSuppressed(invalidationFailure)
-                        invalidated = true
+                        invalidated = NativeSessionAdapter.isWriteFailed(nativeHandle)
+                    } catch (inspectionFailure: Exception) {
+                        failure.addSuppressed(inspectionFailure)
                     }
+                    if (!invalidated) {
+                        try {
+                            NativeSessionAdapter.invalidateWriteState(nativeHandle)
+                            invalidated = true
+                        } catch (invalidationFailure: Exception) {
+                            failure.addSuppressed(invalidationFailure)
+                            invalidated = true
+                        }
+                    }
+                    TagWriteTransactionResult(
+                        operations = results,
+                        saved = false,
+                        saveFailure = failure.message ?: failure.javaClass.simpleName,
+                        sessionInvalidated = invalidated,
+                        workingCopyReopenedAndValidated = false
+                    )
+                } catch (handlingFailure: Throwable) {
+                    invalidateWriteStateAfterFatalFailure(handlingFailure)
+                    throw handlingFailure
                 }
-                TagWriteTransactionResult(
-                    operations = results,
-                    saved = false,
-                    saveFailure = failure.message ?: failure.javaClass.simpleName,
-                    sessionInvalidated = invalidated,
-                    workingCopyReopenedAndValidated = false
-                )
             }
+        }
+    }
+
+    /**
+     * Marks the native Working Copy unusable after a fatal transaction failure.
+     * If native invalidation itself fails, close the session to prevent reuse.
+     * The original throwable always remains the one propagated to the caller.
+     */
+    private fun invalidateWriteStateAfterFatalFailure(failure: Throwable) {
+        publishFailureRetryable = false
+        try {
+            NativeSessionAdapter.invalidateWriteState(nativeHandle)
+        } catch (invalidationFailure: Throwable) {
+            addSuppressedSafely(failure, invalidationFailure)
+            closed = true
+            try {
+                cleanupSession()?.let { cleanupFailure ->
+                    addSuppressedSafely(failure, cleanupFailure)
+                }
+            } catch (cleanupFailure: Throwable) {
+                addSuppressedSafely(failure, cleanupFailure)
+            }
+        }
+    }
+
+    private fun addSuppressedSafely(primary: Throwable, secondary: Throwable) {
+        if (primary === secondary) {
+            return
+        }
+        try {
+            primary.addSuppressed(secondary)
+        } catch (_: Throwable) {
+            // Secondary failure reporting must never replace the original failure.
         }
     }
 
