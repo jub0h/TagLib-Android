@@ -384,7 +384,7 @@ public final class PublicationConcurrencyInstrumentationTest {
     public void retryablePermissionStateIsClearedWhenNextAttemptDetectsSourceChange()
             throws Exception {
         String key = newProviderKey();
-        createProviderWaveFile(key, 0x58);
+        byte[] originalBytes = createProviderWaveFile(key, 0x58);
         Uri uri = TestPublicationProvider.uri("revoked-then-changed", key);
 
         try (TagSession session = TagLib.open(targetContext, uri)) {
@@ -399,6 +399,12 @@ public final class PublicationConcurrencyInstrumentationTest {
 
             TestPublicationProvider.setBehavior(testContext, key, "deny-write", false);
             byte[] externalBytes = buildWaveFile(0x59);
+            // A size change remains observable when provider-backed descriptors expose
+            // coarse timestamps or unstable inode identity for same-size external rewrites.
+            externalBytes = java.util.Arrays.copyOf(externalBytes, externalBytes.length + 1);
+            externalBytes[externalBytes.length - 1] = (byte) 0xA5;
+            assertEquals("The external edit must change the captured source size.",
+                    originalBytes.length + 1, externalBytes.length);
             TestPublicationProvider.writeFixture(testContext, key, false, externalBytes);
             try {
                 session.publish(PublishMode.FAST);
