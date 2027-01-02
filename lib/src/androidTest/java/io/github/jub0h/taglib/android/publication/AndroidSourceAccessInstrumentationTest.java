@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import io.github.jub0h.taglib.android.TagLib;
 import io.github.jub0h.taglib.android.TagLibException;
+import io.github.jub0h.taglib.android.TagLibSourceChangedException;
 import io.github.jub0h.taglib.android.TagSession;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -165,9 +166,7 @@ public final class AndroidSourceAccessInstrumentationTest {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q);
 
         mediaStoreUri = Api29.insertAudioItem(targetContext, readFile(sourceFile));
-        try (TagSession session = TagLib.open(targetContext, mediaStoreUri)) {
-            assertReadable(session);
-        }
+        assertMediaStoreItemReadable(targetContext, mediaStoreUri);
 
         assumeTrue("MediaStore write requests require Android 11 or newer.",
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.R);
@@ -186,6 +185,33 @@ public final class AndroidSourceAccessInstrumentationTest {
         } catch (UnsupportedOperationException expected) {
             assertNotNull(expected.getMessage());
         }
+    }
+
+    private static void assertMediaStoreItemReadable(Context context, Uri uri)
+            throws Exception {
+        final int maximumAttempts = 20;
+        final long retryDelayMillis = 100L;
+        TagLibSourceChangedException lastSourceChange = null;
+
+        // MediaProvider can still update backing-file metadata around the IS_PENDING
+        // publication transition. Keep the library's source-version validation strict,
+        // and retry this fixture read until the published item remains stable.
+        for (int attempt = 0; attempt < maximumAttempts; attempt++) {
+            try (TagSession session = TagLib.open(context, uri)) {
+                assertReadable(session);
+                return;
+            } catch (TagLibSourceChangedException sourceChanged) {
+                lastSourceChange = sourceChanged;
+                if (attempt + 1 < maximumAttempts) {
+                    Thread.sleep(retryDelayMillis);
+                }
+            }
+        }
+
+        throw new AssertionError(
+                "The published MediaStore item did not remain stable long enough to read.",
+                lastSourceChange
+        );
     }
 
     private static void assertReadable(TagSession session) throws TagLibException {
