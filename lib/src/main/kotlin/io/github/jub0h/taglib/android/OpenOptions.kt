@@ -7,10 +7,11 @@ import io.github.jub0h.taglib.android.core.ScanLimits
 import io.github.jub0h.taglib.android.matroska.MatroskaReadStyle
 
 /**
- * Selects a named resource policy for opening an audio source.
+ * Selects a named production resource policy for opening an audio source.
  *
- * The numeric defaults are provisional until they have been measured against
- * the project's real and adversarial audio corpus.
+ * Each profile supplies established production defaults. Applications can
+ * override individual limits through [OpenOptions.resourceLimits], subject to
+ * the validated absolute ceilings enforced by [ResourceLimits].
  */
 public enum class ResourceProfile {
     SAFE_DEFAULTS,

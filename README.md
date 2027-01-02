@@ -28,7 +28,7 @@ TagLib.open(file).use { session ->
 }
 ```
 
-## Descriptor-backed Source Opening (Phase 4.17.5)
+## Descriptor-backed Source Opening
 
 Applications that already resolved a source through a picker, provider, or
 other Android API can pass its `ParcelFileDescriptor` directly. The binding
@@ -56,7 +56,7 @@ Working Copy mutation and publication are required. Detection uses the source
 content through the binding's bounded parser dispatcher; it does not open a
 native filesystem path or rely on a filename extension.
 
-## Common Metadata Mutation API (Phase 4.5.4)
+## Common Metadata Mutation API
 
 `TagSession` implements `AudioTag`. Common textual metadata can be modified
 only in sessions opened with an Android `Context`, because those sessions own
@@ -97,7 +97,7 @@ private Working Copy. Call `save()` to persist those changes to the Working
 Copy; `save()` then constructs a fresh parser over the saved bytes and verifies
 that the file remains valid. The original destination is still untouched.
 
-## Safe Local Publication API (Phase 4.5.5)
+## Safe Local Publication API
 
 Saving and publishing are deliberately separate. `save()` only updates the
 private Working Copy. `publish()` requires a successful save and atomically
@@ -131,11 +131,12 @@ oversized picture or broadcast-metadata blocks. A
 replacement is visible, but the directory fsync failed. There is no fallback
 to in-place copying or copy-and-delete. Sessions opened through the URI
 overload can save their private Working Copy but do not have a local publication
-target; provider-specific `content://` publication is handled by phase 4.5.6.
+target. Publication to provider-backed `content://` destinations is handled
+separately below.
 
 > **Performance note:** Opening, metadata access, mutation, saving, and publication are synchronous. Run them off the Android main thread (for example, on `Dispatchers.IO`).
 
-## Embedded Artwork Read API (Phase 4.4.1)
+## Embedded Artwork Read API
 
 ```kotlin
 TagLib.open(file).use { session ->
@@ -155,16 +156,16 @@ TagLib.open(file).use { session ->
 ```
 
 `OpenOptions.resourceLimits` exposes `maxArtworkBytes`, `maxArtworkCount`, and
-`maxTotalArtworkBytes`. The defaults are provisional and must be validated
-against a representative real and adversarial audio corpus before they become
-a frozen compatibility contract. The API returns original embedded bytes and
-metadata; it does not decode or validate the image content.
+`maxTotalArtworkBytes`. These defaults are established production values, not
+provisional settings. Applications may override supported limits per session
+within the absolute ceilings enforced by the API. The API returns original
+embedded bytes and metadata; it does not decode or validate image content.
 
 The artwork budgets are enforced on TagLib's normalized `PICTURE` result before
 bytes are transferred through JNI. TagLib may already have allocated internal
 picture data while parsing or constructing its complex-property result. The
-existing source-size and maximum-single-read controls remain separate defenses;
-this phase does not claim a hard cap on every internal TagLib allocation.
+existing source-size and maximum-single-read controls remain separate defenses.
+These budgets do not impose a hard cap on every internal TagLib allocation.
 
 ## Layered API
 

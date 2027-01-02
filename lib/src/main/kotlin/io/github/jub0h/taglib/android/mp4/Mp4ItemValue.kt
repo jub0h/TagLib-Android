@@ -28,7 +28,9 @@ public sealed interface Mp4ItemValue {
         public val values: List<Mp4CoverArtValue> = Collections.unmodifiableList(values.toList())
     }
 
-    /** Raw TagLib STEM payload; structured STEM interpretation remains a later phase. */
+    /**
+     * Raw TagLib STEM payload; structured STEM interpretation is not exposed.
+     */
     public class StemValue(data: ByteArray) : Mp4ItemValue {
         private val storedData = data.clone()
         public val data: ByteArray

@@ -246,7 +246,7 @@ TagLib::PropertyMap NativeSession::applyProperties(
         const char *operation,
         const TagLib::PropertyMap &properties
 ) {
-    // TagLib updates its in-memory tag model here; persistence is a separate phase.
+    // TagLib updates its in-memory tag model here; persistence is a separate step.
     validateTrackerNameMutation(properties, TagLib::StringList(), operation);
     TagLib::PropertyMap effective = properties;
     preserveDerivedTrackerName(effective);

@@ -7,7 +7,8 @@
 namespace taglib_android {
 
 // Session-scoped limits for container structures parsed during admission.
-// Values are provisional until measured against the real and adversarial corpus.
+// These are the production defaults. Callers may override them within
+// the validated absolute ceilings.
 struct ContainerBudgetLimits final {
     unsigned int maxContainerDepth = 32;
     unsigned int maxContainerItemsPerLevel = 4096;

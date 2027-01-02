@@ -35,7 +35,7 @@ backend. Both build graphs apply the same patches in the same order:
 Each patch validates its expected upstream source and stops configuration
 rather than silently applying against an unexpected source layout.
 
-## 4.19.1 parser and resource regression baseline
+## Parser and resource regression coverage
 
 The deterministic regression suite covers:
 
@@ -63,7 +63,7 @@ in the build directory. It also creates compact per-format fuzz seeds, adds
 upstream TagLib fixtures up to 128 KiB to exercise valid structures, and keeps
 large stress fixtures out of the mutation corpora.
 
-## 4.19.2 functional format matrix
+## Supported-format matrix
 
 `native_format_matrix` reads 27 fixtures from the `tests/data` directory of the
 same pinned TagLib source checkout used by production. The matrix covers:
@@ -96,10 +96,10 @@ regression writes independent ID3v1 and ID3v2 titles and verifies that both tags
 coexist after reopening; fixture cases also verify ID3v1/ID3v2/APE tag presence
 and absence.
 
-The matrix validates basic format-level behavior. It does not replace the
-format-specific preservation coverage scheduled for 4.19.7.
+The matrix validates basic format-level behavior; write and reopen tests
+exercise format-specific preservation behavior.
 
-## 4.19.3 complex metadata structures
+## Complex metadata structures
 
 `native_complex_structures` exercises the format-specific structures exposed
 by TagLib 2.3.2 using upstream fixtures and isolated writable copies. It covers:
@@ -129,9 +129,9 @@ covered through the FLAC picture-block representation. TagLib exposes only the
 ID3v2 tag-alter preservation flag setter; other parsed frame flags are not
 claimed to be independently writable through its public frame API. DSDIFF
 chunk parsing is exercised through TagLib's file parser and DIIN save/reopen;
-the separate JNI chunk-snapshot transport remains part of the later JNI phase.
+the host-native suite does not exercise the JNI chunk-snapshot transport.
 
-## 4.19.4 hostile-input and resource-boundary matrix
+## Hostile-input and resource-boundary coverage
 
 `native_adversarial_regression` exercises malformed inputs across the parser
 families enabled by the production build: MPEG/ID3, FLAC, Ogg Vorbis/FLAC/
@@ -168,10 +168,10 @@ large declared FLAC picture fixture out of fuzz seeds while retaining them in
 the deterministic regression run.
 
 This is deterministic hostile-input coverage, not a claim that every possible
-byte sequence or every allocation failure has been exhaustively tested. Phase
-4.19.5 adds bounded, reproducible libFuzzer campaigns on top of this corpus.
+byte sequence or every allocation failure has been exhaustively tested. Bounded,
+reproducible libFuzzer campaigns complement this corpus and are described below.
 
-## Android instrumentation and release-validation coverage (4.19.6–4.19.9)
+## Android instrumentation and package validation
 
 Android instrumented coverage is implemented in the library module and is run
 by `.github/workflows/android-instrumented-tests.yml`. The workflow currently
@@ -194,9 +194,9 @@ This is a broad, layered validation suite, not proof of every possible input,
 provider, device, or metadata combination. Known limits are:
 
 - The deterministic format matrix contains 27 upstream fixtures across the 22
-  admitted format families. The complex-structure suite covers the nine
-  structures/groups enumerated in section 4.19.3; it is not exhaustive for all
-  metadata structures or every mutation ordering.
+  supported format families. The complex-structure suite covers the nine
+  structures/groups described under **Complex metadata structures**; it is not
+  exhaustive for all metadata structures or every mutation ordering.
 - The hostile-input corpus contains 300 deterministic fixtures. Fuzzing adds 13
   format-specific parser targets plus stream-fault and API-sequence targets,
   with bounded CI campaigns. These campaigns do not exhaust all byte sequences
@@ -224,11 +224,12 @@ provider, device, or metadata combination. Known limits are:
   because upstream TagLib does not provide content-based detection for those
   classes; Matroska mutation is restricted to safe source shapes; and several
   typed format-specific structures remain read-only or outside the binding.
-  Consult the format capability matrix for the exact per-format contract.
+  The public format APIs and their KDoc describe the operations exposed for
+each format and the limitations that apply.
 
-## 4.19.5 bounded fuzzing campaigns
+## Bounded fuzzing campaigns
 
-The optional libFuzzer targets are now built and executed by a dedicated CI job
+The libFuzzer targets are built and executed by a dedicated CI job
 with Clang, AddressSanitizer, and UndefinedBehaviorSanitizer. Parser campaigns
 use separate deterministic seed corpora for ID3, FLAC, Ogg Vorbis, Ogg FLAC,
 Ogg Opus, Ogg Speex, MP4, APE, ASF, WAV, AIFF, DSDIFF, and Matroska. The stream
@@ -239,7 +240,8 @@ chunking and failures.
 temporary copy. For recognized inputs it performs open, property and complex
 property reads, a bounded metadata mutation, save, close, and reopen/read. This
 exercises format-level mutation without modifying corpus files. It does not
-claim to fuzz the Android JNI/session API, which is covered by later phases.
+claim to fuzz the Android JNI/session API; JNI and session behavior are covered
+by the Android instrumentation tests.
 
 The campaign runner generates the compact corpus deterministically, records
 the exact command, libFuzzer seed, corpus SHA-256 manifest, configured run/time,
